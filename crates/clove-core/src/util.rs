@@ -25,6 +25,31 @@ pub(crate) fn clonefile(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
+/// AppImage runtime environment variables that must not leak into external
+/// child processes (or a newly relaunched AppImage). `APPIMAGE_EXTRACT_AND_RUN`
+/// is intentionally preserved for hosts without FUSE 2.
+const APPIMAGE_SCRUB_ENVS: &[&str] = &[
+    "APPIMAGE",
+    "APPDIR",
+    "OWD",
+    "LD_LIBRARY_PATH",
+    "LD_PRELOAD",
+    "GIO_MODULE_DIR",
+    "GDK_PIXBUF_MODULE_FILE",
+    "GTK_PATH",
+];
+
+/// Strips AppImage runtime variables from `cmd` when this process is running
+/// inside an AppImage. No-op otherwise.
+pub fn scrub_appimage_env(cmd: &mut Command) -> &mut Command {
+    if std::env::var_os("APPIMAGE").is_some() {
+        for v in APPIMAGE_SCRUB_ENVS {
+            cmd.env_remove(v);
+        }
+    }
+    cmd
+}
+
 /// Runs a command and returns trimmed stdout, failing with stderr on non-zero exit.
 pub(crate) fn run(cmd: &mut Command) -> Result<String> {
     let out = output(cmd)?;
@@ -32,6 +57,7 @@ pub(crate) fn run(cmd: &mut Command) -> Result<String> {
 }
 
 pub fn output(cmd: &mut Command) -> Result<Output> {
+    scrub_appimage_env(cmd);
     let desc = describe(cmd);
     let out = cmd.output().with_context(|| format!("running {desc}"))?;
     if !out.status.success() {

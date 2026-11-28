@@ -21,8 +21,10 @@ pub const REPO: &str = "pierre-borckmans/clove";
 pub const TAP: &str = "pierre-borckmans/tap";
 pub const FORMULA: &str = "pierre-borckmans/tap/clove";
 pub const CASK: &str = "clove-app";
-/// The macOS app's bundle id, to relaunch it.
+/// The desktop app's bundle id (used to relaunch it on macOS).
 pub const APP_ID: &str = "dev.clove.desktop";
+/// The Linux AppImage binary name installed by the `clove-app` cask.
+const LINUX_APPIMAGE_NAME: &str = "clove.AppImage";
 /// Automatic checks wait this long after the last one; forced ones don't.
 pub const CHECK_EVERY: u64 = 300;
 /// Without a new tag to fetch, the REST API is asked at most this often:
@@ -490,10 +492,94 @@ pub fn cli_source() -> (Source, Option<PathBuf>) {
     (if brew { Source::Brew } else { Source::Manual }, Some(exe))
 }
 
+fn expand_tilde(raw: &str, home: &Path) -> PathBuf {
+    if raw == "~" {
+        return home.to_path_buf();
+    }
+    if let Some(rest) = raw.strip_prefix("~/") {
+        return home.join(rest);
+    }
+    PathBuf::from(raw)
+}
+
+fn linux_appimage_path_in(prefix: &Path, home: &Path) -> PathBuf {
+    let config_path = prefix.join("Caskroom").join(CASK).join(".metadata/config.json");
+    let dir = std::fs::read(&config_path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| {
+            ["explicit", "env", "default"]
+                .into_iter()
+                .find_map(|k| v.get(k)?.get("appimagedir")?.as_str().filter(|s| !s.is_empty()))
+                .map(|raw| expand_tilde(raw, home))
+        })
+        .unwrap_or_else(|| home.join("Applications"));
+    dir.join(LINUX_APPIMAGE_NAME)
+}
+
+/// Path where the `clove-app` cask installs the Linux AppImage.
+fn linux_appimage_path() -> Option<PathBuf> {
+    Some(linux_appimage_path_in(&brew_prefix()?, &crate::util::home()))
+}
+
+fn installed_cask_version_in(prefix: &Path) -> Option<String> {
+    let entries = std::fs::read_dir(prefix.join("Caskroom").join(CASK)).ok()?;
+    let mut best: Option<String> = None;
+    for entry in entries.flatten() {
+        if !entry.path().is_dir() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if name.starts_with('.') || parse_version(name).is_none() {
+            continue;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|b| compare(name, b) == Ordering::Greater)
+        {
+            best = Some(name.to_string());
+        }
+    }
+    best
+}
+
+/// Highest installed version directory under `<prefix>/Caskroom/clove-app/`.
+pub fn installed_cask_version() -> Option<String> {
+    installed_cask_version_in(&brew_prefix()?)
+}
+
+fn app_from_cask_in(prefix: &Path, home: &Path, appimage_env: Option<&Path>, is_macos: bool) -> bool {
+    if !prefix.join("Caskroom").join(CASK).is_dir() {
+        return false;
+    }
+    if is_macos {
+        return true;
+    }
+    let Some(running) = appimage_env else {
+        return false;
+    };
+    let expected = linux_appimage_path_in(prefix, home);
+    let running_real = running.canonicalize().unwrap_or_else(|_| running.to_path_buf());
+    let expected_real = expected.canonicalize().unwrap_or(expected);
+    running_real == expected_real
+}
+
 /// Whether the app came from the `clove-app` cask (its Caskroom folder is
 /// there; `brew list --cask` says the same, slower).
 pub fn app_from_cask() -> bool {
-    cfg!(target_os = "macos") && brew_prefix().is_some_and(|p| p.join("Caskroom").join(CASK).is_dir())
+    let Some(prefix) = brew_prefix() else {
+        return false;
+    };
+    let running = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    app_from_cask_in(
+        &prefix,
+        &crate::util::home(),
+        running.as_deref(),
+        cfg!(target_os = "macos"),
+    )
 }
 
 /// What `clove --version` of the CLI on PATH says: it may differ from the
@@ -538,8 +624,8 @@ pub struct Upgraded {
     /// The CLI's version afterwards.
     pub to: Option<String>,
     pub app: bool,
-    /// The newer release whose app the tap doesn't have yet (Apple still
-    /// notarizing it), when that left the app behind.
+    /// The newer release whose app the tap doesn't have yet (still
+    /// publishing/notarizing), when that left the app behind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_pending: Option<String>,
     /// After [`upgrade_cli`]: the app version the tap has, newer than the
@@ -565,10 +651,11 @@ pub fn upgrade(r: &dyn Reporter, opts: &UpgradeOptions) -> Result<Upgraded> {
     c.upgrade_error = match &res {
         Err(e) => Some(format!("{e:#}")),
         // Shown by the relaunched app, which is still the old one.
-        Ok(u) => u
-            .app_pending
-            .as_ref()
-            .map(|v| format!("the CLI is upgraded; the app's v{v} isn't in the tap yet (Apple is still notarizing it): update again later")),
+        Ok(u) => u.app_pending.as_ref().map(|v| {
+            format!(
+                "the CLI is upgraded; the app's v{v} isn't in the tap yet (the release is still publishing it): update again later"
+            )
+        }),
     };
     let _ = save_cache(&path, &c);
     if app_quit.is_some() {
@@ -643,6 +730,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         if !auto_update {
             c.env("HOMEBREW_NO_AUTO_UPDATE", "1");
         }
+        crate::util::scrub_appimage_env(&mut c);
         c
     };
     if phase != Phase::App {
@@ -656,7 +744,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         }
     }
     let mut app = false;
-    let cask = cfg!(target_os = "macos")
+    let cask = brew_prefix().is_some_and(|p| p.join("Caskroom").join(CASK).is_dir())
         && brew_cmd(&["list", "--cask", CASK])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -681,8 +769,8 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
             app = true;
         }
     }
-    // The formula lands minutes after a release, the cask only once Apple
-    // has notarized the app: say so rather than claim it's up to date.
+    // The formula lands minutes after a release, the cask only once the app
+    // artifacts are built and notarized: say so rather than claim it's up to date.
     // A newer app already in the tap isn't pending: the app quits for it.
     let app_pending = (cask && app_ready.is_none())
         .then(|| {
@@ -696,7 +784,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         app = false;
         r.event(Event::Warn {
             message: format!(
-                "the app's v{v} isn't in the tap yet (Apple is still notarizing it): update again later"
+                "the app's v{v} isn't in the tap yet (the release is still publishing it): update again later"
             ),
         });
     }
@@ -726,6 +814,7 @@ fn cask_outdated(raw: &str) -> Option<String> {
 /// Runs a command, its output lines as events of `step`; the error carries
 /// the last lines.
 fn stream(r: &dyn Reporter, step: &str, cmd: &mut Command) -> Result<()> {
+    crate::util::scrub_appimage_env(cmd);
     let desc = crate::util::describe(cmd);
     let mut child = cmd
         .stdin(Stdio::null())
@@ -784,28 +873,75 @@ fn wait_for_exit(pid: u32, limit: Duration) -> bool {
     true
 }
 
-/// The macOS app is running (its binary lives in `clove.app`).
+fn is_linux_app_cmdline(cmdline: &[u8], appimage: Option<&Path>) -> bool {
+    let mut args = cmdline
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(String::from_utf8_lossy);
+    let Some(argv0) = args.next() else {
+        return false;
+    };
+    let is_desktop_bin = |s: &str| s == "clove-desktop" || s.ends_with("/clove-desktop");
+    let is_appimage_arg = |s: &str| {
+        s == LINUX_APPIMAGE_NAME
+            || s.ends_with("/clove.AppImage")
+            || appimage.is_some_and(|p| Path::new(s) == p)
+    };
+    is_desktop_bin(&argv0) || is_appimage_arg(&argv0)
+}
+
+/// Whether the desktop app is currently running (macOS `clove.app` or Linux AppImage).
 fn app_running() -> bool {
-    cfg!(target_os = "macos")
-        && Command::new("pgrep")
+    if cfg!(target_os = "macos") {
+        Command::new("pgrep")
             .args(["-f", "clove.app/Contents/MacOS/"])
             .stdout(Stdio::null())
             .status()
             .is_ok_and(|s| s.success())
+    } else if cfg!(target_os = "linux") {
+        let appimage = linux_appimage_path();
+        let self_pid = std::process::id();
+        let Ok(entries) = std::fs::read_dir("/proc") else {
+            return false;
+        };
+        entries.flatten().any(|entry| {
+            let Some(pid) = entry.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else {
+                return false;
+            };
+            if pid == self_pid {
+                return false;
+            }
+            std::fs::read(entry.path().join("cmdline"))
+                .is_ok_and(|bytes| is_linux_app_cmdline(&bytes, appimage.as_deref()))
+        })
+    } else {
+        false
+    }
 }
 
 fn relaunch_app(r: &dyn Reporter) {
-    if !cfg!(target_os = "macos") {
-        return;
-    }
-    let ok = Command::new("open")
-        .args(["-b", APP_ID])
-        .status()
-        .is_ok_and(|s| s.success())
-        || Command::new("open")
-            .args(["-a", "clove"])
+    let ok = if cfg!(target_os = "macos") {
+        Command::new("open")
+            .args(["-b", APP_ID])
             .status()
-            .is_ok_and(|s| s.success());
+            .is_ok_and(|s| s.success())
+            || Command::new("open")
+                .args(["-a", "clove"])
+                .status()
+                .is_ok_and(|s| s.success())
+    } else if cfg!(target_os = "linux") {
+        use std::os::unix::process::CommandExt;
+        linux_appimage_path().filter(|p| p.is_file()).is_some_and(|p| {
+            let mut cmd = Command::new(p);
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            crate::util::scrub_appimage_env(&mut cmd);
+            cmd.process_group(0).spawn().is_ok()
+        })
+    } else {
+        return;
+    };
     if !ok {
         r.event(Event::Warn {
             message: "couldn't open the app again; start it yourself".into(),
@@ -1203,5 +1339,136 @@ mod tests {
         std::fs::create_dir_all(&cargo).unwrap();
         std::fs::write(cargo.join("clove"), "").unwrap();
         assert!(!from_formula(&cargo.join("clove"), prefix));
+    }
+
+    #[test]
+    fn reads_linux_appimage_path_from_cask_config_or_default() {
+        let t = tempfile::tempdir().unwrap();
+        let prefix = t.path().join("brew");
+        let home = t.path().join("home");
+        let meta = prefix.join("Caskroom").join(CASK).join(".metadata");
+        std::fs::create_dir_all(&meta).unwrap();
+
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            home.join("Applications").join(LINUX_APPIMAGE_NAME)
+        );
+
+        let cfg = meta.join("config.json");
+        std::fs::write(&cfg, "not json").unwrap();
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            home.join("Applications").join(LINUX_APPIMAGE_NAME)
+        );
+
+        std::fs::write(&cfg, r#"{"default":{"appimagedir":"~/Apps"}}"#).unwrap();
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            home.join("Apps").join(LINUX_APPIMAGE_NAME)
+        );
+
+        std::fs::write(
+            &cfg,
+            r#"{"env":{"appimagedir":"~/EnvApps"},"default":{"appimagedir":"~/Apps"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            home.join("EnvApps").join(LINUX_APPIMAGE_NAME)
+        );
+
+        let cfg_json = concat!(
+            r#"{"explicit":{"appimagedir":"~"},"#,
+            r#""env":{"appimagedir":"~/EnvApps"},"#,
+            r#""default":{"appimagedir":"~/Apps"}}"#,
+        );
+        std::fs::write(&cfg, cfg_json).unwrap();
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            home.join(LINUX_APPIMAGE_NAME)
+        );
+
+        std::fs::write(&cfg, r#"{"explicit":{"appimagedir":"/opt/clove"}}"#).unwrap();
+        assert_eq!(
+            linux_appimage_path_in(&prefix, &home),
+            PathBuf::from("/opt/clove").join(LINUX_APPIMAGE_NAME)
+        );
+    }
+
+    #[test]
+    fn reads_installed_cask_version_from_caskroom() {
+        let t = tempfile::tempdir().unwrap();
+        let prefix = t.path();
+        assert_eq!(installed_cask_version_in(prefix), None);
+
+        let caskroom = prefix.join("Caskroom").join(CASK);
+        std::fs::create_dir_all(caskroom.join(".metadata")).unwrap();
+        std::fs::create_dir_all(caskroom.join("not-a-version")).unwrap();
+        std::fs::write(caskroom.join("9.9.9"), "").unwrap();
+        assert_eq!(installed_cask_version_in(prefix), None);
+
+        std::fs::create_dir_all(caskroom.join("0.1.30")).unwrap();
+        std::fs::create_dir_all(caskroom.join("0.1.31")).unwrap();
+        std::fs::create_dir_all(caskroom.join("0.2.0-rc.1")).unwrap();
+        assert_eq!(installed_cask_version_in(prefix).as_deref(), Some("0.2.0-rc.1"));
+
+        std::fs::create_dir_all(caskroom.join("0.2.0")).unwrap();
+        assert_eq!(installed_cask_version_in(prefix).as_deref(), Some("0.2.0"));
+    }
+
+    #[test]
+    fn linux_app_from_cask_checks_appimage_env_and_caskroom() {
+        let t = tempfile::tempdir().unwrap();
+        let prefix = t.path().join("brew");
+        let home = t.path().join("home");
+        let expected = home.join("Applications").join(LINUX_APPIMAGE_NAME);
+
+        assert!(!app_from_cask_in(&prefix, &home, Some(&expected), true));
+        assert!(!app_from_cask_in(&prefix, &home, Some(&expected), false));
+
+        std::fs::create_dir_all(prefix.join("Caskroom").join(CASK)).unwrap();
+        assert!(app_from_cask_in(&prefix, &home, None, true));
+        assert!(!app_from_cask_in(&prefix, &home, None, false));
+
+        let other = t.path().join("Downloads").join(LINUX_APPIMAGE_NAME);
+        assert!(!app_from_cask_in(&prefix, &home, Some(&other), false));
+        assert!(app_from_cask_in(&prefix, &home, Some(&expected), false));
+
+        std::fs::create_dir_all(expected.parent().unwrap()).unwrap();
+        std::fs::write(&expected, "").unwrap();
+        let link = t.path().join("clove-link.AppImage");
+        std::os::unix::fs::symlink(&expected, &link).unwrap();
+        assert!(app_from_cask_in(&prefix, &home, Some(&link), false));
+    }
+
+    #[test]
+    fn detects_linux_desktop_app_cmdline() {
+        let custom = Path::new("/opt/apps/custom.AppImage");
+        assert!(!is_linux_app_cmdline(b"", Some(custom)));
+        assert!(!is_linux_app_cmdline(b"\0\0", Some(custom)));
+        assert!(!is_linux_app_cmdline(b"clove\0upgrade\0", Some(custom)));
+        assert!(!is_linux_app_cmdline(
+            b"/home/linuxbrew/.linuxbrew/bin/clove\0--version\0",
+            Some(custom)
+        ));
+        assert!(!is_linux_app_cmdline(b"clove\0clove-desktop\0", Some(custom)));
+
+        assert!(is_linux_app_cmdline(b"clove-desktop\0", None));
+        assert!(is_linux_app_cmdline(
+            b"/tmp/.mount_clove123/usr/bin/clove-desktop\0--minimized\0",
+            None
+        ));
+        assert!(is_linux_app_cmdline(b"clove.AppImage\0", None));
+        assert!(is_linux_app_cmdline(
+            b"/home/user/Applications/clove.AppImage\0",
+            None
+        ));
+        assert!(!is_linux_app_cmdline(
+            b"vim\0/home/user/Applications/clove.AppImage\0",
+            None
+        ));
+        assert!(!is_linux_app_cmdline(b"chmod\0+x\0clove.AppImage\0", None));
+        assert!(is_linux_app_cmdline(b"/opt/apps/custom.AppImage\0", Some(custom)));
+        assert!(!is_linux_app_cmdline(b"/opt/apps/other.AppImage\0", Some(custom)));
     }
 }

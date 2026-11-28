@@ -172,7 +172,7 @@ export function UpgradeDialog() {
     const r = run.result;
     title = r.to && r.to !== r.from ? `clove CLI ${r.to} is installed` : "The clove CLI is up to date";
     lead = r.app_pending
-      ? `The app's ${r.app_pending} isn't in Homebrew yet: Apple is still notarizing it. Update again in a few minutes.`
+      ? `The app's ${r.app_pending} isn't in Homebrew yet: the release is still publishing it. Update again in a few minutes.`
       : "There is no newer app in Homebrew yet. Update again in a few minutes.";
     action = null;
   } else if (run?.phase === "error") {

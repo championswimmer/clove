@@ -14,7 +14,7 @@ The `version` in `Cargo.toml` on `main` is only what builds from source report. 
 
 `.github/workflows/release.yml` then builds the CLI for macOS (arm64, Intel) and Linux (arm64, x86_64), publishes a GitHub release with `checksums.txt`, and renders `packaging/homebrew/clove.rb.in` into `Formula/clove.rb` in [pierre-borckmans/homebrew-tap](https://github.com/pierre-borckmans/homebrew-tap). It pushes with the `TAP_DEPLOY_KEY` secret, a write deploy key on the tap.
 
-The `app-linux` job builds the desktop app for Linux (`.deb` and AppImage, x86_64 and aarch64, unsigned) and attaches it to the release. It needs no secrets.
+The `app-linux` job builds the desktop app for Linux (`.deb` and `.AppImage`, x86_64 and aarch64, unsigned) and uploads its artifacts to the GitHub release. It needs no secrets.
 
 ## npm
 
@@ -31,9 +31,9 @@ It publishes with npm trusted publishing: no token, and provenance comes from th
 
 ## Signing (macOS)
 
-With these repository secrets set, the release signs the macOS CLI with Developer ID and sends it to Apple's notary service, and builds the Mac app (universal, signed, notarized, stapled `.dmg`), which the tap ships as the `clove-app` cask. Without them, the CLI keeps its ad-hoc signature and the app job is skipped.
+With these repository secrets set, the release signs the macOS CLI with Developer ID and sends it to Apple's notary service, and the `app` job builds the Mac app (universal, signed, notarized, stapled `.dmg`) and uploads it to the GitHub release. Without them, the CLI keeps its ad-hoc signature and the `app` and `cask` jobs are skipped.
 
-Apple's queue never holds the release. The CLI and formula go out as soon as the binaries are signed: a bare binary can't carry a stapled ticket, so macOS looks it up online on first run. The `notarized` job then waits for Apple's verdicts and fails if one is a rejection. The `app` job starts after the release, waits for Apple as long as it takes (first submissions from a new team took over an hour), then attaches the `.dmg` to the release and updates the cask.
+Apple's queue never holds the release. The CLI and formula go out as soon as the binaries are signed: a bare binary can't carry a stapled ticket, so macOS looks it up online on first run. The `notarized` job then waits for Apple's verdicts and fails if one is a rejection. The `app` job starts after the release, waits for Apple as long as it takes (first submissions from a new team took over an hour), and uploads the `.dmg` to the release. Once both `app` and `app-linux` finish (when Apple signing secrets are set), the `cask` job publishes the cross-platform `Casks/clove-app.rb` to the Homebrew tap and marks the release `--latest`.
 
 | Secret | What |
 |---|---|

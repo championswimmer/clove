@@ -7,13 +7,15 @@ name: release
 #
 # With the Apple secrets set (see RELEASING.md), the macOS CLI is signed with
 # Developer ID and sent to Apple's notary service, and the Mac app is built,
-# signed, notarized and published as a cask. Without them, the CLI keeps its
-# ad-hoc signature and the Mac app is skipped. The Linux app (.deb and
-# AppImage, x86_64 and aarch64) needs no signing and is always built.
+# signed, and notarized. Without them, the CLI keeps its ad-hoc signature and
+# the Mac app is skipped. The Linux app (.deb and AppImage, x86_64 and aarch64)
+# needs no signing and is always built. Once both `app` and `app-linux` finish,
+# the `cask` job publishes the cross-platform `clove-app` cask (macOS DMG and
+# Linux AppImage) and marks the release as latest.
 #
 # Apple's queue never holds the release: the CLI is published once signed
 # (macOS fetches a bare binary's ticket online), `notarized` waits for the
-# verdicts afterwards, and the app is added to the release when Apple is done.
+# verdicts afterwards, and the app and cask follow when Apple is done.
 on:
   push:
     tags: ["v*"]
@@ -164,46 +166,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber clove-app-*.dmg clove-app-*.dmg.sha256
-      - uses: actions/checkout@v4
-        with:
-          repository: pierre-borckmans/homebrew-tap
-          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
-          path: tap
-      - name: Publish the cask
-        run: |
-          # Apple may finish an older release's app after a newer one's.
-          v="${GITHUB_REF_NAME#v}"
-          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb 2>/dev/null || true)
-          if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$v" | sort -V | tail -1)" != "$v" ]; then
-            echo "the tap already has clove-app $have; not going back to $v"
-            exit 0
-          fi
-          sha=$(cut -d' ' -f1 clove-app-*.dmg.sha256)
-          mkdir -p tap/Casks
-          sed -e "s/@VERSION@/${GITHUB_REF_NAME#v}/g" -e "s/@SHA_APP@/$sha/" \
-              packaging/homebrew/clove-app.rb.in > tap/Casks/clove-app.rb
-          ! grep -q "@[A-Z_]*@" tap/Casks/clove-app.rb
-          cd tap
-          git config user.name "clove release"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/clove-app.rb
-          git diff --cached --quiet && exit 0
-          git commit -m "clove-app ${GITHUB_REF_NAME#v}"
-          git pull --rebase -q && git push
-      - name: Mark the release latest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Now both the formula and the cask have it, so update checks may
-          # offer it. An older release finishing late stays behind.
-          v="${GITHUB_REF_NAME#v}"
-          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb)
-          if [ "$have" = "$v" ]; then
-            gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --latest
-          fi
 
   app-linux:
-    # Unsigned .deb and AppImage, added to the release. Independent of Apple.
+    # Unsigned .deb and AppImage, added to the release (and consumed by the cask job).
     # 22.04 for an older glibc, so the AppImage runs on more distributions.
     needs: release
     strategy:
@@ -251,6 +216,65 @@ jobs:
         run: |
           gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --clobber \
             clove-app-*.deb clove-app-*.AppImage clove-app-*.sha256
+
+  cask:
+    needs: [signing, release, app, app-linux]
+    if: needs.signing.outputs.on == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: clove
+      - uses: actions/checkout@v4
+        with:
+          repository: pierre-borckmans/homebrew-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Download checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
+            -p "clove-app-${GITHUB_REF_NAME}-universal.dmg.sha256" \
+            -p "clove-app-${GITHUB_REF_NAME}-x86_64.AppImage.sha256" \
+            -p "clove-app-${GITHUB_REF_NAME}-aarch64.AppImage.sha256"
+      - name: Publish the cask
+        run: |
+          # Apple may finish an older release's app after a newer one's.
+          v="${GITHUB_REF_NAME#v}"
+          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb 2>/dev/null || true)
+          if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$v" | sort -V | tail -1)" != "$v" ]; then
+            echo "the tap already has clove-app $have; not going back to $v"
+            exit 0
+          fi
+          sha_app=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-universal.dmg.sha256")
+          sha_linux_intel=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-x86_64.AppImage.sha256")
+          sha_linux_arm=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-aarch64.AppImage.sha256")
+          mkdir -p tap/Casks
+          sed -e "s/@VERSION@/$v/g" \
+              -e "s/@SHA_APP@/$sha_app/g" \
+              -e "s/@SHA_LINUX_ARM@/$sha_linux_arm/g" \
+              -e "s/@SHA_LINUX_INTEL@/$sha_linux_intel/g" \
+              clove/packaging/homebrew/clove-app.rb.in > tap/Casks/clove-app.rb
+          ! grep -q "@[A-Z_]*@" tap/Casks/clove-app.rb
+          cd tap
+          git config user.name "clove release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/clove-app.rb
+          git diff --cached --quiet && exit 0
+          git commit -m "clove-app $v"
+          git pull --rebase -q && git push
+      - name: Mark the release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Now both the formula and the cask have it, so update checks may
+          # offer it. An older release finishing late stays behind.
+          v="${GITHUB_REF_NAME#v}"
+          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb)
+          if [ "$have" = "$v" ]; then
+            gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --latest
+          fi
 
   release:
     needs: [signing, build]

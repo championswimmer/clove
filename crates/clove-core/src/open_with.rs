@@ -252,17 +252,7 @@ fn launch(cmd: &mut Command) -> Result<()> {
     use std::time::{Duration, Instant};
     let desc = format!("{:?}", cmd.get_program());
     // Libraries an AppImage bundles must not leak into the apps it starts.
-    if std::env::var_os("APPIMAGE").is_some() {
-        for v in [
-            "LD_LIBRARY_PATH",
-            "LD_PRELOAD",
-            "GIO_MODULE_DIR",
-            "GDK_PIXBUF_MODULE_FILE",
-            "GTK_PATH",
-        ] {
-            cmd.env_remove(v);
-        }
-    }
+    crate::util::scrub_appimage_env(cmd);
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())

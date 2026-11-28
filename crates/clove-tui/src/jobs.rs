@@ -327,7 +327,9 @@ impl App {
         if let Some(v) = &u.app_pending {
             fin.toast(
                 ToastKind::Warn,
-                format!("the app's v{v} isn't in the tap yet (Apple is notarizing it): update it later"),
+                format!(
+                    "the app's v{v} isn't in the tap yet (the release is still publishing it): update it later"
+                ),
             );
         }
         fin.ok(s)

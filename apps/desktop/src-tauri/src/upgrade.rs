@@ -24,25 +24,28 @@ pub struct UpgradeState {
 }
 
 fn state(status: Status) -> UpgradeState {
+    let from_cask = upgrade::app_from_cask();
     UpgradeState {
         cli_version: upgrade::cli_version(),
-        app_source: if upgrade::app_from_cask() {
-            Source::Brew
-        } else {
-            Source::Manual
-        },
-        restart_to: bundle_version().filter(|v| upgrade::newer(v, &status.current)),
+        app_source: if from_cask { Source::Brew } else { Source::Manual },
+        restart_to: bundle_version(from_cask).filter(|v| upgrade::newer(v, &status.current)),
         status,
     }
 }
 
-/// The version in the running bundle's Info.plist, which `brew upgrade`
-/// rewrites under a running app.
-fn bundle_version() -> Option<String> {
-    let exe = std::env::current_exe().ok()?;
-    // clove.app/Contents/MacOS/clove
-    let plist = exe.parent()?.parent()?.join("Info.plist");
-    plist_version(&std::fs::read_to_string(plist).ok()?)
+/// The version in the running bundle's Info.plist, or the Linux cask's
+/// installed version, which `brew upgrade` rewrites under a running app.
+fn bundle_version(from_cask: bool) -> Option<String> {
+    if cfg!(target_os = "macos") {
+        let exe = std::env::current_exe().ok()?;
+        // clove.app/Contents/MacOS/clove
+        let plist = exe.parent()?.parent()?.join("Info.plist");
+        plist_version(&std::fs::read_to_string(plist).ok()?)
+    } else if cfg!(target_os = "linux") {
+        from_cask.then(upgrade::installed_cask_version).flatten()
+    } else {
+        None
+    }
 }
 
 fn plist_version(xml: &str) -> Option<String> {
@@ -124,10 +127,10 @@ fn spawn_detached(cli: &Path, log: &PathBuf, app_only: bool) -> anyhow::Result<(
     if app_only {
         args.push("--app-only");
     }
-    Command::new(cli)
-        .args(&args)
-        .env("CLOVE_NO_UPDATE_CHECK", "1")
-        .stdin(Stdio::null())
+    let mut cmd = Command::new(cli);
+    cmd.args(&args).env("CLOVE_NO_UPDATE_CHECK", "1");
+    clove_core::util::scrub_appimage_env(&mut cmd);
+    cmd.stdin(Stdio::null())
         .stderr(out.try_clone()?)
         .stdout(out)
         .process_group(0)
@@ -138,6 +141,28 @@ fn spawn_detached(cli: &Path, log: &PathBuf, app_only: bool) -> anyhow::Result<(
 /// Starts this app again: after a brew upgrade under it, the new version.
 #[tauri::command]
 pub fn restart_app(app: AppHandle) {
+    const RELAUNCH_SH: &str = concat!(
+        r#"i=0; while kill -0 "$1" 2>/dev/null && [ "$i" -lt 100 ]; "#,
+        r#"do sleep 0.1; i=$((i+1)); done; exec "$2""#,
+    );
+    if cfg!(target_os = "linux")
+        && let Some(appimage) = std::env::var_os("APPIMAGE").filter(|p| Path::new(p).is_file())
+    {
+        use std::os::unix::process::CommandExt;
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", RELAUNCH_SH, "_"])
+            .arg(std::process::id().to_string())
+            .arg(&appimage)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0);
+        clove_core::util::scrub_appimage_env(&mut cmd);
+        if cmd.spawn().is_ok() {
+            app.exit(0);
+            return;
+        }
+    }
     app.restart();
 }
 

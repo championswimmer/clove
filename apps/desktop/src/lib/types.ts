@@ -603,7 +603,7 @@ export type Upgraded = {
   from: string;
   to: string | null;
   app: boolean;
-  /** The release whose app Apple is still notarizing: the app stays as is. */
+  /** The release whose app isn't in the tap yet: the app stays as is. */
   app_pending?: string;
   /** A newer app in the tap: the app quits to install it. */
   app_ready?: string;

@@ -39,23 +39,23 @@ brew install pierre-borckmans/tap/clove
 clove shell-init --install       # cd into new clones, completions (zsh, bash, fish)
 ```
 
-The desktop app, on macOS, with a menu-bar popover:
+The desktop app, on macOS and Linux, with a menu-bar popover (pulls in the `clove` CLI formula automatically; on Linux, the AppImage needs `libfuse2` or `APPIMAGE_EXTRACT_AND_RUN=1`, plus `btrfs-progs`):
 
 ```
 brew install --cask pierre-borckmans/tap/clove-app
 ```
 
-On Linux (x86_64 and arm64), a `.deb` and an AppImage are on the [releases page](https://github.com/pierre-borckmans/clove/releases). It runs the CLI for the background service, so install that too.
-
-```
-sudo apt install ./clove-app-v<version>-x86_64.deb    # Debian, Ubuntu
-chmod +x clove-app-v<version>-x86_64.AppImage         # anywhere else; needs libfuse2
-```
-
 Without Homebrew:
 
 - **npm:** `npm i -g @pborck/clove`, or `npx @pborck/clove`. Same binaries as the releases; `clove upgrade` only handles Homebrew, so upgrade with npm.
-- **Prebuilt binaries** for macOS and Linux are on the [releases page](https://github.com/pierre-borckmans/clove/releases). The macOS ones are signed and notarized.
+- **Linux desktop app (x86_64 and arm64):** a `.deb` and standalone `.AppImage` are on the [releases page](https://github.com/pierre-borckmans/clove/releases). It runs the CLI for the background service, so install the CLI separately too.
+
+  ```
+  sudo apt install ./clove-app-v<version>-x86_64.deb    # Debian, Ubuntu
+  chmod +x clove-app-v<version>-x86_64.AppImage         # anywhere else; needs libfuse2
+  ```
+
+- **Prebuilt CLI binaries** for macOS and Linux are on the [releases page](https://github.com/pierre-borckmans/clove/releases). The macOS ones are signed and notarized.
 - **From source:** `cargo install --git https://github.com/pierre-borckmans/clove clove-cli`
 
 Then, in a repository:

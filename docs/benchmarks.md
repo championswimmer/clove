@@ -360,13 +360,13 @@ Mac16,6, Apple M4 Max, 64 GB, macOS 27.2, clove 0.1.22 (9cdbcd5). Defaults: 5000
 
 ## Per release
 
-`scripts/bench-mini.sh` times each release's own CLI on a dedicated Mac, so every release since v0.1.0 is measured the same way on the same machine. The `bench` workflow runs the same script on GitHub's `macos-26` runners, by hand only, as a cross-check. Both are macOS only and not a gate.
+`scripts/bench-mini.sh` times each release's own CLI on a dedicated Mac, on macOS and on Linux in a VM on the same Mac, so every release since v0.1.0 is measured the same way on the same machine. The `bench` workflow runs the same script on GitHub's `macos-26` runners, by hand only, as a cross-check (macOS only). Neither is a gate.
 
 ### Workloads
 
 Two synthetic repos, built the same way in every job by `site/scripts/bench-release.mjs`:
 
-- `mono`, the one the page leads with. 36,000 tracked files in a deep tree (5 top dirs, 60 projects each, 1 to 6 levels below), sizes from 200 B to 25 KB. 100,000 ignored files under `node_modules`, from an `add_step` whose warm copies them into the golden image and whose setup watches `deps.lock`, so clones skip it. A uv project at the root with three editable local packages (setuptools) and a `uv.lock`. Its step is not configured: each release sets it up with the uv step it detects, as it would in a real repo. `git` on the PATH is `/usr/bin/git`, the Xcode launcher macOS ships, as on most Macs.
+- `mono`, the one the page leads with. 36,000 tracked files in a deep tree (5 top dirs, 60 projects each, 1 to 6 levels below), sizes from 200 B to 25 KB. 100,000 ignored files under `node_modules`, from an `add_step` whose warm copies them into the golden image and whose setup watches `deps.lock`, so clones skip it. A uv project at the root with three editable local packages (setuptools) and a `uv.lock`. Its step is not configured: each release sets it up with the uv step it detects, as it would in a real repo. `git` on the PATH is `/usr/bin/git`: on macOS the Xcode launcher macOS ships, as on most Macs; on Linux the distro's git.
 - `small`, `bench_new`'s repo: 5,000 tracked files, 20,000 ignored under `node_modules`, explicit steps (`deps` watching `package-lock.json`, and `env`), no uv. Git as the runner has it.
 
 Both have an `env` setup step that runs in every clone and an ignored `.env` to copy.
@@ -387,15 +387,15 @@ The data also shows two slowdowns: `clove rm` went from 3.6 s to 6.3 s at v0.1.7
 
 For each tag, the script:
 
-1. Downloads the release asset `clove-<tag>-aarch64-apple-darwin.tar.gz`.
+1. Downloads the release asset `clove-<tag>-aarch64-apple-darwin.tar.gz` (`-aarch64-unknown-linux-gnu` on Linux).
 2. Clones the job's copy of the repo and runs `clove init --json` once. Its wall time is `init`.
 3. Runs 1 warm-up and 10 timed cycles of `clove new <branch> --no-fetch --no-cd --json` then `clove rm <clone> --json`, with `spare = false` in the personal config (`CLOVE_CONFIG`): cold.
-4. For releases with a spare (`clove spare --help` works, v0.1.25 on), the same with `spare = true`. Before each cycle `clove spare --json` runs until it says `Ready`, untimed.
+4. macOS, for releases with a spare (`clove spare --help` works, v0.1.25 on): the same with `spare = true`. Before each cycle `clove spare --json` runs until it says `Ready`, untimed. Linux has no spare: a btrfs snapshot needs no mount to get ahead of.
 5. Mono only: moves `origin/main` one commit past the golden image (a new file, set with `git update-ref`, no fetch) and runs 1 warm-up and 5 cold cycles. That is the case where `new` has to check out the base.
 
 The clock is wall time around each command, CLI start-up included. Before each timed command the script waits until no process of that release's binary is left, so background work (the spare refill `new` starts, a deferred removal) never overlaps a timed command.
 
-Each release gets its own `CLOVE_HOME`, clone root and config file, with `CLOVE_NO_SERVICE`, `CLOVE_NO_AUTO_REFRESH`, `CLOVE_NO_UPDATE_CHECK`, `CLOVE_NO_AGENT_HOOKS` and `CLOVE_NO_AGENT_UPDATE` set; a release ignores the ones it doesn't know. stdin is closed, so no release prompts. Afterwards the script ejects every image the release attached and deletes its files.
+Each release gets its own `CLOVE_HOME`, clone root and config file, with `CLOVE_NO_SERVICE`, `CLOVE_NO_AUTO_REFRESH`, `CLOVE_NO_UPDATE_CHECK`, `CLOVE_NO_AGENT_HOOKS` and `CLOVE_NO_AGENT_UPDATE` set; a release ignores the ones it doesn't know. stdin is closed, so no release prompts. Afterwards the script ejects every image the release attached (on Linux: unmounts its btrfs image and frees the loop device, with `sudo -n` as the release mounted it) and deletes its files.
 
 What differs between releases:
 
@@ -415,34 +415,39 @@ The history was built with:
 
 ### Runs
 
-`scripts/bench-mini.sh` runs on a laptop and benches on the Mac over SSH, as a separate macOS user (`clove-bench`) with node and uv and no GitHub login. It copies `bench-release.mjs` over, starts the run there in the background, waits for any golden refresh on that Mac to finish, then runs one workload after the other and follows the log. Without a `gh` login, `bench-release.mjs` downloads releases through GitHub's public API.
+`scripts/bench-mini.sh` runs on a laptop and benches on the Mac over SSH, as a separate macOS user (`clove-bench`) with node and uv and no GitHub login. It copies `bench-release.mjs` over, starts the run there in the background, then runs one OS and workload after the other (macOS first) and follows the log. Before each workload it waits for any golden refresh on that Mac to finish. Without a `gh` login, `bench-release.mjs` downloads releases through GitHub's public API.
+
+Linux runs in a [Lima](https://lima-vm.io) VM on the same Mac: Ubuntu 24.04 arm64 on Apple's hypervisor (`vz`), 12 CPUs, 24 GiB of memory, a 100 GiB disk, in plain mode (no host folder mounted, no containerd). The bench works on the VM's own ext4 disk, and each release mounts its btrfs image with `sudo -n`, which the VM's user has without a password. `scripts/bench-vm.sh` sets it up on the Mac, as the bench user and without sudo there: Lima from its release tarball into `~/.local`, the VM, then git and btrfs-progs from apt and node and uv into the guest's `~/.local`, at pinned versions. It is safe to rerun, and `bench-mini.sh` runs it before every Linux run. The VM is stopped while macOS runs and after Linux is done.
 
 ```
-scripts/bench-mini.sh                 # the latest release
+scripts/bench-mini.sh                 # the latest release, macOS and Linux
 scripts/bench-mini.sh v0.1.46 v0.1.47
+scripts/bench-mini.sh --os linux      # one OS: macos, linux or both (default)
 scripts/bench-mini.sh all --reset     # every release: the history starts over on this machine
 scripts/bench-mini.sh --collect       # results of a run this script stopped following
 ```
 
-When the run ends it adds the results to `site/src/data/bench-history.json` with `site/scripts/bench-history.mjs` in a temporary worktree of `origin/main`, pushes `bench/<tag>` and opens a PR. It never pushes to `main`. A history holds one machine: the script refuses to add another runner's numbers unless it starts over with `--reset`. `--no-pr` only fetches the results.
+When the run ends it adds the results (`macos-mono.json`, `linux-small.json` and so on) to `site/src/data/bench-history.json` with `site/scripts/bench-history.mjs` in a temporary worktree of `origin/main`, pushes `bench/<tag>` and opens a PR. It never pushes to `main`. Each OS's history holds one machine: the script refuses to add another runner's numbers to it unless it starts over with `--reset`, which starts over only the OSes it benches. `--no-pr` only fetches the results.
 
 The `bench` workflow, by hand from Actions: `tags` takes a list (`v0.1.33 v0.1.34`) or `all` (every `v*` tag), `workload` is `mono`, `small` or `both`, `jobs` is per workload, `per` is how many of them each release runs in (empty: all), and unticking `record` skips the PR. With `tags` empty it builds this ref's CLI, benches it and records nothing. Its PR needs "Allow GitHub Actions to create and approve pull requests" (Settings, Actions), and a PR opened with `GITHUB_TOKEN` gets no `pull_request` runs, so the job starts `ci` on the branch itself. macOS runners run 5 at a time on this account; the rest queue.
 
 ### bench-history.json
 
 ```
-workloads   {mono, small}, each:
-  method    files, ignored, uv_packages (mono), warmup, cycles, runner, machine, git
-  releases  one per release, oldest first:
-    version, date (published), runner, run (Actions URL), jobs, failed_jobs and error (if any)
-    init          {median, p25, p75, n} in ms across jobs, and steps: median per step clove reports
-    cold, spare (null before v0.1.25), moved (mono):
-      new, rm       {median, p25, p75, n} in ms, over every timed cycle of every job
-      job_medians   each job's median for new
-      steps         median per step clove reports in `new --json` (names vary by release)
-      missed_spare  cycles where new found no spare (spare only, if any)
-      failed_steps  setup steps a clone reported as failed (if any)
-  skipped   {version, reason}: releases with no result
+platforms   {macos, linux}, each:
+  workloads   {mono, small}, each:
+    method    files, ignored, uv_packages (mono), warmup, cycles, runner, machine,
+              vm and host (in a VM: its kind and the host's machine), git
+    releases  one per release, oldest first:
+      version, date (published), runner, run (Actions URL), jobs, failed_jobs and error (if any)
+      init          {median, p25, p75, n} in ms across jobs, and steps: median per step clove reports
+      cold, spare (null before v0.1.25 and on Linux), moved (mono):
+        new, rm       {median, p25, p75, n} in ms, over every timed cycle of every job
+        job_medians   each job's median for new
+        steps         median per step clove reports in `new --json` (names vary by release)
+        missed_spare  cycles where new found no spare (spare only, if any)
+        failed_steps  setup steps a clone reported as failed (if any)
+    skipped   {version, reason}: releases with no result
 ```
 
 The history holds CI runs only. The M4 Max numbers above come from another machine; in the same chart they would read as a speed-up or a regression that isn't one.
@@ -452,4 +457,4 @@ The history holds CI runs only. The M4 Max numbers above come from another machi
 [The benchmarks page](https://clove.fast/benchmarks/) reads:
 
 - `site/src/data/bench-suite.json`, the suite's results, built by `scripts/bench/run site` (schema [above](#data)).
-- `site/src/data/bench-history.json`, one entry per release: version, commit, date, runner, machine, and the per-step medians of `bench_new` for cold and spare.
+- `site/src/data/bench-history.json`, per OS and workload, one entry per release (schema [above](#bench-historyjson)). The macOS/Linux switch at the top of the page picks the OS.

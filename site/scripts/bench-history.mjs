@@ -1,17 +1,18 @@
-// Adds release bench results (bench-release.mjs output, one file per job and
-// workload) to src/data/bench-history.json, the per-release history the
-// /benchmarks/ page charts, one section per workload. The bench workflow runs
-// it after its jobs.
+// Adds release bench results (bench-release.mjs output, one file per job,
+// workload and OS) to src/data/bench-history.json, the per-release history the
+// /benchmarks/ page charts: one section per OS (macos, linux) and workload.
+// The bench workflow and scripts/bench-mini.sh run it.
 //
 //   node scripts/bench-history.mjs add job-0.json job-1.json ... \
-//     --runner macos-26 [--run <actions run url>] [--reset]
+//     --runner macos-26 [--run <actions run url>] [--reset] [--file F]
 //
-// A release in the files replaces its entry; --reset starts the file over.
+// A release in the files replaces its entry; --reset starts over each OS the
+// files hold. Reports without an `os` are macOS ones (before Linux runs).
 // new and rm: the median of every timed cycle of every job, p25 and p75 over
 // the same cycles. init runs once per job: its stats are across jobs.
 import { readFile, writeFile } from "node:fs/promises";
 
-const FILE = new URL("../src/data/bench-history.json", import.meta.url);
+const DEFAULT_FILE = new URL("../src/data/bench-history.json", import.meta.url);
 
 function flag(args, name, fallback) {
   const i = args.indexOf(`--${name}`);
@@ -79,9 +80,10 @@ function mode(runs) {
 }
 
 async function add(args) {
-  const valued = new Set(["--runner", "--run"]);
+  const valued = new Set(["--runner", "--run", "--file"]);
   const files = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1]));
   if (!files.length) throw new Error("usage: bench-history.mjs add <job.json>... --runner R");
+  const FILE = flag(args, "file", DEFAULT_FILE);
   const reports = [];
   for (const f of files) {
     const r = JSON.parse(await readFile(f, "utf8"));
@@ -91,41 +93,48 @@ async function add(args) {
   const runner = flag(args, "runner");
   const run = flag(args, "run", null);
 
-  let history = { workloads: {} };
-  if (!args.includes("--reset")) {
-    try {
-      const old = JSON.parse(await readFile(FILE, "utf8"));
-      if (old.workloads) history = old;
-    } catch (e) {
-      if (e.code !== "ENOENT") throw e;
-    }
+  let history = { platforms: {} };
+  try {
+    const old = JSON.parse(await readFile(FILE, "utf8"));
+    if (old.platforms) history = old;
+    else if (old.workloads) history = { platforms: { macos: { workloads: old.workloads } } };
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
   }
-  const byWorkload = Map.groupBy(reports, (r) => r.workload ?? "small");
-  for (const [workload, group] of byWorkload) {
-    history.workloads[workload] ??= { method: null, releases: [], skipped: [] };
-    const w = history.workloads[workload];
-    const r0 = group[0];
-    w.method = {
-      ...r0.params,
-      runner,
-      machine: r0.machine,
-      git: r0.git ?? "the runner's default",
-    };
-    const versions = [...new Set(group.flatMap((r) => r.releases.map((x) => x.version)))];
-    for (const tag of versions) addRelease(w, group, tag, runner, run);
-    w.releases.sort((a, b) => semver(a.version, b.version));
-    w.skipped.sort((a, b) => semver(a.version, b.version));
-    for (const h of w.releases.filter((h) => versions.includes(`v${h.version}`))) {
-      console.log(
-        `${workload} ${h.version}: new ${h.cold.new.median} ms cold` +
-          (h.spare ? `, ${h.spare.new.median} ms spare` : "") +
-          (h.moved ? `, ${h.moved.new.median} ms moved` : "") +
-          `; init ${h.init.median} ms (${h.jobs} jobs, ${h.cold.new.n} cycles)`,
-      );
-    }
-    for (const s of w.skipped) console.log(`${workload} ${s.version}: skipped, ${s.reason}`);
+  const byOs = Map.groupBy(reports, (r) => r.os ?? "macos");
+  for (const [os, reps] of byOs) {
+    if (args.includes("--reset") || !history.platforms[os])
+      history.platforms[os] = { workloads: {} };
+    for (const [workload, group] of Map.groupBy(reps, (r) => r.workload ?? "small"))
+      addWorkload(history.platforms[os].workloads, os, workload, group, runner, run);
   }
   await writeFile(FILE, `${JSON.stringify(history, null, 2)}\n`);
+}
+
+function addWorkload(workloads, os, workload, group, runner, run) {
+  workloads[workload] ??= { method: null, releases: [], skipped: [] };
+  const w = workloads[workload];
+  const r0 = group[0];
+  w.method = {
+    ...r0.params,
+    runner,
+    machine: r0.machine,
+    ...(r0.vm ? { vm: r0.vm, host: r0.host ?? null } : {}),
+    git: r0.git ?? "the runner's default",
+  };
+  const versions = [...new Set(group.flatMap((r) => r.releases.map((x) => x.version)))];
+  for (const tag of versions) addRelease(w, group, tag, runner, run);
+  w.releases.sort((a, b) => semver(a.version, b.version));
+  w.skipped.sort((a, b) => semver(a.version, b.version));
+  for (const h of w.releases.filter((h) => versions.includes(`v${h.version}`))) {
+    console.log(
+      `${os} ${workload} ${h.version}: new ${h.cold.new.median} ms cold` +
+        (h.spare ? `, ${h.spare.new.median} ms spare` : "") +
+        (h.moved ? `, ${h.moved.new.median} ms moved` : "") +
+        `; init ${h.init.median} ms (${h.jobs} jobs, ${h.cold.new.n} cycles)`,
+    );
+  }
+  for (const s of w.skipped) console.log(`${os} ${workload} ${s.version}: skipped, ${s.reason}`);
 }
 
 function addRelease(w, reports, tag, runner, run) {
@@ -168,6 +177,8 @@ function addRelease(w, reports, tag, runner, run) {
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "add") await add(rest);
 else {
-  console.error("usage: bench-history.mjs add <job.json>... --runner R [--run URL] [--reset]");
+  console.error(
+    "usage: bench-history.mjs add <job.json>... --runner R [--run URL] [--reset] [--file F]",
+  );
   process.exit(1);
 }

@@ -2,11 +2,12 @@
 // (site/scripts/bench-release.mjs), from bench-history.json. One panel per
 // command (new, init, rm), the one that moved most first. HTML marks over a
 // stretched SVG for the lines and bands, like the other charts on the page;
-// the tooltips are bench/tooltip.ts's.
+// the tooltips are bench/tooltip.ts's. One block per OS, shown by the page's
+// macOS/Linux switch (`data-os`).
 import type { CSSProperties } from "react";
 import history from "../data/bench-history.json";
 import { Marker } from "./charts";
-import { type Shape, seconds } from "./data";
+import { OS_LABEL, OSES, type Os, type Shape, seconds } from "./data";
 
 type Stat = { median: number; p25: number; p75: number; n: number };
 type Mode = {
@@ -37,13 +38,18 @@ type Workload = {
     cycles: number;
     runner: string;
     machine: string;
+    /** Set when it ran in a VM: its kind (Lima) and the host's machine. */
+    vm?: string;
+    host?: string | null;
     git: string;
   };
   releases: Release[];
   skipped: { version: string; reason: string }[];
 };
 
-const workloads = (history as unknown as { workloads: Record<string, Workload> }).workloads ?? {};
+type Platform = { workloads: Record<string, Workload> };
+const platforms =
+  (history as unknown as { platforms: Partial<Record<Os, Platform>> }).platforms ?? {};
 
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 const fmt = (ms: number) => seconds(ms / 1000);
@@ -504,11 +510,13 @@ function Legend({ ms }: { ms: Metric[] }) {
 
 /** The charts for one workload: a panel per command, the one that moved most first. */
 function WorkloadChart({
+  os,
   w,
   id,
   title,
   bare = false,
 }: {
+  os: Os;
   w: Workload;
   id: string;
   title: string;
@@ -543,8 +551,8 @@ function WorkloadChart({
         ))}
       </div>
       <figcaption className="mt-4 text-[0.82rem] leading-[1.5] text-muted">
-        {summary(rs)} {runnerText(meth.runner, meth.machine)}; git is {gitText(meth.git)}. Each
-        release's CLI made and removed a clone {meth.cycles} times after {meth.warmup} warm-up
+        {summary(rs)} {runnerText(meth)}; git is {gitText(os, meth.git)}. Each release's CLI made
+        and removed a clone {meth.cycles} times after {meth.warmup} warm-up
         {gitHub(meth.runner)
           ? `, on ${jobs} runners per release`
           : jobs > 1
@@ -562,11 +570,15 @@ function WorkloadChart({
 /** GitHub's hosted runners are named after their image (macos-26). */
 const gitHub = (runner: string) => runner.startsWith("macos-");
 
-function runnerText(runner: string, machine: string): string {
-  return gitHub(runner) ? `GitHub ${runner} runner (${machine})` : `A dedicated ${machine}`;
+function runnerText(m: Workload["method"]): string {
+  if (gitHub(m.runner)) return `GitHub ${m.runner} runner (${m.machine})`;
+  if (m.vm) return `A ${m.vm} VM (${m.machine}) on a dedicated Mac (${m.host ?? "unknown"})`;
+  return `A dedicated Mac (${m.machine})`;
 }
 
-function gitText(g: string): string {
+function gitText(os: Os, g: string): string {
+  const version = g.match(/git version (\S+)/)?.[1];
+  if (os === "linux") return `the distro's git${version ? ` (${version})` : ""}`;
   if (g.startsWith("/usr/bin/git"))
     return "/usr/bin/git, the default macOS git (the Xcode launcher)";
   return g.split(",")[0];
@@ -586,17 +598,35 @@ function summary(rs: Release[]): string {
 }
 
 export function Releases() {
+  return (
+    <>
+      {OSES.map((os) => (
+        <div key={os} data-os={os}>
+          <OsReleases os={os} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+function OsReleases({ os }: { os: Os }) {
+  const workloads = platforms[os]?.workloads ?? {};
   const main = workloads.mono ?? workloads.small;
   if (!main?.releases.length) {
-    return <p className="glass px-5 py-4 text-ink-2">No releases benchmarked yet.</p>;
+    return (
+      <p className="glass px-5 py-4 text-ink-2">
+        Releases are not benchmarked on {OS_LABEL[os]} yet.
+      </p>
+    );
   }
   const small = workloads.mono ? workloads.small : undefined;
   const m = main.method;
   return (
     <div className="grid gap-6">
       <WorkloadChart
+        os={os}
         w={main}
-        id="rel-main"
+        id={`rel-${os}-main`}
         title={
           workloads.mono
             ? `${m.files.toLocaleString("en-US")} tracked files, ${m.ignored.toLocaleString("en-US")} ignored, ${m.uv_packages ?? 0} uv packages`
@@ -611,8 +641,9 @@ export function Releases() {
           </summary>
           <div className="mt-4">
             <WorkloadChart
+              os={os}
               w={small}
-              id="rel-small"
+              id={`rel-${os}-small`}
               bare
               title={`${small.method.files.toLocaleString("en-US")} tracked files, ${small.method.ignored.toLocaleString("en-US")} ignored`}
             />

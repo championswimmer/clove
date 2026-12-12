@@ -21,7 +21,8 @@
 // With --per R, each release runs in R of the --jobs N jobs, spread so each job
 // gets about the same number. Each job shuffles its releases (seeded by --job),
 // so no version is always first or last on its runner. Needs `gh`, git, uv
-// (mono) and macOS. Never run it on a machine you care about: it mounts and
+// (mono) and macOS; without a gh login it downloads through GitHub's public
+// API instead. Never run it on a machine you care about: it mounts and
 // ejects disk images.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -281,18 +282,45 @@ setup = "echo ok > .bench-env"
 
 /* ------------------------------------------------------------ binaries */
 
+const REPO = process.env.GH_REPO ?? "pierre-borckmans/clove";
+const ghReady = spawnSync("gh", ["auth", "status"], { stdio: "ignore" }).status === 0;
+
+/** The release's date and assets: through gh when it is logged in, else
+ * GitHub's public API, so a bench machine needs no token. */
+function release(tag) {
+  if (ghReady) {
+    const view = spawnSync(
+      "gh",
+      ["release", "view", tag, "-R", REPO, "--json", "publishedAt,assets"],
+      { encoding: "utf8" },
+    );
+    if (view.status !== 0 && /not found/i.test(view.stderr)) return null;
+    return JSON.parse(view.stdout);
+  }
+  const res = spawnSync(
+    "curl",
+    ["-fsSL", "-w", "\n%{http_code}", `https://api.github.com/repos/${REPO}/releases/tags/${tag}`],
+    { encoding: "utf8" },
+  );
+  const code = res.stdout.trim().split("\n").pop();
+  if (code === "404") return null;
+  if (res.status !== 0) throw new Error(`GitHub API ${code}: ${res.stderr.trim()}`);
+  const r = JSON.parse(res.stdout.slice(0, res.stdout.lastIndexOf("\n")));
+  return {
+    publishedAt: r.published_at,
+    assets: r.assets.map((a) => ({ name: a.name, url: a.browser_download_url })),
+  };
+}
+
 function download(tag) {
-  const view = spawnSync("gh", ["release", "view", tag, "--json", "publishedAt,assets"], {
-    encoding: "utf8",
-  });
-  if (view.status !== 0 && /not found/i.test(view.stderr))
-    return { skipped: "tag without a release" };
-  const meta = JSON.parse(view.stdout);
+  const meta = release(tag);
+  if (!meta) return { skipped: "tag without a release" };
   const asset = meta.assets.find((a) => a.name === `clove-${tag}-${TARGET}.tar.gz`);
   if (!asset) return { skipped: `no ${TARGET} release asset` };
   const dir = path.join(work, "bin", tag);
   fs.mkdirSync(dir, { recursive: true });
-  sh("gh", ["release", "download", tag, "-p", asset.name, "-D", dir]);
+  if (ghReady) sh("gh", ["release", "download", tag, "-R", REPO, "-p", asset.name, "-D", dir]);
+  else sh("curl", ["-fsSL", "-o", path.join(dir, asset.name), asset.url]);
   sh("tar", ["xzf", path.join(dir, asset.name), "-C", dir]);
   const bin = sh("find", [dir, "-type", "f", "-name", "clove", "-perm", "-u+x"])
     .split("\n")

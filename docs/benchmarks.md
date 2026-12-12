@@ -360,7 +360,7 @@ Mac16,6, Apple M4 Max, 64 GB, macOS 27.2, clove 0.1.22 (9cdbcd5). Defaults: 5000
 
 ## Per release
 
-The `bench` workflow times each release's own CLI on GitHub's `macos-26` runner, so every release since v0.1.0 is measured the same way. It runs on every release tag (`v*`) and by hand from Actions. It is macOS only and not a gate.
+`scripts/bench-mini.sh` times each release's own CLI on a dedicated Mac, so every release since v0.1.0 is measured the same way on the same machine. The `bench` workflow runs the same script on GitHub's `macos-26` runners, by hand only, as a cross-check. Both are macOS only and not a gate.
 
 ### Workloads
 
@@ -415,24 +415,18 @@ The history was built with:
 
 ### Runs
 
-On a tag, the plan job waits for `release.yml` to upload the macOS asset (up to 100 minutes), 3 jobs per workload bench the release, and the record job adds it to `site/src/data/bench-history.json` with `site/scripts/bench-history.mjs`, pushes `bench/<tag>` and opens a PR against `main`. It never pushes to `main`. A release benched alone is compared with releases measured in other runs, on other runners: a change smaller than the bands is noise.
-
-- It starts on the tag push, not `release: published`. `release.yml` publishes the release with `GITHUB_TOKEN`, and events from that token start no workflows.
-- A PR opened with `GITHUB_TOKEN` gets no `pull_request` runs, so the job starts `ci` on the branch itself, for the required checks.
-- Opening the PR needs "Allow GitHub Actions to create and approve pull requests" (Settings, Actions). Without it the job still pushes the branch and links the compare page in the run summary.
-- By hand: `tags` takes a list (`v0.1.33 v0.1.34`) or `all` (every `v*` tag), `workload` is `mono`, `small` or `both`, `jobs` is per workload, `per` is how many of them each release runs in (empty: all), and unticking `record` skips the PR. With `tags` empty it builds this ref's CLI, benches it and records nothing.
-
-macOS runners run 5 at a time on this account; the rest queue.
-
-To rebuild the history:
+`scripts/bench-mini.sh` runs on a laptop and benches on the Mac over SSH, as a separate macOS user (`clove-bench`) with node and uv and no GitHub login. It copies `bench-release.mjs` over, starts the run there in the background, waits for any golden refresh on that Mac to finish, then runs one workload after the other and follows the log. Without a `gh` login, `bench-release.mjs` downloads releases through GitHub's public API.
 
 ```
-gh workflow run bench.yml --ref <branch> -f tags=all -f workload=mono -f jobs=10 -f per=3 -f record=false
-gh workflow run bench.yml --ref <branch> -f tags=all -f workload=small -f jobs=6 -f record=false
-gh run download <run id> -D runs/<run id>    # each run
-node site/scripts/bench-history.mjs add runs/<mono run>/*/bench-release.json --runner macos-26 --run <mono run url> --reset
-node site/scripts/bench-history.mjs add runs/<small run>/*/bench-release.json --runner macos-26 --run <small run url>
+scripts/bench-mini.sh                 # the latest release
+scripts/bench-mini.sh v0.1.46 v0.1.47
+scripts/bench-mini.sh all --reset     # every release: the history starts over on this machine
+scripts/bench-mini.sh --collect       # results of a run this script stopped following
 ```
+
+When the run ends it adds the results to `site/src/data/bench-history.json` with `site/scripts/bench-history.mjs` in a temporary worktree of `origin/main`, pushes `bench/<tag>` and opens a PR. It never pushes to `main`. A history holds one machine: the script refuses to add another runner's numbers unless it starts over with `--reset`. `--no-pr` only fetches the results.
+
+The `bench` workflow, by hand from Actions: `tags` takes a list (`v0.1.33 v0.1.34`) or `all` (every `v*` tag), `workload` is `mono`, `small` or `both`, `jobs` is per workload, `per` is how many of them each release runs in (empty: all), and unticking `record` skips the PR. With `tags` empty it builds this ref's CLI, benches it and records nothing. Its PR needs "Allow GitHub Actions to create and approve pull requests" (Settings, Actions), and a PR opened with `GITHUB_TOKEN` gets no `pull_request` runs, so the job starts `ci` on the branch itself. macOS runners run 5 at a time on this account; the rest queue.
 
 ### bench-history.json
 

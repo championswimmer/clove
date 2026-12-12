@@ -543,15 +543,27 @@ function WorkloadChart({
         ))}
       </div>
       <figcaption className="mt-4 text-[0.82rem] leading-[1.5] text-muted">
-        {summary(rs)} GitHub {meth.runner} runner ({meth.machine}); git is {gitText(meth.git)}. Each
-        release's CLI made and removed a clone {meth.cycles} times after {meth.warmup} warm-up, on{" "}
-        {jobs} runners per release. Log scales, the same ratio per height in every panel.
+        {summary(rs)} {runnerText(meth.runner, meth.machine)}; git is {gitText(meth.git)}. Each
+        release's CLI made and removed a clone {meth.cycles} times after {meth.warmup} warm-up
+        {gitHub(meth.runner)
+          ? `, on ${jobs} runners per release`
+          : jobs > 1
+            ? `, in ${jobs} runs`
+            : ""}
+        . Log scales, the same ratio per height in every panel.
         {w.skipped.length
           ? ` No result: ${w.skipped.map((s) => `v${s.version} (${s.reason})`).join(", ")}.`
           : null}
       </figcaption>
     </figure>
   );
+}
+
+/** GitHub's hosted runners are named after their image (macos-26). */
+const gitHub = (runner: string) => runner.startsWith("macos-");
+
+function runnerText(runner: string, machine: string): string {
+  return gitHub(runner) ? `GitHub ${runner} runner (${machine})` : `A dedicated ${machine}`;
 }
 
 function gitText(g: string): string {

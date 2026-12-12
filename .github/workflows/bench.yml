@@ -1,17 +1,14 @@
 name: bench
-# Times released clove CLIs (site/scripts/bench-release.mjs) on macOS runners:
-# `clove init`, `clove new` and `clove rm` on two synthetic repos, a mono-sized
-# one and bench_new's small one. Several jobs, each on its own runner, share
-# the releases asked for (each release in `per` of them) and run them in a
-# shuffled order. On a release tag, or by hand with tags, the record job adds
-# the results to site/src/data/bench-history.json through a PR.
+# Times released clove CLIs (site/scripts/bench-release.mjs) on GitHub's macOS
+# runners: `clove init`, `clove new` and `clove rm` on two synthetic repos, a
+# mono-sized one and bench_new's small one. Several jobs, each on its own
+# runner, share the releases asked for (each release in `per` of them) and run
+# them in a shuffled order. With tags and `record`, the record job adds the
+# results to site/src/data/bench-history.json through a PR.
 #
-# Triggered by the tag push, not `release: published`: release.yml publishes
-# with GITHUB_TOKEN, and events from GITHUB_TOKEN start no workflows. The plan
-# job waits for release.yml to upload the macOS binary.
+# By hand only: releases are benched on a dedicated Mac with
+# scripts/bench-mini.sh. This stays for a cross-check on GitHub's runners.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tags:
@@ -52,15 +49,7 @@ jobs:
       - id: tags
         run: |
           tags="$INPUT_TAGS"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tags="$GITHUB_REF_NAME"
-            asset="clove-$tags-aarch64-apple-darwin.tar.gz"
-            # release.yml builds it; give it up to 100 minutes.
-            for _ in $(seq 200); do
-              gh release view "$tags" --json assets -q '.assets[].name' 2>/dev/null | grep -qx "$asset" && break
-              sleep 30
-            done
-          elif [ "$tags" = all ]; then
+          if [ "$tags" = all ]; then
             # Tags, not releases: a tag without a release is listed as skipped.
             tags=$(gh api "repos/$GH_REPO/tags" --paginate -q '.[].name' | grep '^v' | sort -V | tr '\n' ' ')
           fi
@@ -124,8 +113,7 @@ jobs:
       actions: write
     env:
       TAGS: ${{ needs.plan.outputs.tags }}
-      # A tag push records on main; a dispatch on the branch it ran from.
-      BASE: ${{ github.ref_type == 'tag' && 'main' || github.ref_name }}
+      BASE: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

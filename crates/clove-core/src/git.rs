@@ -379,4 +379,38 @@ mod tests {
         run_ok(d, &["config", "core.hooksPath", "elsewhere"]).unwrap();
         assert!(!has_hook(d, "post-checkout"), "core.hooksPath moves it");
     }
+
+    /// Outside `cmd`, git would ask a repo's fsmonitor daemon, and a hung
+    /// daemon blocks the call forever. `git --version` asks no repo.
+    #[test]
+    fn production_git_goes_through_cmd() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut bad = vec![];
+        for e in walkdir(&src) {
+            let text = std::fs::read_to_string(&e).unwrap();
+            let prod = text.split("#[cfg(test)]").next().unwrap();
+            for (i, line) in prod.lines().enumerate() {
+                let spawns = line.contains("Command::new(crate::git::bin())")
+                    || line.contains("Command::new(\"git\")");
+                let rel = e.strip_prefix(&src).unwrap();
+                if spawns && !line.contains("--version") && rel != std::path::Path::new("git.rs") {
+                    bad.push(format!("{}:{}", rel.display(), i + 1));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "use git::cmd: {bad:?}");
+    }
+
+    fn walkdir(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut out = vec![];
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(walkdir(&p));
+            } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("lifecycle_tests.rs") {
+                out.push(p);
+            }
+        }
+        out
+    }
 }

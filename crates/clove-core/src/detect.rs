@@ -404,9 +404,7 @@ pub fn nested_projects(root: &Path) -> Vec<String> {
         .map(|f| format!("**/{f}"))
         .collect();
     let ls = |flags: &[&str]| -> Vec<String> {
-        let o = std::process::Command::new(crate::git::bin())
-            .arg("-C")
-            .arg(root)
+        let o = crate::git::cmd(root)
             .arg("ls-files")
             .args(flags)
             .args(["-z", "--"])

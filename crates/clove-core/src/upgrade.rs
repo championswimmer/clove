@@ -618,14 +618,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         _ if phase == Phase::App => false,
         Some(dir) => {
             crate::events::timed(r, &mut timings, "update tap", || {
-                stream(
-                    r,
-                    "update tap",
-                    Command::new(crate::git::bin())
-                        .arg("-C")
-                        .arg(dir)
-                        .args(["pull", "--ff-only"]),
-                )
+                stream(r, "update tap", crate::git::cmd(dir).args(["pull", "--ff-only"]))
             })?;
             false
         }

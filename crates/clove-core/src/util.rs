@@ -96,6 +96,32 @@ pub fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
+/// `dir` as one path segment: relative to `~` (else to `/`), lowercased,
+/// every run of other characters than `a-z0-9._` turned into `-`.
+/// `~` itself is `home`, `/` is `root`.
+pub(crate) fn path_slug(dir: &Path) -> String {
+    let home = home();
+    let rel = match dir.strip_prefix(&home) {
+        Ok(r) if home != Path::new("/") => {
+            if r.as_os_str().is_empty() {
+                return "home".into();
+            }
+            r
+        }
+        _ => dir.strip_prefix("/").unwrap_or(dir),
+    };
+    let mut out = String::new();
+    for c in rel.to_string_lossy().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-');
+    if out.is_empty() { "root".into() } else { out.into() }
+}
+
 /// Expands `~` and `{key}` placeholders.
 pub(crate) fn expand(template: &str, vars: &[(&str, &str)]) -> PathBuf {
     let mut s = template.to_string();
@@ -482,6 +508,24 @@ mod tests {
             &[("repo", "mono"), ("repo_parent", "/src")],
         );
         assert_eq!(p, PathBuf::from("/src/mono.clove"));
+    }
+
+    #[test]
+    fn slugs_parent_dirs() {
+        assert_eq!(path_slug(Path::new("/opt/work")), "opt-work");
+        assert_eq!(path_slug(Path::new("/opt/My Work!/x")), "opt-my-work-x");
+        assert_eq!(path_slug(Path::new("/")), "root");
+        let h = home();
+        if h.as_os_str().is_empty() || h == Path::new("/") {
+            return;
+        }
+        let a = path_slug(&h.join("Projects/authora"));
+        let b = path_slug(&h.join("Projects/photopea"));
+        assert_eq!(
+            (a.as_str(), b.as_str()),
+            ("projects-authora", "projects-photopea")
+        );
+        assert_eq!(path_slug(&h), "home");
     }
 
     #[test]

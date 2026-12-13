@@ -11,7 +11,7 @@ Keys of `~/.config/clove/config.toml`, `.clove.toml` and `~/.config/clove/repos/
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `base` | string | per repo | ref new clones branch from, e.g. origin/main |
-| `clone_root` | string | per repo | where clones mount; {repo}, {repo_parent} and ~ expand |
+| `clone_root` | string | per repo | where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand |
 | `image_size` | size (`300G`) | `300G` | maximum size of each image; sparse, only used blocks cost disk |
 | `fetch` | bool | `true` | fetch the base ref before creating a clone |
 | `fetch_interval` | seconds (`90`, `5m`, `2h`) | `5m` | skip that fetch when the last one is this recent, e.g. 5m |

@@ -29,7 +29,7 @@ exit: 0
     "kind": {
       "type": "text"
     },
-    "help": "where clones mount; {repo}, {repo_parent} and ~ expand",
+    "help": "where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand",
     "default": "resolved",
     "layers": [
       null,

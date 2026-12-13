@@ -16,7 +16,8 @@ pub const REPO_FILE: &str = ".clove.toml";
 pub struct FileConfig {
     /// Ref new clones branch from, e.g. `origin/main`. Default: the remote's HEAD.
     pub base: Option<String>,
-    /// Where clone volumes mount. `{repo}`, `{repo_parent}` and `~` expand.
+    /// Where clone volumes mount. `{repo}`, `{repo_parent}`, `{repo_parent_slug}`,
+    /// `{repo_id}` and `~` expand.
     pub clone_root: Option<String>,
     /// Maximum size of each image. Sparse, so only used blocks cost disk.
     pub image_size: Option<String>,
@@ -192,7 +193,7 @@ pub const FIELDS: &[Field] = &[
         "clones",
         Kind::Text,
         Resolved,
-        "where clones mount; {repo}, {repo_parent} and ~ expand",
+        "where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand",
     ),
     field(
         "image_size",
@@ -818,16 +819,23 @@ impl Config {
             layers.iter().rev().find_map(f)
         }
 
-        let parent = repo_root
-            .parent()
-            .unwrap_or(repo_root)
-            .to_string_lossy()
-            .to_string();
+        let parent_dir = repo_root.parent().unwrap_or(repo_root);
+        let parent = parent_dir.to_string_lossy().to_string();
+        let parent_slug = crate::util::path_slug(parent_dir);
+        let id = crate::repo::repo_id(repo_root, repo_name);
         let root_tpl = std::env::var("CLOVE_CLONE_ROOT")
             .ok()
             .or_else(|| pick(&layers, |l| l.clone_root.clone()))
             .unwrap_or_else(|| "{repo_parent}/{repo}.clove".into());
-        let clone_root = expand(&root_tpl, &[("repo", repo_name), ("repo_parent", &parent)]);
+        let clone_root = expand(
+            &root_tpl,
+            &[
+                ("repo_parent_slug", &parent_slug),
+                ("repo_parent", &parent),
+                ("repo_id", &id),
+                ("repo", repo_name),
+            ],
+        );
 
         let mut env = BTreeMap::new();
         for l in &layers {
@@ -1023,6 +1031,23 @@ mod layer_tests {
         assert!(c.steps_detected);
         assert_eq!(c.sources.len(), 3);
         assert_eq!(c.step_origins, [StepOrigin::Detected, StepOrigin::Added]);
+
+        // Two repos named `app` get distinct clone roots.
+        let other = d.path().join("other/app");
+        std::fs::create_dir_all(&other).unwrap();
+        let tpl = "/c/{repo_parent_slug}-{repo}|{repo_id}";
+        std::fs::write(other.join(REPO_FILE), format!("clone_root = \"{tpl}\"\n")).unwrap();
+        std::fs::write(
+            repo.join(REPO_FILE),
+            format!("base = \"origin/dev\"\nclone_root = \"{tpl}\"\n"),
+        )
+        .unwrap();
+        let a = Config::load(&repo, "app", || "HEAD".into()).unwrap().clone_root;
+        let b = Config::load(&other, "app", || "HEAD".into()).unwrap().clone_root;
+        let (a, b) = (a.to_string_lossy(), b.to_string_lossy());
+        assert_ne!(a, b);
+        assert!(b.contains("-other-app|app-"), "{b}");
+        assert!(a.ends_with(&crate::repo::repo_id(&repo, "app")), "{a}");
     }
 
     #[test]

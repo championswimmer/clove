@@ -98,6 +98,16 @@ auto_update = true   # after an upgrade, refresh what `clove agents install` wro
   2. `.clove.toml` in the repo: shared with the team
   3. `~/.config/clove/repos/<repo>.toml`: personal overrides for one repo
 
+`clone_root` sets where a repo's clones live, `{repo_parent}/{repo}.clove` by default (`~/src/app.clove` for `~/src/app`). To keep every repo's clones under one folder, give each repo a name of its own there. `{repo}` alone clashes when two repos share a folder name:
+
+```toml
+# ~/.config/clove/config.toml
+clone_root = "~/.clove/{repo_parent_slug}-{repo}"  # ~/work/app → ~/.clove/work-app
+# clone_root = "~/.clove/{repo_id}"                # → ~/.clove/app-1a2b3c4d, as in ~/.clove/repos
+```
+
+`{repo_parent_slug}` is the parent folder's path from `~` (or from `/` outside it), lowercased, with other characters than letters, digits, `.` and `_` turned into `-`. `{repo_id}` is the repo's name plus a hash of its path, the same id as its state folder. Both change if the repo moves, as `{repo_parent}` does. Set `clone_root` before `clove init`. For a repo already set up, recreate its clones (`clove rm --all`, `clove deinit`, `clove init`).
+
 For example, a monorepo whose workspace libraries must be built before the app typechecks:
 
 ```toml

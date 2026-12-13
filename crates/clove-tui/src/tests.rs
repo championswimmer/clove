@@ -1285,6 +1285,31 @@ fn no_golden() {
 }
 
 #[test]
+fn no_golden_while_another_process_builds_it() {
+    use clove_core::RefreshStepState as S;
+    let mut app = app_with(false, vec![]);
+    let mut p = background(vec![
+        bg_step("create image", S::Done, |s| s.ms = Some(700.0)),
+        bg_step("fetch", S::Done, |s| s.ms = Some(2100.0)),
+        bg_step("checkout", S::Done, |s| s.ms = Some(800.0)),
+        bg_step("warm generate", S::Running, |s| s.started_at = Some(NOW - 42)),
+        bg_step("index", S::Pending, |_| {}),
+        bg_step("unmount", S::Pending, |_| {}),
+    ]);
+    p.command = "clove init".into();
+    let mut d = app.data.values().next().unwrap().clone();
+    d.status.refresh = Some(p);
+    d.summary.refreshing = true;
+    app.apply_data(d);
+    let (s, _) = render(&mut app, 100, 20);
+    insta::assert_snapshot!(s);
+    assert!(!s.contains("press i"), "{s}");
+
+    key(&mut app, KeyCode::Char('i'));
+    assert!(matches!(app.modal, Some(Modal::Background)));
+}
+
+#[test]
 fn doctor_view() {
     let mut app = app();
     key(&mut app, KeyCode::Char('D'));

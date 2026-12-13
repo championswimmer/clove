@@ -726,6 +726,9 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         let (state, state_style) = match &r.summary {
             _ if busy => (spinner(app.now_ms).to_string(), fg(BOTTLE)),
             None => (String::new(), muted()),
+            Some(s) if s.generation.is_none() && s.refreshing => {
+                (spinner(app.now_ms).to_string(), fg(BOTTLE))
+            }
             Some(s) if s.generation.is_none() => ("set up".into(), fg(AMBER)),
             Some(s) if s.refreshing => (format!("{} {}", spinner(app.now_ms), s.clones), fg(BOTTLE)),
             Some(s) if s.stale => (format!("{} ●", s.clones), fg(AMBER)),
@@ -734,6 +737,9 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         let state_tip = match &r.summary {
             _ if busy => Some(Tip::new("An operation is running in this repo.")),
             None => None,
+            Some(s) if s.generation.is_none() && s.refreshing => {
+                Some(Tip::new("No golden image yet: one is building."))
+            }
             Some(s) if s.generation.is_none() => Some(Tip::new("No golden image yet: i builds it.")),
             Some(s) => {
                 let clones = format!("{} clone{}", s.clones, if s.clones == 1 { "" } else { "s" });
@@ -951,7 +957,6 @@ fn draw_list(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, inline_wts: 
         return;
     };
     if data.status.golden.is_none() && total == 0 {
-        let building = app.golden_job().is_some();
         let mut lines = vec![
             Line::from(Span::styled("◆", fg(BOTTLE))),
             Line::from(Span::styled(
@@ -960,13 +965,29 @@ fn draw_list(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, inline_wts: 
             )),
             Line::from(""),
         ];
-        if building {
+        if app.golden_job().is_some() {
             lines.push(Line::from(vec![
                 Span::styled(format!("{} ", spinner(app.now_ms)), fg(BOTTLE)),
                 Span::styled("building it now · ", muted()),
                 Span::styled("l", key()),
                 Span::styled(" to watch", muted()),
             ]));
+        } else if let Some(p) = app.background_build() {
+            let mut step = p.step.clone().unwrap_or_else(|| "starting".into());
+            if let Some((at, of)) = p.position() {
+                step = format!("{at}/{of} · {step}");
+            }
+            let who = match (p.command.is_empty(), p.pid) {
+                (true, _) => "another clove".to_string(),
+                (false, 0) => format!("`{}`", p.command),
+                (false, pid) => format!("`{}` (pid {pid})", p.command),
+            };
+            lines.push(Line::from(vec![
+                Span::styled(format!("{} ", spinner(app.now_ms)), fg(BOTTLE)),
+                Span::styled("building it in the background · ", muted()),
+                Span::raw(step),
+            ]));
+            lines.push(Line::from(Span::styled(format!("started by {who}"), muted())));
         } else {
             lines.push(Line::from(vec![
                 Span::styled("press ", muted()),

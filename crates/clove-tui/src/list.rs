@@ -434,6 +434,10 @@ impl App {
         if self.current().is_none() {
             return vec![];
         }
+        if self.background_build().is_some() {
+            self.modal = Some(Modal::Background);
+            return vec![];
+        }
         if self.has_golden() {
             self.toast(ToastKind::Info, "golden image exists; r refreshes it");
             return vec![];
@@ -785,7 +789,8 @@ pub fn hints(app: &App) -> Vec<Hint> {
         v.push(h(Main::CancelRefresh));
     }
     if app.current().is_some() && !app.has_golden() {
-        v.push(h(Main::Init));
+        let building = app.golden_job().is_some() || app.background_build().is_some();
+        v.push(h(if building { Main::Watch } else { Main::Init }));
     } else if !app.list.marks.is_empty() && app.rows() > 0 {
         v.extend([
             h(Main::Remove).label("remove marked"),

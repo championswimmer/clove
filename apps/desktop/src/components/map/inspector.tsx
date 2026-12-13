@@ -94,7 +94,9 @@ export function MapInspector({
                     ? "Bulb (golden image)"
                     : generation !== undefined
                       ? `Generation ${generation}`
-                      : "No golden image")}
+                      : refreshing
+                        ? "Building the golden image"
+                        : "No golden image")}
               </span>
               {selectedPr && (
                 <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
@@ -116,7 +118,9 @@ export function MapInspector({
                 : currentImage && status.golden
                   ? `Built ${ago(status.golden.age_secs)}${status.golden.behind ? ` · ${status.golden.behind} commits behind base` : status.golden.behind === null ? "" : " · up to date"}`
                   : generation === undefined
-                    ? "Build an image once, then create ready worktrees from it."
+                    ? refreshing
+                      ? "Clones can start from it once it is built."
+                      : "Build an image once, then create ready worktrees from it."
                     : "The original image has been replaced; its clones remain independent."}
             </div>
           </div>
@@ -147,8 +151,8 @@ export function MapInspector({
                 <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
                 {refreshing ? "Refreshing…" : "Refresh"}
               </Button>
-            ) : !status.golden && generation === undefined ? (
-              <Button size="sm" disabled={refreshing} onClick={() => void startOp({ kind: "init", root: status.root })}>
+            ) : !status.golden && generation === undefined && !refreshing ? (
+              <Button size="sm" onClick={() => void startOp({ kind: "init", root: status.root })}>
                 Build golden image
               </Button>
             ) : null}

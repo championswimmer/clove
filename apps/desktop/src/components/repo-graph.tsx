@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { ColorItems, GroupMenuItems } from "@/components/groups";
 import { BulbArt } from "@/components/map/bulb";
 import { type DrawerItem, MapDrawer } from "@/components/map/drawer";
+import { EmptyMapBuild } from "@/components/map/empty-build";
 import { ageOf, type LabelSpot } from "@/components/map/geometry";
 import { ringsLayout } from "@/components/map/layout";
 import { forest, forksOf, isFolded, lineageOf } from "@/components/map/lineage";
@@ -683,10 +684,16 @@ export function RepoGraph({
               >
                 <BulbArt seed={bulbSeed(status.name)} />
               </svg>
-              Build a golden image to start branching.
-              <Button size="sm" disabled={refreshing} onClick={() => void startOp({ kind: "init", root: status.root })}>
-                Build golden image
-              </Button>
+              {refreshing ? (
+                <EmptyMapBuild status={status} build={bg ? (live ?? bg) : null} steps={(live ?? bg)?.steps ?? []} />
+              ) : (
+                <>
+                  Build a golden image to start branching.
+                  <Button size="sm" onClick={() => void startOp({ kind: "init", root: status.root })}>
+                    Build golden image
+                  </Button>
+                </>
+              )}
             </div>
           ) : (
             <SceneView

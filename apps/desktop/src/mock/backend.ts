@@ -50,10 +50,12 @@ import {
   ownBuild,
   ownProgressOf,
   seedBuilds,
+  seedInit,
 } from "./builds";
 import { MOCK_ATTRS, MOCK_PACKAGES, MOCK_PATCH } from "./diff";
 import { mockDiskUsage, mockInside } from "./disk";
 import {
+  BG_INIT_ROOT,
   CARGO_OUTPUT,
   type MockRepo,
   machineChecks,
@@ -69,6 +71,7 @@ import { mockSuggestions } from "./suggestions";
 
 const repos = seed();
 seedBuilds([...repos.keys()][0]);
+if (repos.has(BG_INIT_ROOT)) seedInit(BG_INIT_ROOT);
 /** Roots in the order `set_repo_order` saved; others follow by name. */
 let repoOrder: string[] = [];
 const checkpoints = seedCheckpoints();
@@ -387,7 +390,21 @@ function get(root: string): MockRepo {
 function building(r: MockRepo) {
   return buildOf(r.status.root, () => {
     const g = r.status.golden;
-    if (g) r.status.golden = { ...g, generation: g.generation + 1, created_at: now(), age_secs: 0, behind: 0 };
+    r.status.golden = g
+      ? { ...g, generation: g.generation + 1, created_at: now(), age_secs: 0, behind: 0 }
+      : {
+          generation: 1,
+          commit: "9a8b7c6d5e4f30211f0e9d8c7b6a5f4e3d2c1b0a",
+          base: r.status.base,
+          created_at: now(),
+          timings: [],
+          steps: r.status.steps.map((s) => s.name),
+          dirty: false,
+          failed_steps: [],
+          age_secs: 0,
+          behind: 0,
+          image_bytes: 1280 * 1024 * 1024,
+        };
     r.stale = null;
     clearCancelled(r.status.root);
   });

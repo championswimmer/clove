@@ -71,6 +71,33 @@ export function seedBuilds(firstRoot: string | undefined) {
   });
 }
 
+/** `?bginit=1`: `clove init` from a terminal builds `root`'s first image, a step every few seconds. */
+export function seedInit(root: string) {
+  const t = nowSecs();
+  const steps = timeline(t - 9, [
+    ["create image", 1.1],
+    ["mount", 0.3],
+    ["fetch", 4.2],
+    ["checkout", 2.6],
+    ["copy files", 0.4],
+    ["warm mise", 14],
+    ["warm pnpm", 48],
+    ["warm prisma", 9],
+    ["warm generate", 36],
+    ["index", 1.4],
+    ["unmount", 0.6],
+  ]);
+  const last = steps[steps.length - 1];
+  builds.set(root, {
+    pid: 51907,
+    command: "clove init",
+    since: Math.floor(t - 9),
+    steps,
+    endsAt: last.at + last.secs,
+    cancelling: false,
+  });
+}
+
 function stepsAt(b: Build, t: number): RefreshStep[] {
   return b.steps.map((s) => {
     const base = { name: s.step, started_at: null, ms: null, since_gen: null, detail: null };

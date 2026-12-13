@@ -564,7 +564,36 @@ export function seed(): Map<string, MockRepo> {
     ],
   });
   if (PR_CASES) addPrCases(repos.get("/Users/ada/src/clove"));
+  if (BG_INIT) repos.set(BG_INIT_ROOT, unbuilt());
   return repos;
+}
+
+/** `?bginit=1`: an `api` repo with no golden image yet, which `clove init` builds from a terminal. */
+const BG_INIT = !!new URLSearchParams(globalThis.location?.search).get("bginit");
+export const BG_INIT_ROOT = "/Users/ada/src/api";
+
+function unbuilt(): MockRepo {
+  return {
+    status: {
+      name: "api",
+      root: BG_INIT_ROOT,
+      id: "api-7c2f9e10",
+      state: "/Users/ada/.clove/repos/api-7c2f9e10",
+      clone_root: `${BG_INIT_ROOT}.clove`,
+      base: "origin/main",
+      backend: "asif",
+      golden: null,
+      steps: [pnpm],
+      steps_detected: true,
+    },
+    clones: [],
+    gc: [],
+    prs: [],
+    worktrees: [],
+    stale: null,
+    layers: [],
+    refs: [{ name: "origin/main", kind: "remote", age: 900, subject: "feat: rate limits per key" }],
+  };
 }
 
 /** `?prcases=1`: the clove repo gets a clone per PR state and attention reason, to see their marks on the map. */

@@ -1,5 +1,5 @@
 about: >
-  upgrade drives Homebrew in order (tap, formula, then the app's cask on macOS) and
+  upgrade drives Homebrew in order (tap, formula, then the app's cask when installed) and
   --check reads the latest release. brew, curl (GitHub) and pgrep are fakes that
   log their arguments; the CLI runs from a copy in the fake Cellar.
 fixture: basic
@@ -58,8 +58,7 @@ steps:
     env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
     expect: { json: { from: "${v}", to: "${v}" } }
 
-  - name: Linux has no cask
-    os: [linux]
+  - name: no cask in the Caskroom, no cask step
     run: cat ${tmp}/brew.log
     expect:
       stdout:
@@ -68,9 +67,13 @@ steps:
           brew --repository pierre-borckmans/tap auto_update=on
           brew upgrade pierre-borckmans/tap/clove auto_update=1
       not_stdout: [cask]
-  - name: macOS upgrades the app's cask after the formula
-    os: [macos]
-    run: cat ${tmp}/brew.log
+
+  - name: with the app's cask installed, it is upgraded after the formula, on macOS and Linux
+    sh: mkdir -p ${tmp}/brew/Caskroom/clove-app && rm -f ${tmp}/brew.log
+  - run: ${tmp}/brew/bin/clove upgrade --json
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { json: { app: true, app_pending: null } }
+  - run: cat ${tmp}/brew.log
     expect:
       stdout:
         - |
@@ -80,7 +83,3 @@ steps:
           brew list --cask clove-app auto_update=1
           brew upgrade --cask clove-app auto_update=1
           brew list --cask --versions clove-app auto_update=1
-  - os: [macos]
-    run: ${tmp}/brew/bin/clove upgrade --json
-    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
-    expect: { json: { app: true, app_pending: null } }

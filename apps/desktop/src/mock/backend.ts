@@ -213,7 +213,7 @@ const procs = new Map<string, CloneProcess[]>([
 let serviceOn = true;
 let agentsState: "installed" | "outdated" | "missing" = "missing";
 let shellOn = false;
-let machines: Machine[] = [{ name: "homelab", ssh: "beelink", icon: "home", color: "teal" }];
+let machines: Machine[] = [{ name: "homelab", ssh: "lab.local", icon: "home", color: "teal" }];
 
 // A Homebrew install one release behind. `start_upgrade` "relaunches" (a
 // reload) on the new version, remembered for the browser tab's session.

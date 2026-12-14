@@ -1,14 +1,16 @@
 // Times released clove CLIs from the outside, the same way for every release:
 // on one synthetic repo, `clove init` once, then cycles of `clove new <branch>`
 // and `clove rm <clone>`, wall clock around each command. Cold (spare off),
-// with a spare for releases that have one (v0.1.25 on), refilled untimed
+// with a spare for releases that have one (v0.1.25 on, macOS), refilled untimed
 // between cycles, and (mono workload) cold again after the base moved past the
-// golden image. The bench workflow runs it on macOS runners; its output goes
-// to bench-history.mjs.
+// golden image. The bench workflow runs it on macOS runners, and
+// scripts/bench-mini.sh on a dedicated Mac and in a Linux VM on it; its output
+// goes to bench-history.mjs.
 //
 //   node scripts/bench-release.mjs --tags "v0.1.0 v0.1.34" [--local NAME=PATH]
 //     [--workload mono|small] [--job 0 --jobs 1 --per 1] [--cycles 10]
 //     [--warmup 1] [--out bench-release.json]
+//   node scripts/bench-release.mjs --machine    # this machine's description
 //
 // Workloads:
 //   small  bench_new's repo: 5,000 tracked files, 20,000 ignored; explicit
@@ -16,19 +18,27 @@
 //   mono   a monorepo-sized one (~10 min per release with 10 cycles): 36,000 tracked files in a deep tree of mixed
 //          sizes, 100,000 ignored under node_modules, and a uv project with
 //          three editable packages that each release sets up with its own
-//          detected uv step; git is /usr/bin/git, the Xcode launcher.
+//          detected uv step; git is /usr/bin/git: on macOS the Xcode
+//          launcher, on Linux the distro's git.
 //
 // With --per R, each release runs in R of the --jobs N jobs, spread so each job
 // gets about the same number. Each job shuffles its releases (seeded by --job),
 // so no version is always first or last on its runner. Needs `gh`, git, uv
-// (mono) and macOS; without a gh login it downloads through GitHub's public
-// API instead. Never run it on a machine you care about: it mounts and
-// ejects disk images.
+// (mono), and macOS or Linux (btrfs-progs and passwordless sudo, which
+// releases use to mount their btrfs image); without a gh login it downloads
+// through GitHub's public API instead. Never run it on a machine you care
+// about: it mounts and ejects disk images.
+//
+// In a VM, CLOVE_BENCH_VM (e.g. "Lima") and CLOVE_BENCH_HOST (the host's
+// --machine) go in the report, to describe where it ran.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
-const TARGET = "aarch64-apple-darwin";
+const OS = process.platform === "darwin" ? "macos" : "linux";
+const ARCH = process.arch === "arm64" ? "aarch64" : "x86_64";
+const TARGET = OS === "macos" ? `${ARCH}-apple-darwin` : `${ARCH}-unknown-linux-gnu`;
 
 function flag(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -36,6 +46,11 @@ function flag(name, fallback) {
 }
 const flags = (name) =>
   process.argv.flatMap((a, i) => (a === `--${name}` ? [process.argv[i + 1]] : []));
+
+if (process.argv.includes("--machine")) {
+  console.log(machine());
+  process.exit(0);
+}
 
 const workload = flag("workload", "small");
 if (!["small", "mono"].includes(workload)) throw new Error(`--workload: small or mono`);
@@ -105,13 +120,26 @@ function machine() {
       return null;
     }
   };
+  if (OS === "linux") {
+    const distro = fs
+      .readFileSync("/etc/os-release", "utf8")
+      .match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1];
+    return [
+      distro,
+      `kernel ${os.release()}`,
+      `${os.availableParallelism()} CPUs`,
+      `${Math.round(os.totalmem() / 2 ** 30)} GB`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
   const mem = q("sysctl", ["-n", "hw.memsize"]);
-  const os = q("sw_vers", ["-productVersion"]);
+  const ver = q("sw_vers", ["-productVersion"]);
   return [
     q("sysctl", ["-n", "hw.model"]),
     q("sysctl", ["-n", "machdep.cpu.brand_string"]),
     mem && `${Number(BigInt(mem) >> 30n)} GB`,
-    os && `macOS ${os}`,
+    ver && `macOS ${ver}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -131,7 +159,8 @@ const BASE_ENV = {
   UV_NO_PROGRESS: "1",
 };
 
-/** mono: /usr/bin first, so `git` is the Xcode launcher macOS ships; uv after it. */
+/** mono: /usr/bin first, so `git` is the Xcode launcher macOS ships (the
+ * distro's git on Linux); uv after it. */
 function benchPath() {
   const rest = (process.env.PATH ?? "").split(":");
   if (workload !== "mono") return rest.join(":");
@@ -352,6 +381,7 @@ function cloveEnv(dir) {
 
 /** Ejects every image clove attached under `dir`, mounted or not. */
 function eject(dir) {
+  if (OS === "linux") return detachLoops(dir);
   for (const line of sh("mount", []).split("\n")) {
     const m = line.match(/^(\S+) on (.+) \(/);
     if (m?.[2].startsWith(dir)) spawnSync("diskutil", ["unmount", "force", m[2]]);
@@ -361,6 +391,21 @@ function eject(dir) {
     const dev = block.match(/^(\/dev\/disk\d+)\b/m)?.[1];
     if (img?.startsWith(dir) && dev) spawnSync("hdiutil", ["detach", "-force", dev]);
   }
+}
+
+/** Linux: unmounts what's mounted under `dir` and frees the loop devices
+ * of images under it, with sudo -n as the releases mount them. */
+function detachLoops(dir) {
+  const mounts = fs
+    .readFileSync("/proc/self/mounts", "utf8")
+    .split("\n")
+    .map((l) => l.split(" ")[1]?.replace(/\\040/g, " "))
+    .filter((m) => m?.startsWith(dir))
+    .sort((a, b) => b.length - a.length);
+  for (const m of mounts) spawnSync("sudo", ["-n", "umount", "-l", m]);
+  const loops = JSON.parse(sh("losetup", ["-J", "-l"]) || "{}").loopdevices ?? [];
+  for (const l of loops)
+    if (l["back-file"]?.startsWith(dir)) spawnSync("sudo", ["-n", "losetup", "-d", l.name]);
 }
 
 const json = (s) => {
@@ -410,7 +455,9 @@ function benchRelease(name, bin) {
     }
     throw new Error("clove processes still running after 300 s");
   };
-  const hasSpare = spawnSync(bin, ["spare", "--help"], { env, stdio: "ignore" }).status === 0;
+  // Linux has no spare: a btrfs snapshot needs no mount to get ahead of.
+  const hasSpare =
+    OS === "macos" && spawnSync(bin, ["spare", "--help"], { env, stdio: "ignore" }).status === 0;
   const spare = (on) => fs.writeFileSync(env.CLOVE_CONFIG, hasSpare ? `spare = ${on}\n` : "");
   const spareReady = () => {
     for (let i = 0; i < 120; i++) {
@@ -495,10 +542,13 @@ const gitPath = spawnSync("sh", ["-c", "command -v git; git --version"], {
 }).stdout.trim();
 const report = {
   bench: "clove-release",
+  os: OS,
   workload,
   job,
   jobs,
   machine: machine(),
+  ...(process.env.CLOVE_BENCH_VM ? { vm: process.env.CLOVE_BENCH_VM } : {}),
+  ...(process.env.CLOVE_BENCH_HOST ? { host: process.env.CLOVE_BENCH_HOST } : {}),
   runner: process.env.ImageOS
     ? `${process.env.ImageOS} ${process.env.ImageVersion ?? ""}`.trim()
     : null,

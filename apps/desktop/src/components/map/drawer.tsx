@@ -341,6 +341,14 @@ function CloneDetails({ status, clone: c, clones }: { status: RepoStatus; clone:
         </Row>
         <Row label="Path">
           <CopyPath path={c.path} />
+          {c.placed && (
+            <span
+              className="text-[11px] text-faint"
+              title="Made with clove new --path, where the tool that made it chose"
+            >
+              set by --path
+            </span>
+          )}
         </Row>
         {c.port_offset !== undefined && (
           <Row label="Ports">

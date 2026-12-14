@@ -44,6 +44,9 @@ pub struct TrashEntry {
     /// Set while a restore is under way: the name it comes back as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restoring: Option<String>,
+    /// Made with `new --path`: it comes back there, whatever its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placed: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -292,6 +295,7 @@ impl Clove {
             by: entry.by,
             reason: entry.reason,
             restoring: None,
+            placed: meta.placed().then(|| meta.mount.clone()),
         };
         write_json(&dir.join(ENTRY), &e)?;
         if let Some(h) = &e.head {
@@ -318,14 +322,12 @@ impl Clove {
         let (l, store) = (self.layout(), self.store()?);
         let dir = self.trash_dir_of(&e.id);
         let (la, ta) = (self.clone_admin(live), self.trash_admin(&e.id));
-        if !ta.exists()
-            && (admin_registration_matches(&la, &self.clone_worktree(live))
-                || admin_registration_matches(&la, &e.path))
+        let (mount, wt) = self.entry_place(e, live);
+        if !ta.exists() && (admin_registration_matches(&la, &wt) || admin_registration_matches(&la, &e.path))
         {
             std::fs::create_dir_all(ta.parent().context("trash admin dir")?)?;
             std::fs::rename(&la, &ta).context("move the git registration to the trash")?;
         }
-        let mount = self.clone_mount(live);
         if !store.trash_holds(&l, &e.id) && store.clone_attached(&l, live, &mount) {
             store.clone_trash(&l, &mount, &e.id)?;
         }
@@ -342,7 +344,7 @@ impl Clove {
     fn pieces_to_live(&self, e: &TrashEntry, live: &str) -> Result<()> {
         let (l, store) = (self.layout(), self.store()?);
         let dir = self.trash_dir_of(&e.id);
-        let mount = self.clone_mount(live);
+        let (mount, wt) = self.entry_place(e, live);
         if store.trash_holds(&l, &e.id) {
             store.clone_untrash(&l, &e.id, &mount)?;
         }
@@ -354,7 +356,6 @@ impl Clove {
             std::fs::rename(&ta, &la).context("move the git registration back")?;
         }
         if la.is_dir() {
-            let wt = self.clone_worktree(live);
             std::fs::write(la.join("gitdir"), format!("{}\n", wt.join(".git").display()))?;
         }
         if dir.join(CLONE).is_dir() && !self.clone_dir(live).exists() {
@@ -417,17 +418,30 @@ impl Clove {
         }
     }
 
-    /// Why `name` can't come back under that name now, if it can't.
-    fn taken(&self, name: &str) -> Option<String> {
+    /// Where entry `e` lives as clone `live`: its mount and worktree.
+    fn entry_place(&self, e: &TrashEntry, live: &str) -> (PathBuf, PathBuf) {
+        match &e.placed {
+            Some(at) => (at.clone(), at.clone()),
+            None => (self.clone_mount(live), self.clone_worktree(live)),
+        }
+    }
+
+    /// Why `e` can't come back as `name` now, if it can't.
+    fn taken(&self, e: &TrashEntry, name: &str) -> Option<String> {
         if self.clone_meta(name).ok().flatten().is_some() || self.clone_dir(name).exists() {
             return Some(format!("a clone named `{name}` exists"));
         }
         if self.clone_admin(name).exists() {
             return Some(format!("git worktree registration `clove-{name}` exists"));
         }
-        let mount = self.clone_mount(name);
+        let (mount, _) = self.entry_place(e, name);
         if std::fs::read_dir(&mount).is_ok_and(|mut d| d.next().is_some()) {
             return Some(format!("{} is not empty", mount.display()));
+        }
+        if e.placed.is_some()
+            && let Some(other) = self.placed_at(&mount)
+        {
+            return Some(format!("{} is clone `{other}` now", mount.display()));
         }
         None
     }
@@ -449,7 +463,7 @@ impl Clove {
             }
             None => e.name.clone(),
         };
-        if let Some(why) = self.taken(&target) {
+        if let Some(why) = self.taken(&e, &target) {
             bail!(
                 "can't restore `{}` as `{target}`: {why}; `clove restore {} --as <new-name>` brings it back under another name",
                 e.name,
@@ -544,8 +558,7 @@ impl Clove {
                 });
             }
             m.name = target.to_string();
-            m.path = self.clone_worktree(target);
-            m.mount = self.clone_mount(target);
+            (m.mount, m.path) = self.entry_place(e, target);
             write_json(&meta_path, &m)?;
         }
         self.checkpoints_name(target);
@@ -792,6 +805,7 @@ mod tests {
                 by: By::Hand,
                 reason: None,
                 restoring: None,
+                placed: None,
             },
             bytes,
             checkpoints: 0,

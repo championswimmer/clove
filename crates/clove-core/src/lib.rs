@@ -38,6 +38,7 @@ pub mod open_with;
 pub mod opencode;
 pub(crate) mod ops;
 pub mod patch;
+pub(crate) mod placed;
 pub mod preview;
 pub(crate) mod procs;
 pub mod prune;

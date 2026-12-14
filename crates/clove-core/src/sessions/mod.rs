@@ -946,7 +946,7 @@ impl Clove {
         for n in self.clone_names()? {
             if let Some(m) = self.clone_meta(&n)? {
                 out.push(CloneRef {
-                    dir: self.clone_mount(&n),
+                    dir: m.mount.clone(),
                     name: n,
                     branch: m.branch,
                     created_at: m.created_at,

@@ -91,7 +91,9 @@ export function RenameCloneDialog() {
             Rename <span className="font-mono">{c?.name}</span>
           </AlertDialogTitle>
           <AlertDialogDescription className="text-[13px] leading-relaxed">
-            Its folder, disk image and git registration move to the new name, so its path changes.
+            {c?.placed
+              ? "It stays in the folder it was made in (clove new --path); its disk image and git registration move to the new name."
+              : "Its folder, disk image and git registration move to the new name, so its path changes."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

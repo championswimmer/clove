@@ -68,6 +68,7 @@ fn clone(name: &str, branch: Option<&str>, mounted: bool) -> CloneInfo {
         port_offset: None,
         id: None,
         group: None,
+        placed: false,
     }
 }
 
@@ -4489,6 +4490,7 @@ fn trashed(name: &str, at: u64, bytes: u64) -> clove_core::TrashItem {
             by: clove_core::history::By::Hand,
             reason: None,
             restoring: None,
+            placed: None,
         },
         bytes,
         checkpoints: 0,
@@ -4917,4 +4919,22 @@ fn g_moves_a_clone_to_a_group() {
         matches!(&fx[..], [Effect::SetGroup { clones, .. }] if clones == &["fix-race"]),
         "{fx:?}"
     );
+}
+
+#[test]
+fn a_clone_made_with_a_path_stays_there_on_rename() {
+    let mut app = app();
+    let mut list = clones();
+    list[0].path = "/work/threads/t-1".into();
+    list[0].placed = true;
+    app.apply_data(data("/work/app", status(true, list.len()), list));
+    key(&mut app, KeyCode::Char('N'));
+    let Some(Modal::Rename(f)) = &mut app.modal else {
+        panic!()
+    };
+    f.input.set("other");
+    let Some(Modal::Rename(f)) = &app.modal else {
+        panic!()
+    };
+    assert_eq!(app.rename_preview(f).0[0], "stays at /work/threads/t-1");
 }

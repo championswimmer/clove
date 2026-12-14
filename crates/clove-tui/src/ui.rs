@@ -2221,9 +2221,11 @@ fn draw_detail(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         v.push(Span::styled(" lists", muted()));
         lines.push(kv("agents", v));
     }
-    let (path, path_tip) = cut_left(&fmt::tilde(&c.path), vw);
+    // A clone made with `new --path` sits where the tool that made it chose.
+    let note = if c.placed { " (--path)" } else { "" };
+    let (path, path_tip) = cut_left(&fmt::tilde(&c.path), vw.saturating_sub(note.len()));
     tips.add(lines.len(), 1, path_tip);
-    lines.push(kv("path", vec![Span::raw(path)]));
+    lines.push(kv("path", vec![Span::raw(path), Span::styled(note, muted())]));
 
     if !c.timings.is_empty() || !c.failed_steps.is_empty() {
         lines.push(Line::from(""));

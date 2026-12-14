@@ -161,7 +161,7 @@ Arguments:
             pull request. Omit for a generated name
 
 Options:
-  -b, --base <BASE>    Start point for a new branch
+  -b, --base <BASE>    Start point for a new branch. Empty means the configured base
   -C <DIR>             Run as if started in <DIR>
       --json           Machine-readable output on stdout
   -n, --name <NAME>    Clone name (default: branch with / turned into -)
@@ -173,6 +173,9 @@ Options:
       --no-cd          Stay in the current directory (with shell integration, `new` cds by default)
   -x, --exec <CMD>...  Run this command in the clone afterwards, e.g. `-x claude`
   -g, --group <GROUP>  File it under this group (see `clove group`)
+      --path <DIR>     Make the clone at this folder (empty or missing) instead of under the clone
+                       root: the folder becomes the worktree. Run again for a clone already there,
+                       it mounts it if needed and succeeds. macOS only
   -h, --help           Print help
 --- stderr
 $ clove list --help

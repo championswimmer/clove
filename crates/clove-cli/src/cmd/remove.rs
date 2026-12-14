@@ -85,7 +85,7 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
     // The shell's cwd keeps a volume busy. With shell integration, the
     // wrapper cds to the main checkout and then removes that clone.
     let cwd = std::env::current_dir().ok();
-    let inside = |n: &String| cwd.as_ref().is_some_and(|d| d.starts_with(c.clone_mount(n)));
+    let inside = |n: &String| cwd.as_ref().is_some_and(|d| d.starts_with(c.mount_of(n)));
     let mut removed = vec![];
     let mut when_free = std::collections::BTreeMap::new();
     for n in &names {

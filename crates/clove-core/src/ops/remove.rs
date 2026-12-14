@@ -262,11 +262,11 @@ impl Clove {
         }
         let _lock = lock;
 
-        let mount = self.clone_mount(name);
+        let (mount, wt) = (self.mount_of(name), self.worktree_of(name));
         let store = self.store()?;
         store.clone_detach(&self.layout(), name, &mount, true)?;
         store.clone_delete(&self.layout(), name, &mount)?;
-        drop_admin_registration(&self.clone_admin(name), &self.clone_worktree(name))?;
+        drop_admin_registration(&self.clone_admin(name), &wt)?;
         remove_reservation_dir(&self.clone_dir(name))?;
         // A mount directory with unexpected contents must not be removed recursively.
         let _ = std::fs::remove_dir(&mount);

@@ -147,6 +147,8 @@ export type CloneInfo = {
   id?: string;
   /** The group it is filed under (`clove group`); forks inherit it. */
   group?: string;
+  /** Made with `clove new --path`: `path` is the folder the tool that made it chose. */
+  placed?: boolean;
 };
 
 /** A colour name from the machines' palette (`MACHINE_COLORS`). */

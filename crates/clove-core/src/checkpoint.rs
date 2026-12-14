@@ -227,7 +227,7 @@ impl Clove {
             }
             self.delete_checkpoint_ref(name, SAVING);
         }
-        let _ = self.write_clone_env(&meta.path, name);
+        let _ = self.write_clone_env(&meta.mount, &meta.path, name);
         Ok(Rewound {
             clone: name.to_string(),
             to: target.id,
@@ -369,6 +369,13 @@ impl Clove {
             })
         })
         .map_err(undo_all)?;
+        // A fork of a clone made with --path lives in the clone root.
+        if src.placed() {
+            plans
+                .iter()
+                .try_for_each(|p| crate::placed::nest(&p.mount, &self.name))
+                .map_err(undo_all)?;
+        }
         timed(r, &mut timings, "register", || {
             for p in &plans {
                 self.register_fork(p, &head)?;
@@ -391,7 +398,7 @@ impl Clove {
         let total_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut out = vec![];
         for p in &plans {
-            let _ = self.write_clone_env(&p.wt, &p.name);
+            let _ = self.write_clone_env(&p.mount, &p.wt, &p.name);
             let meta = CloneMeta {
                 name: p.name.clone(),
                 branch: p.branch.clone(),

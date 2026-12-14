@@ -12,6 +12,7 @@ clove new feat/login             # branch from origin/main, or check out an exis
 clove new feat/login -x claude   # ...and start an agent in it
 clove new pr:123                 # check out pull request #123 as branch pr/123
 clove adopt ../old-worktree      # turn a plain git worktree into a clone on its branch
+clove new feat/x --path ~/w/x    # make it at a folder you (or a tool) chose; macOS
 
 # work
 clove ls                         # clones, branch, dirty/ahead/behind, own disk; forks as a tree (--flat: one list)
@@ -178,6 +179,18 @@ Cost: nothing extra per call. The fields ride on the PR watcher's one GraphQL re
 - **It refuses while something works in the clone** (a shell, an editor, a dev server, an agent), naming them: they'd lose their working directory. Close them, or pass `--force`. A shell with clove's shell integration that runs the rename from inside the clone follows it to the new path.
 - **If it fails partway, everything goes back.** A rename that was killed is put back by the next rename or `clove gc --apply` (`clove doctor` points at it).
 - In the terminal UI, `N` renames the selected clone; in the desktop app, "Rename…" is in the clone's menu (on the list and on the map) and the command palette, and `r` renames the selected clone on the list.
+
+## A clone at a path you choose
+
+`clove new <branch> --path <dir>` makes the clone at `<dir>` instead of `<repo>.clove/<name>/<repo>`. It's for tools that decide where each worktree goes, like [T3 Code](agents.md#t3-code). macOS only for now; on Linux it fails with a message saying so.
+
+- **`<dir>` is the worktree.** clove mounts the clone's volume at `<dir>` and git registers `<dir>` itself, so `git worktree list`, `git rev-parse --show-toplevel` and the tool all see the same path. `<dir>` must be empty or missing; its parent can hold anything.
+- **Running it again succeeds.** If the clone on that branch is already at `<dir>`, `clove new` mounts it if needed (after a reboot, or when the empty folder was deleted) and prints it. Another clone there, or the same clone on another branch, is an error.
+- **An empty `--base` means the configured base,** so a tool can always pass `--base "$VAR"`.
+- **Remove it by path:** `clove rm <dir>`. It unmounts the volume and deletes the empty folder; the clone goes to the trash, and `clove restore` brings it back at `<dir>`.
+- **Deleting `<dir>` while the clone is mounted** stops at the mount point: the files inside go, the volume stays. `clove ls` and the app then show the clone as "worktree deleted", and `clove gc --apply` (or the service's cleanup) removes it.
+- **It shows up like any clone** in `clove ls`, the terminal UI and the app, which mark it (`--path` in the TUI's details, "set by --path" in the app's). `rename` keeps it in its folder. A `fork` of it lives in the clone root.
+- The volume's own files (`.fseventsd`, `.metadata_never_index`, `.clove-env`) sit in `<dir>`. clove adds them to the repo's `.git/info/exclude` so `git status` stays clean. The spare isn't used for these clones, so they take ~0.7s more to mount.
 
 ## Groups
 

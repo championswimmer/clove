@@ -173,6 +173,7 @@ More in [internals](docs/internals.md).
 - **Each clone knows who it is:** `CLOVE_ID`, `CLOVE_BRANCH` and a `CLOVE_PORT_OFFSET` of its own keep dev servers and `docker compose` projects apart; `teardown` cleans up on removal. → [Clone identity](docs/configuration.md#clone-identity-and-teardown)
 - **Updates and renames:** `clove update` rebases and reruns only the changed steps; `clove rename` moves folder, image and branch. → [Updating](docs/commands.md#updating-a-clone), [renaming](docs/commands.md#renaming-a-clone)
 - **Groups:** file clones under a name (`clove group feat-a feat-b billing`, `clove new --group billing`) and the list and the map show them together. clove suggests groups from branch names, and never applies them by itself. → [Groups](docs/commands.md#groups)
+- **At a path a tool picks:** `clove new feat/x --path <dir>` makes the clone at `<dir>`, a real worktree there, and a rerun succeeds, so tools that choose each worktree's place (like T3 Code) can use clones. macOS. → [A clone at a path](docs/commands.md#a-clone-at-a-path-you-choose), [T3 Code](docs/agents.md#t3-code)
 - **Next to plain git worktrees:** lists them, removes them safely, or adopts them as clones. → [Plain git worktrees](docs/commands.md#plain-git-worktrees)
 
 #### Coding agents

@@ -72,7 +72,7 @@ impl Clove {
         let names = self.clone_names()?;
         let store = self.store()?;
         for n in &names {
-            let mount = self.clone_mount(n);
+            let mount = self.mount_of(n);
             if store.rewind_interrupted(&self.layout(), n, &mount) {
                 actions.push(format!("put back clone {n}: a rewind was interrupted"));
                 if apply {
@@ -95,8 +95,12 @@ impl Clove {
                 if !live(&n) {
                     actions.push(format!("remove half-created clone {n}"));
                     if apply {
-                        let _ = store.clone_detach(&self.layout(), &n, &self.clone_mount(&n), true);
-                        let _ = store.clone_delete(&self.layout(), &n, &self.clone_mount(&n));
+                        let mount = self.mount_of(&n);
+                        let _ = store.clone_detach(&self.layout(), &n, &mount, true);
+                        let _ = store.clone_delete(&self.layout(), &n, &mount);
+                        if mount != self.clone_mount(&n) {
+                            let _ = std::fs::remove_dir(&mount);
+                        }
                         std::fs::remove_dir_all(e.path())?;
                     }
                 }
@@ -123,7 +127,12 @@ impl Clove {
             if let Some(issue) = self.clone_issue(n, &meta.path, mounted) {
                 // A mounted worktree with nothing in it has nothing to lose.
                 // Anything else may hold work, and goes only as `rm` would let it.
-                let empty = mounted && crate::rename::is_empty_or_missing(&meta.path);
+                let empty = mounted
+                    && if meta.placed() {
+                        crate::placed::is_empty(&meta.path)
+                    } else {
+                        crate::rename::is_empty_or_missing(&meta.path)
+                    };
                 actions.push(if empty {
                     format!("remove clone {n}: {issue}")
                 } else {
@@ -188,8 +197,7 @@ impl Clove {
                 continue;
             };
             let known = live(&clone);
-            if ppid != 1 || (known && store.clone_attached(&self.layout(), &clone, &self.clone_mount(&clone)))
-            {
+            if ppid != 1 || (known && store.clone_attached(&self.layout(), &clone, &self.mount_of(&clone))) {
                 continue;
             }
             let what = exe

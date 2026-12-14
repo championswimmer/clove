@@ -105,10 +105,9 @@ pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
     if confirmed {
         // The shell's cwd keeps a volume busy: leave first, then prune again.
         let cwd = std::env::current_dir().ok();
-        let inside = go.iter().any(|m| {
-            cwd.as_ref()
-                .is_some_and(|d| d.starts_with(c.clone_mount(&m.clone)))
-        });
+        let inside = go
+            .iter()
+            .any(|m| cwd.as_ref().is_some_and(|d| d.starts_with(c.mount_of(&m.clone))));
         if inside {
             if shell::request_cd_then(&c.root, &["prune".to_string(), "--apply".to_string()]) {
                 eprintln!("{}", paint(DIM, "pruning after leaving this clone"));

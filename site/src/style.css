@@ -721,8 +721,13 @@ html:not(.js) .spark {
   color: var(--ink);
 }
 
-/* Command references: command on the left, what it does on the right. */
+/* Command references: command on the left, what it does on the right.
+   Rows are subgrids of one grid, so the command column widens to the block's
+   longest command and every description still starts at the same edge. */
 .doc .cmdref {
+  display: grid;
+  grid-template-columns: minmax(19.5rem, max-content) 1fr;
+  column-gap: 1.4rem;
   margin-top: 1.3em;
   border: 1px solid var(--rule);
   border-radius: 14px;
@@ -730,6 +735,7 @@ html:not(.js) .spark {
   padding: 0.4rem 1.2rem 0.9rem;
 }
 .doc .cmdref-sec {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 0.9rem;
@@ -750,8 +756,9 @@ html:not(.js) .spark {
   background: linear-gradient(90deg, rgba(124, 196, 155, 0.35), transparent);
 }
 .doc .cmdref-row {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 19.5rem 1fr;
+  grid-template-columns: subgrid;
   align-items: baseline;
   gap: 0.2rem 1.4rem;
   padding: 0.3rem 0;
@@ -774,8 +781,8 @@ html:not(.js) .spark {
   color: var(--ink-2);
 }
 @media (max-width: 760px) {
-  .doc .cmdref-row {
-    grid-template-columns: 1fr;
+  .doc .cmdref {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

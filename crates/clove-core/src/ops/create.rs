@@ -3,7 +3,9 @@
 use super::registration::{drop_admin_registration, lock_reason};
 use crate::events::{Event, Reporter, Timing, timed};
 use crate::git;
-use crate::repo::{CloneInfo, CloneMeta, Clove, GoldenMeta, read_json, sanitize_name, write_json};
+use crate::repo::{
+    CloneInfo, CloneMeta, Clove, GoldenMeta, PLACED_FILE, read_json, sanitize_name, write_json,
+};
 use crate::util::{FileLock, now_unix};
 use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
@@ -26,6 +28,9 @@ pub struct NewOptions {
     pub made_by: Vec<crate::attention::AgentSession>,
     /// The group to file it under.
     pub group: Option<String>,
+    /// Mount it here, an empty or missing folder, instead of under the
+    /// clone root; this folder is then the worktree (macOS).
+    pub path: Option<PathBuf>,
 }
 
 impl Clove {
@@ -87,6 +92,16 @@ impl Clove {
         if name.is_empty() {
             bail!("cannot derive a clone name; pass --name");
         }
+        let placed = match &opts.path {
+            Some(p) => {
+                let at = crate::placed::resolve(p)?;
+                if let Some(existing) = self.already_placed(&name, &at, branch.as_deref())? {
+                    return Ok(existing);
+                }
+                Some(self.placed_target(&at)?)
+            }
+            None => None,
+        };
         if self.clone_meta(&name)?.is_some() || self.clone_dir(&name).exists() {
             bail!("clone `{name}` already exists (`clove rm {name}` to replace it)");
         }
@@ -94,12 +109,20 @@ impl Clove {
         if self.admin_dir(&admin).exists() {
             bail!("Git worktree registration `{admin}` already exists");
         }
-        let mount = self.clone_mount(&name);
+        let mount = placed.clone().unwrap_or_else(|| self.clone_mount(&name));
         if mount.exists() && std::fs::read_dir(&mount)?.next().is_some() {
             bail!("{} exists and is not empty", mount.display());
         }
-        let base = opts.base.clone().unwrap_or_else(|| self.config.base.clone());
-        let wt = self.clone_worktree(&name);
+        let made_mount = !mount.exists();
+        let base = opts
+            .base
+            .clone()
+            .filter(|b| !b.is_empty())
+            .unwrap_or_else(|| self.config.base.clone());
+        let wt = match &placed {
+            Some(at) => at.clone(),
+            None => self.clone_worktree(&name),
+        };
         let dir = self.clone_dir(&name);
         let mut timings = vec![];
         let store = record.backend.store()?;
@@ -107,7 +130,9 @@ impl Clove {
             let _ = store.clone_detach(&self.layout(), &name, &mount, true);
             let _ = store.clone_delete(&self.layout(), &name, &mount);
             let _ = drop_admin_registration(&self.admin_dir(&admin), &wt);
-            let _ = std::fs::remove_dir(&mount);
+            if made_mount {
+                let _ = std::fs::remove_dir(&mount);
+            }
             let _ = std::fs::remove_dir_all(&dir);
             e
         };
@@ -134,9 +159,15 @@ impl Clove {
             let creating = self
                 .reserve_clone(&name, request_id)
                 .with_context(|| format!("reserve clone `{name}`"))?;
+            // Before the volume mounts there: `gc` finds it if this process dies.
+            if let Some(at) = &placed {
+                std::fs::write(dir.join(PLACED_FILE), at.to_string_lossy().as_bytes())
+                    .map_err(|e| cleanup(e.into()))?;
+            }
             // A spare of this generation is already mounted: rename it into place.
             let start = std::time::Instant::now();
-            let claimed = self.claim_spare(&meta, &name, &mount);
+            // The spare's mount point can only be renamed within the clone root.
+            let claimed = placed.is_none() && self.claim_spare(&meta, &name, &mount);
             if claimed {
                 let step = "claim spare".to_string();
                 let took = start.elapsed();
@@ -188,6 +219,10 @@ impl Clove {
         timings.extend(fetch_timings);
 
         let result = (|| -> Result<()> {
+            if placed.is_some() {
+                crate::placed::flatten(&mount, &self.name)?;
+                crate::placed::exclude(&self.common_dir)?;
+            }
             self.write_admin(&admin, &wt, &dir, &lock_reason(&name))?;
             timed(r, &mut timings, "checkout", || {
                 self.checkout(&wt, branch.as_deref(), &base, &golden.commit)
@@ -205,7 +240,7 @@ impl Clove {
                 ),
             });
         }
-        let _ = self.write_clone_env(&wt, &name);
+        let _ = self.write_clone_env(&mount, &wt, &name);
         // Fresh copies of local-only files: the golden ones may be older.
         if !golden.copied.is_empty() {
             let files = golden.copied.clone();
@@ -242,9 +277,33 @@ impl Clove {
         write_json(&dir.join("meta.json"), &meta).map_err(cleanup)?;
         drop(creating);
         let _ = std::fs::remove_file(dir.join(CREATING_LOCK));
+        let _ = std::fs::remove_file(dir.join(PLACED_FILE));
         let info = self.info(&name, false).map_err(cleanup)?;
         self.record_created(&meta);
         Ok(info)
+    }
+
+    /// `new --path` run again for a clone it made: the clone named `name`
+    /// already at `at` on `branch` is mounted (after a reboot, or if its
+    /// folder went) and returned as is. Another clone there is refused.
+    fn already_placed(&self, name: &str, at: &Path, branch: Option<&str>) -> Result<Option<CloneInfo>> {
+        let Some(owner) = self.placed_at(at) else {
+            return Ok(None);
+        };
+        if owner != name {
+            bail!("{} is clone `{owner}` already", at.display());
+        }
+        let wt = self.mount(name)?;
+        let on = git::current_branch(&wt);
+        if branch.is_some() && on.as_deref() != branch {
+            bail!(
+                "clone `{name}` at {} is on {}, not {}",
+                at.display(),
+                on.as_deref().unwrap_or("a detached HEAD"),
+                branch.unwrap_or_default()
+            );
+        }
+        Ok(Some(self.info(name, false)?))
     }
 
     pub(super) fn request_staging(&self, id: &str) -> Result<PathBuf> {

@@ -85,6 +85,13 @@ pub struct CloneMeta {
     pub group: Option<String>,
 }
 
+impl CloneMeta {
+    /// Made with `--path`: the volume's root is the worktree.
+    pub fn placed(&self) -> bool {
+        self.path == self.mount
+    }
+}
+
 /// A name a clone had before a rename, with its folder and branch then.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PastName {
@@ -145,6 +152,9 @@ pub struct CloneInfo {
     pub id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// Made with `new --path`: `path` is the folder the caller chose.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub placed: bool,
 }
 
 pub struct Clove {
@@ -271,6 +281,28 @@ impl Clove {
     pub fn admin_dir(&self, admin: &str) -> PathBuf {
         self.common_dir.join("worktrees").join(admin)
     }
+    /// Where clone `name` is mounted: its record's, else (while it is being
+    /// made) the folder `new --path` reserved, else the default.
+    pub fn mount_of(&self, name: &str) -> PathBuf {
+        if let Ok(Some(m)) = self.clone_meta(name) {
+            return m.mount;
+        }
+        std::fs::read_to_string(self.clone_dir(name).join(PLACED_FILE))
+            .ok()
+            .map(|s| PathBuf::from(s.trim()))
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.clone_mount(name))
+    }
+    /// Clone `name`'s worktree, as [`Clove::mount_of`] finds its mount.
+    pub fn worktree_of(&self, name: &str) -> PathBuf {
+        if let Ok(Some(m)) = self.clone_meta(name) {
+            return m.path;
+        }
+        match std::fs::read_to_string(self.clone_dir(name).join(PLACED_FILE)) {
+            Ok(s) if Path::new(s.trim()).is_absolute() => PathBuf::from(s.trim()),
+            _ => self.clone_worktree(name),
+        }
+    }
     pub fn clone_admin(&self, name: &str) -> PathBuf {
         self.admin_dir(&format!("clove-{name}"))
     }
@@ -330,6 +362,9 @@ impl Clove {
         Ok(self.layout().clone_names()?)
     }
 }
+
+/// In a clone's state folder while `new --path` makes it: where it mounts.
+pub(crate) const PLACED_FILE: &str = "placed";
 
 pub fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<Option<T>> {
     match std::fs::read(path) {

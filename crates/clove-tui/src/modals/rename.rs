@@ -114,10 +114,13 @@ impl App {
         }
         let mut lines = vec![];
         if let Some(d) = d {
-            lines.push(format!(
-                "→ {}",
-                fmt::tilde(&d.status.clone_root.join(&to).join(&d.status.name))
-            ));
+            match d.clones.iter().find(|c| c.name == f.name && c.placed) {
+                Some(c) => lines.push(format!("stays at {}", fmt::tilde(&c.path))),
+                None => lines.push(format!(
+                    "→ {}",
+                    fmt::tilde(&d.status.clone_root.join(&to).join(&d.status.name))
+                )),
+            }
         }
         let has = |kind: RefKind, n: &str| self.branches.refs.iter().any(|r| r.kind == kind && r.name == n);
         match &f.branch {

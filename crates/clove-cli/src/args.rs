@@ -383,7 +383,7 @@ pub struct NewArgs {
     /// `pr:123` checks out a pull request. Omit for a generated name.
     #[arg(add = ArgValueCompleter::new(complete::branches))]
     pub branch: Option<String>,
-    /// Start point for a new branch.
+    /// Start point for a new branch. Empty means the configured base.
     #[arg(short, long, add = ArgValueCompleter::new(complete::refs))]
     pub base: Option<String>,
     /// Clone name (default: branch with / turned into -).
@@ -413,6 +413,11 @@ pub struct NewArgs {
     /// File it under this group (see `clove group`).
     #[arg(short, long, add = ArgValueCompleter::new(complete::groups))]
     pub group: Option<String>,
+    /// Make the clone at this folder (empty or missing) instead of under
+    /// the clone root: the folder becomes the worktree. Run again for a
+    /// clone already there, it mounts it if needed and succeeds. macOS only.
+    #[arg(long, value_name = "DIR", value_hint = clap::ValueHint::DirPath)]
+    pub path: Option<PathBuf>,
 }
 
 #[derive(Args)]

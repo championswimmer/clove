@@ -130,10 +130,10 @@ impl Clove {
     /// worktree, outside git, for the shell integration to load on `cd`.
     /// A clone is its own volume, so tools that keep a cache per disk (pnpm's
     /// store) would otherwise start an empty one there.
-    pub fn write_clone_env(&self, wt: &Path, name: &str) -> Result<()> {
-        let Some(dir) = wt.parent() else {
-            return Ok(());
-        };
+    /// It goes in the volume's root, `mount`: next to the worktree, or in it
+    /// for a clone made with `--path` (where git is told to ignore it).
+    pub fn write_clone_env(&self, mount: &Path, wt: &Path, name: &str) -> Result<()> {
+        let dir = mount;
         let valid = |k: &str| {
             k.chars()
                 .next()

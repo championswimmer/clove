@@ -1071,3 +1071,94 @@ fn a_refresh_started_during_another_follows_it() {
     );
     assert_eq!(c.current_generation().unwrap(), Some(2));
 }
+
+#[test]
+fn new_with_a_path_puts_the_worktree_there() {
+    let (t, c) = repo();
+    let tmp = t.path().canonicalize().unwrap();
+    // As a tool hands it over: an empty folder it made, through a symlink.
+    let at = tmp.join("threads/t-1");
+    std::fs::create_dir_all(&at).unwrap();
+    std::os::unix::fs::symlink(tmp.join("threads"), tmp.join("link")).unwrap();
+    let opts = NewOptions {
+        branch: Some("t3/one".into()),
+        base: Some(String::new()),
+        path: Some(tmp.join("link/t-1")),
+        ..Default::default()
+    };
+    let i = c.new_clone(&opts, &Silent).unwrap();
+    assert_eq!((i.path.as_path(), i.placed), (at.as_path(), true));
+    let admin = c.clone_admin("t3-one");
+    assert_eq!(
+        std::fs::read_to_string(at.join(".git")).unwrap(),
+        format!("gitdir: {}\n", admin.display())
+    );
+    assert_eq!(
+        std::fs::read_to_string(admin.join("gitdir")).unwrap().trim(),
+        at.join(".git").to_string_lossy()
+    );
+    assert_eq!(git(&at, &["branch", "--show-current"]), "t3/one");
+    assert_eq!(git(&at, &["status", "--porcelain", "--ignored=no"]), "");
+    assert!(at.join(".clove-env").is_file() && at.join("README").is_file());
+    assert_eq!(c.resolve(at.to_str().unwrap()).unwrap(), "t3-one");
+
+    // Again: the same clone, mounted again if it had to be.
+    c.unmount("t3-one", false).unwrap();
+    assert_eq!(c.new_clone(&opts, &Silent).unwrap().name, "t3-one");
+    assert!(at.join("README").is_file());
+    let other = NewOptions {
+        branch: Some("t3/two".into()),
+        name: Some("t3-one".into()),
+        ..opts.clone()
+    };
+    let err = c.new_clone(&other, &Silent).unwrap_err().to_string();
+    assert!(err.contains("is on t3/one, not t3/two"), "{err}");
+    std::fs::create_dir_all(tmp.join("full")).unwrap();
+    std::fs::write(tmp.join("full/x"), "").unwrap();
+    let full = NewOptions {
+        branch: Some("t3/three".into()),
+        path: Some(tmp.join("full")),
+        ..Default::default()
+    };
+    assert!(
+        c.new_clone(&full, &Silent)
+            .unwrap_err()
+            .to_string()
+            .contains("not empty")
+    );
+
+    // Renamed, it stays where the tool put it.
+    c.rename("t3-one", "renamed", &RenameOptions::default(), &Silent)
+        .unwrap();
+    let r = c.info("renamed", false).unwrap();
+    assert_eq!((r.path.as_path(), r.placed), (at.as_path(), true));
+    assert_eq!(git(&at, &["status", "--porcelain"]), "");
+
+    // A fork lives in the clone root, laid out like any clone.
+    let forks = c
+        .fork(
+            "renamed",
+            &ForkOptions {
+                names: vec!["copy".into()],
+                ..Default::default()
+            },
+            &Silent,
+        )
+        .unwrap();
+    assert_eq!(forks[0].path, c.clone_worktree("copy"));
+    assert!(!forks[0].placed && forks[0].path.join("README").is_file());
+
+    // Removed, nothing is left at the path; restored, it comes back there.
+    std::fs::write(at.join("draft"), "x").unwrap();
+    let force = RemoveOptions {
+        force: true,
+        ..Default::default()
+    };
+    c.remove("renamed", &force, &Silent).unwrap();
+    assert!(crate::placed::is_empty(&at));
+    let back = c.restore("renamed", None, &Silent).unwrap().clone;
+    assert_eq!(back.path, at);
+    assert_eq!(std::fs::read_to_string(at.join("draft")).unwrap(), "x");
+    c.remove("renamed", &force, &Silent).unwrap();
+    assert_eq!(c.gc(false).unwrap(), Vec::<String>::new());
+}

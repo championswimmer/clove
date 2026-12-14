@@ -91,7 +91,7 @@ impl Clove {
         let store = self.record().ok().flatten().and_then(|r| r.backend.store().ok());
         let mounted = names
             .iter()
-            .filter(|n| store.is_some_and(|s| s.clone_attached(&self.layout(), n, &self.clone_mount(n))))
+            .filter(|n| store.is_some_and(|s| s.clone_attached(&self.layout(), n, &self.mount_of(n))))
             .count();
         let fresh = self.freshness().ok().flatten();
         RepoSummary {
@@ -310,6 +310,7 @@ impl Clove {
             })
         };
         let issue = self.clone_issue(name, &meta.path, mounted);
+        let placed = meta.placed();
         Ok(CloneInfo {
             name: meta.name,
             path: meta.path,
@@ -335,6 +336,7 @@ impl Clove {
             port_offset: self.saved_slot(name).map(|s| s * crate::identity::PORT_STRIDE),
             id: self.saved_id(name),
             group: meta.group,
+            placed,
         })
     }
 

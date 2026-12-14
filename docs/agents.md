@@ -36,6 +36,24 @@ Installs `skills/clove/SKILL.md`, `skills/clove-tune/SKILL.md` and `extensions/c
 
 Pi's `ExtensionAPI` has no native `WorktreeCreate` or `WorktreeRemove` hooks. The extension uses `before_agent_start` to add a repo-aware prompt guideline in repos clove manages, and registers the same `clove_new`, `clove_list` and `clove_remove` tools as the OpenCode plugin when a session starts in one. It leaves other repos alone. A second `before_agent_start` handler runs `clove hook attention --agent pi --session <id>` and, when the PR of the clone Pi is in or of one its session made needs attention, or was merged or closed, and Pi wasn't told yet, adds it as a message, so Pi hears it when you next prompt. `clove_new` passes the session id too, so clove knows which session made the clone.
 
+## T3 Code
+
+[T3 Code](https://github.com/pingdotgg/t3code) 0.1.16 and later can hand each thread's worktree to a command of the project's (`worktreeLayout` in `t3.json`). Point it at clove and every thread gets a clone with dependencies installed:
+
+```json
+{
+  "worktreeLayout": {
+    "create": "clove new \"$T3_WORKTREE_BRANCH\" --base \"$T3_WORKTREE_BASE\" --path \"$T3_WORKTREE_PROJECT_PATH\" --json",
+    "remove": "clove rm --force $([ -z \"$T3_WORKTREE_BRANCH\" ] && echo --keep-branch) \"$T3_WORKTREE_PROJECT_PATH\""
+  }
+}
+```
+
+- `create` runs in the project folder, so clove finds the repo from there. T3 Code makes an empty folder per thread and checks that what the command leaves is a git worktree of the project on the thread's branch; a clone made with [`--path`](commands.md#a-clone-at-a-path-you-choose) is one. It may run the command again for the same thread, which succeeds. `T3_WORKTREE_BASE` is empty when the thread has no base; clove then uses its configured base.
+- `remove` runs before T3 Code deletes the thread's folder. `--force` because T3 Code has already asked about uncommitted work; the clone goes to clove's trash, so `clove restore` can still bring it back for a day. T3 Code leaves `T3_WORKTREE_BRANCH` empty when the branch should stay, hence `--keep-branch`. A branch with commits that are neither pushed nor in the base stays either way.
+- Without a `remove` command, T3 Code can't remove the clone (`git worktree remove` refuses it), says so, and leaves the folder. `clove rm <folder>` removes it.
+- T3 Code approves the exact command strings once, in its project settings. Repos that are only part of a multi-repo project aren't covered: the recipe makes the project folder's clone.
+
 ## Tuning a repo
 
 The `clove-tune` skill turns [setup suggestions](suggestions.md) into tested steps. Ask an agent to "tune clove for this repo": it runs `clove suggest --json`, merges and fixes the suggestions by reading the repo, tests each one in a clone it makes and removes (the failure without the step, the pass with it), and shows you the config diff before writing. It never touches other clones. Codex has no skills; `clove guide` gives it the same steps.

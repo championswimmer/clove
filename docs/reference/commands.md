@@ -91,7 +91,7 @@ clove new [OPTIONS] [BRANCH]
 | Argument | Description |
 |---|---|
 | `<BRANCH>` | Branch to check out. Created from --base if it does not exist. `pr:123` checks out a pull request. Omit for a generated name |
-| `-b, --base <BASE>` | Start point for a new branch |
+| `-b, --base <BASE>` | Start point for a new branch. Empty means the configured base |
 | `-n, --name <NAME>` | Clone name (default: branch with / turned into -) |
 | `--detach` | Detached HEAD at --base, no branch |
 | `--no-setup` | Skip setup steps |
@@ -100,6 +100,7 @@ clove new [OPTIONS] [BRANCH]
 | `--no-cd` | Stay in the current directory (with shell integration, `new` cds by default) |
 | `-x, --exec <CMD>` | Run this command in the clone afterwards, e.g. `-x claude` |
 | `-g, --group <GROUP>` | File it under this group (see `clove group`) |
+| `--path <DIR>` | Make the clone at this folder (empty or missing) instead of under the clone root: the folder becomes the worktree. Run again for a clone already there, it mounts it if needed and succeeds. macOS only |
 
 ## clove list
 

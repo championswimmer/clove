@@ -102,6 +102,7 @@ mod tests {
             port_offset: None,
             id: None,
             group: None,
+            placed: false,
         }
     }
 

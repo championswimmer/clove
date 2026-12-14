@@ -32,7 +32,7 @@ pub fn close(ctx: &Ctx, a: &CloseArgs) -> Result<()> {
     if !done.when_free.is_empty() {
         c.spawn_pending_waiter();
     }
-    let mount = c.clone_mount(&name);
+    let mount = c.mount_of(&name);
     if std::env::current_dir().is_ok_and(|d| d.starts_with(&mount)) {
         shell::request_cd(&c.root);
     }

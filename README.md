@@ -59,9 +59,12 @@ The desktop app and the terminal UI show the same things, and the CLI does it al
 
 ```
 brew install pierre-borckmans/tap/clove              # CLI and terminal UI, macOS and Linux
+brew trust pierre-borckmans/tap                      # Homebrew 7+: lets the app cask load the CLI formula
 brew install --cask pierre-borckmans/tap/clove-app   # desktop app with a menu-bar popover, macOS and Linux
 clove shell-init --install                           # cd into new clones, completions (zsh, bash, fish)
 ```
+
+On Linux the cask installs an AppImage in `~/Applications`, with a launcher entry. It needs FUSE 2 (`sudo apt install libfuse2`), or `APPIMAGE_EXTRACT_AND_RUN=1` in the environment.
 
 ## Quick start
 

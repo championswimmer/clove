@@ -83,7 +83,7 @@ function Hero() {
         style={{ "--d": "160ms" } as React.CSSProperties}
         className="mt-7 max-w-[38rem] text-[1.3rem] leading-[1.5] text-ink-2"
       >
-        Dependencies, dev shell and local files: already there in every new git worktree. For you,
+        Dependencies installed, build caches warm, .env in place. In every new git worktree, for you
         and every agent you run.
       </p>
       <div
@@ -285,7 +285,7 @@ function Features() {
       <Feature
         kicker="clove agents install"
         title={<>Your {em("agents")} reach for clove on their own.</>}
-        copy="One command teaches Claude Code, Codex, OpenCode and Pi to use clones. In repos clove manages, Claude Code and OpenCode use clones for their own worktrees, and OpenCode and Pi get clove_new, clove_list and clove_remove tools. After a clove upgrade, what it installed is brought up to date on the next run."
+        copy="One command teaches Claude Code, Codex, OpenCode and Pi to use clones. In repos clove manages, Claude Code and OpenCode use clones for their own worktrees, and OpenCode and Pi get clove_new, clove_list and clove_remove tools. After a clove upgrade, what it installed is brought up to date on the next run. Tools that create worktrees themselves, like T3 Code, make clones with clove new --path (macOS only for now)."
       >
         <Term title="~/src/mono">
           <L>

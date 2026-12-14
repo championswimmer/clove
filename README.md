@@ -9,7 +9,7 @@
 [![release](https://img.shields.io/github/v/release/pierre-borckmans/clove)](https://github.com/pierre-borckmans/clove/releases/latest)
 [![license](https://img.shields.io/github/license/pierre-borckmans/clove)](LICENSE)
 
-A ready git worktree in ~1s, with `node_modules`, the dev shell and every other ignored file already there.
+A ready git worktree in ~1s: dependencies installed, build caches warm, `.env` in place.
 
 [clove.fast](https://clove.fast), with a video and the [docs](https://clove.fast/docs/).
 
@@ -32,7 +32,9 @@ $ clove new feat/login
 | Time to a usable checkout | ~70s | ~1s |
 | New disk per worktree | a few GB | ~6 MB |
 
-~1s is a cold clone, mount included. On macOS clove keeps one clone mounted ahead of time, so the next `clove new` skips the mount: 61 ms on the [benchmark](docs/benchmarks.md) repo.
+~1s is a cold clone, mount included. On macOS clove keeps one clone mounted ahead of time, so the next `clove new` skips the mount and takes under half a second.
+
+[clove.fast/benchmarks](https://clove.fast/benchmarks/) compares clove with `git worktree add`, worktrunk, gtr, wtp and rift on 12 public repos, on macOS and Linux, and charts `clove new` release by release on macOS.
 
 <a href="https://clove.fast"><img src="https://clove.fast/shots/app-repo.png" alt="The clove desktop app: a repo's golden image with its warm steps, and its clones with branch, changes, PR state and size" width="100%"></a>
 
@@ -171,14 +173,14 @@ More in [internals](docs/internals.md).
 - **Any branch or PR, ready in ~1s:** `clove new feat/x`, `clove new pr:123`, or `-x claude` to start an agent in it. → [Commands](docs/commands.md)
 - **Checkpoints, rewind and fork:** freeze a clone in ~0.05s, put it back in ~1.5s, or fork it with its uncommitted state. → [Checkpoints](docs/design/checkpoints.md)
 - **Each clone knows who it is:** `CLOVE_ID`, `CLOVE_BRANCH` and a `CLOVE_PORT_OFFSET` of its own keep dev servers and `docker compose` projects apart; `teardown` cleans up on removal. → [Clone identity](docs/configuration.md#clone-identity-and-teardown)
-- **Updates and renames:** `clove update` rebases and reruns only the changed steps; `clove rename` moves folder, image and branch. → [Updating](docs/commands.md#updating-a-clone), [renaming](docs/commands.md#renaming-a-clone)
+- **Updates and renames:** `clove update` rebases and reruns only the changed steps, and when it stops on conflicts a coding agent can resolve them in the clone; `clove rename` moves folder, image and branch. → [Updating](docs/commands.md#updating-a-clone), [renaming](docs/commands.md#renaming-a-clone)
 - **Groups:** file clones under a name (`clove group feat-a feat-b billing`, `clove new --group billing`) and the list and the map show them together. clove suggests groups from branch names, and never applies them by itself. → [Groups](docs/commands.md#groups)
-- **At a path a tool picks:** `clove new feat/x --path <dir>` makes the clone at `<dir>`, a real worktree there, and a rerun succeeds, so tools that choose each worktree's place (like T3 Code) can use clones. macOS. → [A clone at a path](docs/commands.md#a-clone-at-a-path-you-choose), [T3 Code](docs/agents.md#t3-code)
 - **Next to plain git worktrees:** lists them, removes them safely, or adopts them as clones. → [Plain git worktrees](docs/commands.md#plain-git-worktrees)
 
 #### Coding agents
 
 - **One command sets up Claude Code, Codex, OpenCode and Pi** to use clones, native worktrees included, and keeps that setup current across upgrades. → [Coding agents](docs/agents.md)
+- **Tools that create worktrees themselves:** when a tool picks the folder for each worktree, like T3 Code, `clove new <branch> --path <dir>` makes the clone there, as a regular git worktree. macOS only for now. → [T3 Code](docs/agents.md#t3-code), [a clone at a path](docs/commands.md#a-clone-at-a-path-you-choose)
 - **Agent sessions linked to their clone:** read one as a conversation, follow a live one, or resume it. → [Agent sessions](docs/commands.md#agent-sessions)
 - **PRs that need attention:** failing checks, requested changes and conflicts show on the clone, and the agent that owns it hears about them, and about the merge. → [PRs](docs/commands.md#prs-that-need-attention)
 - **Sees what runs in a clone:** shells, dev servers, editors and agents, with their ports; removing a clone stops them first. → [Processes](docs/commands.md#processes-using-a-clone)
@@ -187,7 +189,7 @@ More in [internals](docs/internals.md).
 
 - **Cleans up after merged PRs,** squash merges included, by hand or on its own, with a history to get any branch back. → [Cleaning up](docs/cleanup.md)
 - **Closes PRs you give up on:** `clove close` closes the PR on GitHub, trashes the clone, and deletes its branch here and on the remote, unless someone pushed to it since. → [Closing a PR](docs/commands.md#closing-a-pr)
-- **Removed clones go to a trash** for a day; `clove restore` brings one back with its uncommitted files and checkpoints. → [The trash](docs/cleanup.md#the-trash)
+- **Removed clones go to a trash** for a day (`trash.keep`), and the oldest go first when the disk runs low; `clove restore` brings one back with its uncommitted files and checkpoints. → [The trash](docs/cleanup.md#the-trash)
 - **Leaving is one command:** `clove deinit --all` removes every clone, the trash and the golden image, and refuses while a clone holds unsaved or unpushed work. The checkout and its branches stay. → [Stop using clove](docs/commands.md#stop-using-clove-on-a-repo)
 - **Disk usage that counts shared blocks once:** `clove du` splits a repo's disk into the golden image, each clone's own bytes, checkpoints, the spare and the trash, says what removing each frees, and shows what a clone holds by folder. → [Disk usage](docs/disk-usage.md)
 
@@ -206,11 +208,11 @@ Also: [limits](docs/limits.md), [internals](docs/internals.md), and every comman
 
 #### How do I run several Claude Code or Codex agents in parallel on one repo?
 
-> Give each agent its own clone. `clove new feat/x -x claude` makes one and starts Claude Code in it. After `clove agents install`, `claude --worktree` and Claude Code's subagent worktrees become clones on their own, and Codex, OpenCode and Pi get instructions to use clones. Clones are isolated: one agent's installs, builds and edits don't touch the others. → [Coding agents](docs/agents.md)
+> Give each agent its own clone. `clove new feat/x -x claude` makes one and starts Claude Code in it. After `clove agents install`, `claude --worktree` and Claude Code's subagent worktrees become clones on their own, and Codex, OpenCode and Pi get instructions to use clones. Tools that create worktrees themselves, like T3 Code, can make clones with `clove new --path` (macOS only for now). Clones are isolated: one agent's installs, builds and edits don't touch the others. → [Coding agents](docs/agents.md)
 
 #### Why not plain `git worktree add`?
 
-> It checks out the tracked files and nothing else, so every new worktree reinstalls `node_modules`, rebuilds its dev shell and needs its `.env` again. On a ~35k-file monorepo that is ~70s and a few GB per worktree. clove clones a golden image where that work is already done: ~1s and ~6 MB. On the [benchmark](docs/benchmarks.md) repo, `clove new` takes 926 ms, or 61 ms when a spare clone is mounted ahead of time.
+> It checks out the tracked files and nothing else, so every new worktree reinstalls `node_modules`, rebuilds its dev shell and needs its `.env` again. On a ~35k-file monorepo that is ~70s and a few GB per worktree. clove clones a golden image where that work is already done: ~1s and ~6 MB. On the [benchmark](https://clove.fast/benchmarks/) repos whose setup is installs and codegen, `clove new` takes under a second on macOS (under half a second with a clone mounted ahead of time) and under a quarter of a second on Linux.
 
 #### Does it work with pnpm, uv, cargo and monorepos?
 

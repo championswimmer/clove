@@ -7,7 +7,11 @@ import { chromium } from "playwright";
 const site = process.argv.includes("--site");
 const args = process.argv.slice(2).filter((a) => a !== "--site");
 const base = args[0] ?? "http://localhost:1420";
-const only = site ? "repo,trash,sessions" : args[1];
+const only = site ? "repo,trash,sessions,machines,disk" : args[1];
+// Site file names that predate the app-<name> pattern.
+const siteNames = { disk: "disk-usage.png" };
+// Site shots that use a smaller window, to read at the site's width.
+const siteSmall = ["trash", "machines", "disk"];
 const out = new URL(site ? "../../../site/public/shots/" : "../screenshots/", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
@@ -101,7 +105,6 @@ const shots = {
     await wait(4200);
   },
   trash: async (p) => {
-    if (site) await p.setViewportSize({ width: 1180, height: 660 });
     await p.goto(`${base}/?theme=${p.theme}#/trash`);
     await p.waitForSelector("text=agent-parser");
     await wait(400);
@@ -134,6 +137,22 @@ const shots = {
     await p.getByText("fix-cache-stampede", { exact: true }).hover();
     await wait(300);
   },
+  // Last: the machine it picks stays picked for later shots.
+  machines: async (p) => {
+    await p.goto(`${base}/?theme=${p.theme}#/`);
+    await p.getByText("homelab", { exact: true }).first().click();
+    await p.getByText("clove", { exact: true }).first().waitFor();
+    await p.getByText("clove", { exact: true }).first().click();
+    await p.getByRole("button", { name: "Map", exact: true }).click();
+    await wait(600);
+    const options = p.locator('[aria-label="homelab options"]');
+    await options.locator("..").hover();
+    await options.click();
+    await p.getByRole("menuitem", { name: /Edit/ }).click();
+    await p.waitForSelector("text=Edit homelab");
+    await p.evaluate(() => document.activeElement?.blur());
+    await wait(400);
+  },
 };
 
 const browser = await chromium.launch();
@@ -148,8 +167,11 @@ for (const theme of site ? ["dark"] : ["light", "dark"]) {
     const page = await ctx.newPage();
     page.theme = theme;
     page.on("pageerror", (e) => console.error(`[${name}/${theme}]`, e.message));
+    if (site && siteSmall.includes(name)) await page.setViewportSize({ width: 1180, height: 660 });
     await run(page);
-    const file = site ? `app-${name}.png` : `${name}-${theme}.png`;
+    // Toasts (the mock's "update available") would cover part of the shot.
+    if (site) await page.addStyleTag({ content: "[data-sonner-toaster]{display:none!important}" });
+    const file = site ? (siteNames[name] ?? `app-${name}.png`) : `${name}-${theme}.png`;
     await page.screenshot({ path: `${out}${file}` });
     console.log(file);
     await page.close();

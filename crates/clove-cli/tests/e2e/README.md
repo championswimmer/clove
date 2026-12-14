@@ -85,11 +85,26 @@ what was expected and what differed (`at $.0.update.result: expected
 "conflict", got "updated"`), then stdout, stderr and the steps that ran
 before it.
 
+## Coverage
+
+`cargo test -p clove-cli` (no `CLOVE_E2E` needed) fails when a visible
+command or flag appears in no scenario. The check is
+`../../src/e2e_coverage.rs`: it takes every `run`, `sh` and `spawn` line,
+finds each `clove` call (`${tmp}/x/bin/clove` too, and calls after `&&`, `|`
+or inside `$(...)`), parses it with clove's own clap definitions and records
+the command path (`clove service install`) and the flags given, aliases
+included. A new command or flag needs a step here that uses it and checks
+the result. Its `UNTESTED` list holds what no scenario can drive, with a
+reason; it fails when an entry gets covered, so the list only shrinks.
+
+Things that need the outside world run against fakes on PATH (`bin:`):
+`gh` for `prs` and `prune`, `brew`, `curl` and `pgrep` for `upgrade`, an
+agent (`claude`) for `update --resolve`. `$EDITOR` covers `config --edit`.
+
 ## Not covered
 
 - `pr:N` and anything reading a real pull request: they need GitHub. `prune` and
   `prs` run against a fake `gh` instead.
 - `service` on Linux: systemd units have no dry run and would reach the
   user's real systemd manager. macOS runs it with `CLOVE_SERVICE_DRY_RUN=1`.
-- `upgrade`, `tui`, `new -x` and `update --resolve`: they need Homebrew,
-  a terminal or an agent.
+- `tui`: it needs a terminal.

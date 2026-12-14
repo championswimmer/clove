@@ -1,4 +1,4 @@
-use crate::args::InitArgs;
+use crate::args::{DeinitArgs, InitArgs};
 use crate::ctx::Ctx;
 use crate::output;
 use crate::render::*;
@@ -34,6 +34,7 @@ pub fn init(ctx: &Ctx, a: &InitArgs) -> Result<()> {
         }
     }
     fstab_prompt(ctx, &c)?;
+    clove_core::trap_cancel_signals();
     let meta = c.init(ctx.reporter())?;
     c.spawn_spare_fill();
     if ctx.json {
@@ -46,16 +47,66 @@ pub fn init(ctx: &Ctx, a: &InitArgs) -> Result<()> {
         paint(BOLD, secs(total_ms(&meta.timings))),
         paint(BOLD, "clove new <branch>")
     );
+    super::refresh::warn_failed_warm(&meta);
     after_init(ctx)
 }
 
-pub fn deinit(ctx: &Ctx) -> Result<()> {
+pub fn deinit(ctx: &Ctx, a: &DeinitArgs) -> Result<()> {
     let c = ctx.repo()?;
+    if a.all {
+        return deinit_all(ctx, &c, a.force);
+    }
     c.deinit(ctx.reporter())?;
     clove_core::service::sync()?;
     if ctx.json {
         return output::emit(&output::Deinit { deinit: &c.name });
     }
+    Ok(())
+}
+
+fn deinit_all(ctx: &Ctx, c: &Clove, force: bool) -> Result<()> {
+    // The shell's cwd keeps a clone busy: with shell integration, the
+    // wrapper cds to the checkout and runs this again from there.
+    let inside = std::env::current_dir().is_ok_and(|d| d.starts_with(c.clone_root()));
+    if inside && !force && shell::request_cd_then(&c.root, &["deinit".to_string(), "--all".to_string()]) {
+        eprintln!(
+            "{} deinit --all {}",
+            paint(MAGENTA, "−"),
+            paint(DIM, "(after leaving the clone)")
+        );
+        return Ok(());
+    }
+    let done = c.deinit_all(force, ctx.reporter())?;
+    clove_core::service::sync()?;
+    if inside {
+        shell::request_cd(&c.root);
+    }
+    if ctx.json {
+        return output::emit(&done);
+    }
+    let n = done.removed.len();
+    let mut what = vec![format!("removed {n} clone{}", plural(n))];
+    if done.trash_emptied > 0 {
+        what.push(format!("deleted {} from the trash", done.trash_emptied));
+    }
+    what.push("deleted the golden image".into());
+    eprintln!(
+        "\n{} {}: {}, freed {}",
+        paint(GREEN, "●"),
+        paint(BOLD, &c.name),
+        what.join(", "),
+        clove_core::util::human_bytes(done.freed_bytes)
+    );
+    eprintln!(
+        "  {}",
+        paint(
+            DIM,
+            format!(
+                "{} and its branches are untouched; `clove init` sets it up again",
+                tilde(&c.root)
+            )
+        )
+    );
     Ok(())
 }
 
@@ -211,20 +262,7 @@ fn print_plan(p: &clove_core::InitPreview) {
             eprintln!("    {:<w$}  {}", s.name, paint(DIM, cmd));
         }
     }
-    if !p.nested_skipped.is_empty() {
-        let shown: Vec<_> = p.nested_skipped.iter().take(4).map(String::as_str).collect();
-        let more = p.nested_skipped.len() - shown.len();
-        eprintln!(
-            "  nested  {} projects not warmed: {}{}",
-            p.nested_skipped.len(),
-            shown.join(", "),
-            if more > 0 {
-                format!(" and {more} more")
-            } else {
-                String::new()
-            }
-        );
-    }
+    print_nested_notes(&p.nested_notes);
     if !p.copy.is_empty() {
         eprintln!("  copy    {}", p.copy.join(", "));
     }
@@ -243,5 +281,21 @@ fn print_plan(p: &clove_core::InitPreview) {
     for m in &p.machine {
         let color = if m.level == Level::Fail { RED } else { YELLOW };
         eprintln!("  {} {}: {}", paint(color, "!"), m.name, m.detail);
+    }
+}
+
+/// Nested projects detection left out, and why: every dir, so nothing is
+/// dropped without a word.
+pub fn print_nested_notes(notes: &[clove_core::detect::NestedNote]) {
+    for n in notes {
+        let mark = if n.warn {
+            paint(YELLOW, "!")
+        } else {
+            paint(DIM, "·")
+        };
+        eprintln!("  nested  {mark} {}", n.what);
+        for d in &n.dirs {
+            eprintln!("            {}", paint(DIM, d));
+        }
     }
 }

@@ -8,6 +8,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      closeButton
+      duration={4000}
+      visibleToasts={3}
       icons={{
         success: <CircleCheckIcon className="size-4 text-sage" />,
         info: <InfoIcon className="size-4" />,
@@ -18,7 +21,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "!text-[13px] !gap-2.5 !py-3 !shadow-[0_8px_30px_-6px_rgb(0_0_0/0.18)]",
-          description: "!text-muted-foreground !text-[12px] !font-mono !break-all",
+          description:
+            "!text-muted-foreground !text-[12px] !leading-snug [&_code]:font-mono [&_code]:text-[11.5px] [&_code]:break-all",
+          closeButton: "!bg-popover !border-border !text-muted-foreground hover:!text-foreground",
           actionButton: "!bg-foreground/[0.07] !text-foreground !font-medium",
         },
       }}
@@ -28,6 +33,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "10px",
+          "--toast-close-button-start": "unset",
+          "--toast-close-button-end": "0",
+          "--toast-close-button-transform": "translate(35%, -35%)",
           // Op cards ride in toasts too (see OpsPanel).
           "--width": "380px",
         } as React.CSSProperties

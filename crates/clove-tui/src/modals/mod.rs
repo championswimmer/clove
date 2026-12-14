@@ -2,12 +2,17 @@
 //! work.
 
 pub mod adopt;
+pub mod background;
+pub mod close;
+pub mod deinit;
 pub mod doctor;
 pub mod fork;
 pub mod gc;
+pub mod group;
 pub mod help;
 pub mod job;
 pub mod log;
+pub mod machines;
 pub mod new;
 pub mod procs;
 pub mod remove;
@@ -17,3 +22,6 @@ pub mod rewind;
 pub mod sessions;
 pub mod settings;
 pub mod stats;
+pub mod suggest;
+pub mod trash;
+pub mod usage;

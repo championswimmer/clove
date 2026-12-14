@@ -42,6 +42,7 @@ are named after the branch, with `/` turned into `-`.
 
     clove path <clone>             # its path, mounting it if needed
     clove run <clone> -- <cmd>     # run a command there, in its dev environment
+    clove env [clone] --json       # CLOVE_CLONE, CLOVE_PORT_OFFSET (dev server ports), ...
     clove setup                    # after a pull/rebase changed lockfiles: reinstall what changed
     clove ls --json                # clones with branch, changes, PR state
     clove stats --json             # how long clones take, and which step took it
@@ -51,17 +52,49 @@ are named after the branch, with `/` turned into `-`.
 `clove cd <clone>` only works in an interactive shell with clove's shell
 integration; use `clove path` from scripts and agents.
 
+Language servers start from where your session started. If that is the
+main checkout, they load the clone's files without their module or
+workspace. Errors like gopls `BrokenImport` or "No packages found" on the
+clone's files are expected noise then: trust builds and tests run in the
+clone. Start the session in the clone (or open it as
+the editor's root) to get real diagnostics. Don't add a `go.work` or
+similar file to the main checkout to silence them.
+
 Renaming moves the clone's folder, so its path changes: use the `path` that
 `clove rename --json` prints. It refuses while a process (a shell, editor,
 dev server or another agent) works in the clone; only rename a clone you
 made, and don't pass `--force` unless the user asked. `--keep-branch` leaves
 the branch alone; `--branch <b>` renames it even if it was pushed.
 
+## Groups
+
+    clove new <branch> --group <g> --json   # file the new clone under a group
+    clove group <clone>... <g>     # file clones under a group; --clear takes them out, --with-forks moves forks too
+    clove groups --json            # groups with their clones, and suggested ones
+    clove ls --group <g> --json    # only that group's clones
+
+Groups are the user's own way to sort clones (a clone is in one group at
+most; forks join their parent's). When the user asks you to work in a
+group, or on a topic that has one, pass `--group` to `clove new`. Don't
+regroup, rename (`--rename`) or dissolve (`--ungroup`) groups unless asked.
+
 A clone has the dependencies of the projects clove warms. If a nested
 project (its own lockfile, outside the root workspace) has no
 `node_modules`, `clove status` or `clove doctor` names it; install it in the
 clone as usual (`cd <dir> && pnpm install`) and tell the user it could be
 warmed with `nested_installs` or an `[[add_step]]`.
+
+## Tune a repo's setup
+
+    clove suggest --json           # steps learned from what agents ran by hand in clones
+
+Each suggestion is an `[[add_step]]` with its evidence: the clones, sessions,
+commands and the errors they fixed. When asked to tune clove for a repo,
+use the clove-tune skill if you have it. Otherwise: fix each step's `watch`
+paths by reading the repo, test it in a clone you make (`clove new`, see the
+failure, run the step, see it pass, `clove rm` it), then show the user the
+config diff and ask before writing (`.clove.toml` for the team,
+`~/.config/clove/repos/<repo>.toml` for one machine). Never touch other clones.
 
 ## Bring it up to date
 
@@ -79,13 +112,24 @@ terminal; as an agent, resolve them yourself.
 
 ## Remove it
 
-    clove rm <clone>               # unmount and delete; branch too, unless unpushed
+    clove rm <clone>               # unmount it into the trash; branch too, unless unpushed
     clove rm --keep-branch <clone> # keep the branch either way
+    clove restore <clone>          # bring it back from the trash, files as they were
+    clove trash                    # what the trash holds; `clove trash empty` deletes it
+    clove du --json                # disk per clone, shared blocks once, and what removing each frees
+    clove close <clone> -y         # close its PR, trash it, delete its branch here and on the remote
+
+`clove close` closes the PR on GitHub, so run it only when the user asks to
+drop that work. It keeps a remote branch someone pushed to since.
 
 Only remove clones you made in this session. Others may belong to the user
 or to another agent. `clove rm` refuses uncommitted changes; if a process
 still uses the clone it is removed as soon as nothing does. Don't pass
-`--force` unless the user asked to discard changes.
+`--force` unless the user asked to remove it with its changes: they go to
+the trash with the clone, and `clove restore` brings both back for
+`trash.keep` (a day by default). With `--purge`, or `trash.keep = "0"`,
+they are deleted for good; don't `--purge` or empty the trash unless the
+user asked.
 
 `clove sessions <clone>` lists the agent sessions (Claude Code, Codex, pi,
 Antigravity) that made a clone, ran in it or on its branch: a quick way to
@@ -97,9 +141,10 @@ in, ports). Don't stop processes you didn't start (`--stop`) unless asked.
 
 ## Pull requests that need attention
 
-    clove prs --json               # open PRs of this repo's clones (--all: every repo)
+    clove prs --json               # PRs of this repo's clones (--all: every repo)
 
-Each entry has the clone, the PR number and url, `attention` (failing
+Each entry has the clone, the PR number, url and `state` (open, merged,
+closed), `attention` (failing
 checks by job name, review asking for changes, unresolved review threads,
 merge conflicts; null when all is well) and the agent session linked to the
 clone. When you work on a clone's PR, run it before you say the PR is ready
@@ -109,7 +154,10 @@ service fetches every minute, so a push shows within a minute or two.
 Claude Code and Pi are told on their own: on the next prompt or tool call
 after something changes, a line like "clove: PR #42 for this clone needs
 attention: CI failing in rust-linux" lands in the context. Fix what it
-names, or tell the user why not.
+names, or tell the user why not. Clones your session made with `clove new`
+count too, wherever you work from. When such a PR is merged or closed you
+are told once ("clove: PR #42 for clone feat-x was merged"), even after
+clove removed the clone: stop asking anyone to merge it.
 
 ## Merged PRs and missing clones
 
@@ -139,12 +187,17 @@ branch back.
 
     clove status                  # golden image age, clones, disk use
     clove refresh                  # rebuild the golden image now (the service does it on its own)
-    clove adopt <path>             # turn a clean plain git worktree into a clone
+    clove adopt <path>             # turn a plain git worktree into a clone, uncommitted changes too
     clove mount / clove unmount    # after a reboot the service remounts clones at login
     clove gc                       # leftovers from interrupted operations
     clove doctor                   # machine and repo checks
     clove config                   # settings and the files they come from
+    clove suggest                  # setup steps learned from agent sessions in clones
     clove init / clove deinit      # set a repo up, or remove clove from it (ask the user first)
+    clove deinit --all             # every clone, the trash, then deinit; refuses unsaved work without --force
+    clove machines                 # other computers clove runs on over ssh (add, rename, check)
+    clove on <machine> <command>   # run a clove command on one of them, e.g. `clove on lab ls --json`
+    clove serve --stdio            # what the desktop app runs over ssh; not for direct use
 
 Every command takes `--json`. Output for people goes to stderr; with
 `--json`, stdout carries only JSON.
@@ -182,6 +235,8 @@ Run `clove guide` first and follow it: it matches the installed version.
 const LEGACY_SKILL: &str = legacy_skill!();
 const SKILL_MARKER: &str = "<!-- clove:managed -->";
 const SKILL: &str = concat!(legacy_skill!(), "\n<!-- clove:managed -->\n");
+/// `clove-tune`: turns `clove suggest` into tested steps.
+const TUNE_SKILL: &str = concat!(include_str!("skills/clove-tune.md"), "\n<!-- clove:managed -->\n");
 
 const HOOK_CREATE: &str = "clove hook worktree-create";
 const HOOK_REMOVE: &str = "clove hook worktree-remove";
@@ -219,8 +274,13 @@ pub struct Integration {
 
 /// One thing clove writes for an agent, relative to its folder.
 pub enum Managed {
-    /// clove's skill, `skills/clove/SKILL.md`.
-    Skill { what: &'static str },
+    /// A skill, `skills/<name>/SKILL.md`. One other than clove's own is
+    /// added on upgrade only when clove's is there (see `agent_update`).
+    Skill {
+        what: &'static str,
+        name: &'static str,
+        body: &'static str,
+    },
     /// The instructions block, in `file`.
     Instructions {
         what: &'static str,
@@ -300,6 +360,13 @@ pub static AGENTS: &[Agent] = &[
             files: &[
                 Managed::Skill {
                     what: "Claude Code skill",
+                    name: "clove",
+                    body: SKILL,
+                },
+                Managed::Skill {
+                    what: "Claude Code tune skill",
+                    name: "clove-tune",
+                    body: TUNE_SKILL,
                 },
                 Managed::Instructions {
                     what: "Claude Code instructions",
@@ -359,6 +426,13 @@ pub static AGENTS: &[Agent] = &[
             files: &[
                 Managed::Skill {
                     what: "OpenCode skill",
+                    name: "clove",
+                    body: SKILL,
+                },
+                Managed::Skill {
+                    what: "OpenCode tune skill",
+                    name: "clove-tune",
+                    body: TUNE_SKILL,
                 },
                 Managed::Instructions {
                     what: "OpenCode instructions",
@@ -399,7 +473,16 @@ pub static AGENTS: &[Agent] = &[
             },
             present: |env, dir, _| dir.is_dir() || env.home.join(".pi").is_dir(),
             files: &[
-                Managed::Skill { what: "Pi skill" },
+                Managed::Skill {
+                    what: "Pi skill",
+                    name: "clove",
+                    body: SKILL,
+                },
+                Managed::Skill {
+                    what: "Pi tune skill",
+                    name: "clove-tune",
+                    body: TUNE_SKILL,
+                },
                 Managed::Instructions {
                     what: "Pi instructions",
                     file: "AGENTS.md",
@@ -492,7 +575,7 @@ pub struct Target {
 
 #[derive(Debug, Clone, Copy)]
 enum Kind {
-    Skill,
+    Skill(&'static str),
     Block,
     StaleBlock,
     Hooks(&'static [Hook]),
@@ -550,7 +633,7 @@ impl Env {
         self
     }
 
-    fn for_home(home: &Path) -> Self {
+    pub(crate) fn for_home(home: &Path) -> Self {
         Self {
             home: home.to_path_buf(),
             xdg_config_home: None,
@@ -746,7 +829,11 @@ fn targets(env: &Env, removing: bool) -> Vec<(&'static str, PathBuf, Kind)> {
         }
         for m in i.files {
             match *m {
-                Managed::Skill { what } => v.push((what, dir.join("skills/clove/SKILL.md"), Kind::Skill)),
+                Managed::Skill { what, name, body } => v.push((
+                    what,
+                    dir.join("skills").join(name).join("SKILL.md"),
+                    Kind::Skill(body),
+                )),
                 Managed::Instructions {
                     what,
                     file,
@@ -809,6 +896,69 @@ fn status_with(env: &Env) -> Vec<Target> {
 
 pub fn status() -> Result<Vec<Target>> {
     Ok(status_with(&Env::from_env(OpencodeProbeMode::Cached)?))
+}
+
+pub(crate) fn current_env() -> Result<Env> {
+    Env::from_env(OpencodeProbeMode::Cached)
+}
+
+/// Each target with a hash of clove's part of it, to tell later whether
+/// anyone changed it since clove wrote it.
+pub(crate) fn fingerprinted(env: &Env) -> Vec<(Target, String)> {
+    targets(env, false)
+        .into_iter()
+        .map(|(what, path, kind)| {
+            let state = state(&path, kind);
+            let print = fingerprint(&path, kind);
+            (Target { what, path, state }, print)
+        })
+        .collect()
+}
+
+/// Skills other than clove's own, each with the path of clove's skill for
+/// the same agent: an upgrade adds one only where clove's is installed.
+pub(crate) fn extra_skills(env: &Env) -> Vec<(PathBuf, PathBuf)> {
+    let all = targets(env, false);
+    all.iter()
+        .filter(|(_, p, k)| matches!(k, Kind::Skill(b) if *b != SKILL) && p.parent().is_some())
+        .filter_map(|(_, p, _)| {
+            let skills = p.parent()?.parent()?;
+            let main = skills.join("clove/SKILL.md");
+            all.iter().any(|(_, m, _)| *m == main).then(|| (p.clone(), main))
+        })
+        .collect()
+}
+
+fn fingerprint(path: &Path, kind: Kind) -> String {
+    use sha2::{Digest, Sha256};
+    let owned = match kind {
+        Kind::Skill(_) | Kind::File(_) => std::fs::read(path).unwrap_or_default(),
+        Kind::Block | Kind::StaleBlock => block_of(&read(path)).unwrap_or_default().as_bytes().to_vec(),
+        Kind::Hooks(_) => {
+            let v: serde_json::Value = serde_json::from_str(&read(path)).unwrap_or_default();
+            let mut lines: Vec<String> = v["hooks"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .flat_map(|(event, groups)| {
+                    groups
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
+                        .filter_map(|h| h["command"].as_str())
+                        .filter(|c| c.starts_with("clove "))
+                        .map(move |c| format!("{event} {c}"))
+                })
+                .collect();
+            lines.sort();
+            lines.join("\n").into_bytes()
+        }
+    };
+    Sha256::digest(owned)[..12]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// Overall: installed only when every target is.
@@ -886,8 +1036,8 @@ fn whole_file(path: &Path, kind: Kind) -> Result<WholeFile> {
         return Ok(WholeFile::Missing);
     };
     let (current, managed) = match kind {
-        Kind::Skill => {
-            std::str::from_utf8(&bytes).map_or((false, false), |s| (s == SKILL, is_managed_skill(s)))
+        Kind::Skill(body) => {
+            std::str::from_utf8(&bytes).map_or((false, false), |s| (s == body, is_managed_skill(s)))
         }
         Kind::File(body) => (bytes == body.as_bytes(), is_managed_file(&bytes, body)),
         _ => unreachable!(),
@@ -921,7 +1071,7 @@ fn state(path: &Path, kind: Kind) -> State {
         return State::Outdated;
     }
     match kind {
-        Kind::Skill | Kind::File(_) => whole_file(path, kind).map_or(State::Outdated, WholeFile::state),
+        Kind::Skill(_) | Kind::File(_) => whole_file(path, kind).map_or(State::Outdated, WholeFile::state),
         Kind::Block | Kind::StaleBlock => block_state(&read(path), kind),
         Kind::Hooks(hooks) => {
             let v: serde_json::Value = serde_json::from_str(&read(path)).unwrap_or_default();
@@ -1032,13 +1182,22 @@ struct ApplyOutcome {
 }
 
 fn apply_with(env: &Env, on: bool) -> Result<ApplyOutcome> {
+    apply_only(env, on, &|_| true)
+}
+
+/// Installs the targets `keep` picks, as `clove agents install` would.
+pub(crate) fn install_only(env: &Env, keep: &dyn Fn(&Path) -> bool) -> Result<Vec<Target>> {
+    Ok(apply_only(env, true, keep)?.changed)
+}
+
+fn apply_only(env: &Env, on: bool, keep: &dyn Fn(&Path) -> bool) -> Result<ApplyOutcome> {
     let unchanged = |on, before| (on && before == State::Installed) || (!on && before == State::Missing);
     let mut outcome = ApplyOutcome::default();
-    for (what, path, kind) in targets(env, !on) {
+    for (what, path, kind) in targets(env, !on).into_iter().filter(|(_, p, _)| keep(p)) {
         // Inactive Pi context files should not retain (or gain) our block.
         let on = on && !matches!(kind, Kind::StaleBlock);
         match kind {
-            Kind::Skill | Kind::File(_) => {
+            Kind::Skill(_) | Kind::File(_) => {
                 let file = whole_file(&path, kind)?;
                 if file == WholeFile::Foreign {
                     if on {
@@ -1055,7 +1214,8 @@ fn apply_with(env: &Env, on: bool) -> Result<ApplyOutcome> {
                 }
                 let (body, folders) = match kind {
                     Kind::File(body) => (body, 1),
-                    _ => (SKILL, 2),
+                    Kind::Skill(body) => (body, 2),
+                    _ => unreachable!(),
                 };
                 if on {
                     write(&path, body)?;
@@ -1139,7 +1299,11 @@ pub fn install_with_report() -> Result<InstallReport> {
             opencode_skipped: false,
         });
     }
-    install_report_with(&Env::from_env(OpencodeProbeMode::Refresh)?)
+    let env = Env::from_env(OpencodeProbeMode::Refresh)?;
+    let _lock = crate::agent_update::lock();
+    let report = install_report_with(&env)?;
+    crate::agent_update::record(&env);
+    Ok(report)
 }
 
 fn install_report_with(env: &Env) -> Result<InstallReport> {
@@ -1157,7 +1321,11 @@ pub fn remove() -> Result<Vec<Target>> {
         eprintln!("clove: CLOVE_NO_AGENT_HOOKS is set, skipping agent removal");
         return Ok(vec![]);
     }
-    Ok(apply_with(&Env::from_env(OpencodeProbeMode::Skip)?, false)?.changed)
+    let env = Env::from_env(OpencodeProbeMode::Skip)?;
+    let _lock = crate::agent_update::lock();
+    let changed = apply_with(&env, false)?.changed;
+    crate::agent_update::record(&env);
+    Ok(changed)
 }
 
 #[cfg(test)]
@@ -1303,7 +1471,7 @@ mod tests {
         env.opencode_config_dir = Some(h.join("override"));
         assert_eq!(plugin(&env), Some(h.join("override/plugins/clove.js")));
         let installed = install_report_with(&env).unwrap();
-        assert_eq!(installed.changed.len(), 3);
+        assert_eq!(installed.changed.len(), 4);
         assert!(installed.has_targets);
         assert!(!installed.opencode_skipped);
 
@@ -1315,7 +1483,7 @@ mod tests {
         let path = std::env::join_paths([h.join("old-bin"), h.join("new-bin")]).unwrap();
         env.has_opencode_v2 = opencode_v2(&find_on_path(&path, "opencode").unwrap(), &path);
         assert_eq!(plugin(&env), None);
-        assert_eq!(apply_with(&env, false).unwrap().changed.len(), 3);
+        assert_eq!(apply_with(&env, false).unwrap().changed.len(), 4);
         let skipped = install_report_with(&env).unwrap();
         assert!(skipped.changed.is_empty());
         assert!(!skipped.has_targets);
@@ -1327,7 +1495,7 @@ mod tests {
         std::fs::write(&plugin_path, "// user plugin\n").unwrap();
         std::fs::create_dir_all(h.join(".pi/agent")).unwrap();
         let partial = install_report_with(&env).unwrap();
-        assert_eq!(partial.changed.len(), 3);
+        assert_eq!(partial.changed.len(), 4);
         assert!(partial.has_targets);
         assert!(partial.opencode_skipped);
         assert_eq!(read(&plugin_path), "// user plugin\n");
@@ -1484,7 +1652,7 @@ mod tests {
         let mut env = Env::for_home(h);
         env.has_opencode_v2 = true;
         assert_eq!(summary(&status_with(&env)), State::Missing);
-        assert_eq!(apply_with(&env, true).unwrap().changed.len(), 6);
+        assert_eq!(apply_with(&env, true).unwrap().changed.len(), 8);
         assert_eq!(summary(&status_with(&env)), State::Installed);
         assert!(apply_with(&env, true).unwrap().changed.is_empty());
 
@@ -1513,7 +1681,7 @@ mod tests {
         for (p, body) in &plugins {
             assert_eq!(read(p), *body);
         }
-        assert_eq!(apply_in(h, false).unwrap().len(), 6);
+        assert_eq!(apply_in(h, false).unwrap().len(), 8);
         assert!(apply_in(h, false).unwrap().is_empty());
         assert_eq!(summary(&status_with(&env)), State::Missing);
         for (p, _) in &plugins {
@@ -1531,7 +1699,7 @@ mod tests {
             let env = Env::for_home(h.path());
             let path = h.path().join(".claude/skills/clove/SKILL.md");
             std::fs::write(&path, old).unwrap();
-            assert_eq!(state(&path, Kind::Skill), State::Outdated);
+            assert_eq!(state(&path, Kind::Skill(SKILL)), State::Outdated);
             let report = install_report_with(&env).unwrap();
             assert!(report.skipped.is_empty());
             assert!(
@@ -1716,7 +1884,7 @@ mod tests {
         std::fs::write(h.path().join(".claude/settings.json"), settings).unwrap();
 
         let changed = apply_in(h.path(), true).unwrap();
-        assert_eq!(changed.len(), 4);
+        assert_eq!(changed.len(), 5);
         assert_eq!(summary(&status_in(h.path())), State::Installed);
         let md = read(&h.path().join(".claude/CLAUDE.md"));
         assert!(md.starts_with(claude_md.trim_end()), "{md}");
@@ -1773,6 +1941,7 @@ mod tests {
                 let body = read(&p);
                 let body = match body.as_str() {
                     b if b == SKILL => "<SKILL>\n".to_string(),
+                    b if b == TUNE_SKILL => "<TUNE_SKILL>\n".to_string(),
                     b if b == OPENCODE_PLUGIN => "<OPENCODE_PLUGIN>\n".to_string(),
                     b if b == PI_EXTENSION => "<PI_EXTENSION>\n".to_string(),
                     b => b.to_string(),

@@ -24,7 +24,8 @@ export function NewCloneDialog() {
     <Dialog open={open} onOpenChange={(o) => !o && setUi({ newClone: null })}>
       <DialogContent
         showCloseButton={false}
-        className="top-[16%] max-w-[620px] translate-y-0 gap-0 overflow-hidden rounded-xl p-0 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)] sm:max-w-[620px]"
+        width="lg"
+        className="top-[16%] max-h-[calc(84dvh-1rem)] translate-y-0 gap-0 p-0 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)]"
       >
         <DialogTitle className="sr-only">New clone</DialogTitle>
         <DialogDescription className="sr-only">

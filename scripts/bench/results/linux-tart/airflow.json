@@ -1,0 +1,2023 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "airflow",
+  "url": "https://github.com/apache/airflow",
+  "commit": "d900cf21c2ca8bbba5da9b061d3fb12475d6f115",
+  "why": "A Python monorepo on uv workspaces, with two React UIs, Go and Java SDKs: twelve steps over five tools.",
+  "toolchains": [
+    "uv",
+    "pnpm",
+    "npm",
+    "go",
+    "gradle"
+  ],
+  "machine": {
+    "id": "linux-tart",
+    "target": "tart",
+    "os": "linux",
+    "arch": "aarch64",
+    "cpus": 10,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": null,
+    "mem_gb": 31,
+    "os_version": "Ubuntu 24.04.5 LTS, kernel 7.0.0-44-generic"
+  },
+  "started_at": "2026-11-30T04:29:02+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.43.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": false,
+      "reason": "the spare is macOS only: on Linux a clone is a btrfs snapshot, with no mount to prepare"
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/data/clove-bench/airflow/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /data/clove-bench/airflow/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "fatal: not a git repository: /Users/pierre/Documents/Dev/perso/clove/.git/worktrees/clove-bench-suite",
+      "config": "git config --local:\ngtr.worktrees.dir = /data/clove-bench/airflow/wt/gtr\ngtr.copy.includeDirs = .venv\ngtr.copy.includeDirs = airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/dist\ngtr.copy.includeDirs = airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/node_modules\ngtr.copy.includeDirs = airflow-core/src/airflow/ui/dist\ngtr.copy.includeDirs = airflow-core/src/airflow/ui/node_modules\ngtr.copy.includeDirs = dev/breeze/.venv\ngtr.copy.includeDirs = dev/react-plugin-tools/react_plugin_template/node_modules\ngtr.copy.includeDirs = java-sdk/.gradle\ngtr.copy.includeDirs = java-sdk/build\ngtr.copy.includeDirs = java-sdk/buildSrc/.gradle\ngtr.copy.includeDirs = java-sdk/buildSrc/build\ngtr.copy.includeDirs = java-sdk/sdk/build\ngtr.copy.includeDirs = kubernetes-tests/lang_sdk/ts_example/node_modules\ngtr.copy.includeDirs = registry/node_modules\ngtr.copy.includeDirs = ts-sdk/docs/node_modules\ngtr.copy.includeDirs = ts-sdk/example/node_modules\ngtr.copy.includeDirs = ts-sdk/node_modules\ngtr.hook.postCreate = sh /data/clove-bench/airflow/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/data/clove-bench/airflow/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /data/clove-bench/airflow/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 8.46678038600021,
+    "main_setup_s": 144.73448522499984,
+    "main_setup_steps": {
+      "pnpm-dev-react-plugin-tools-react_plugin_template": 1.7390000820159912,
+      "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25799989700317383,
+      "pnpm-registry": 0.2350001335144043,
+      "pnpm-ts-sdk": 0.7809998989105225,
+      "npm-ts-sdk-docs": 2.492000102996826,
+      "uv": 54.04699993133545,
+      "uv-dev-breeze": 1.312999963760376,
+      "uv-providers-summary-docs": 1.1349999904632568,
+      "go-go-sdk": 0.5529999732971191,
+      "go-kubernetes-tests-lang_sdk-go_example": 0.00800013542175293,
+      "gradle-java-sdk": 64.76699995994568,
+      "ui-assets": 17.348999977111816
+    }
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T04:29:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 39.6701358170003,
+      "create_s": 1.046455953000077,
+      "setup_s": 38.62367657200048,
+      "disk_bytes": 411385856,
+      "du_bytes": 3029700608,
+      "status_s": 0.04124392599987914,
+      "check_ok": true,
+      "check_s": 1.3513199039998653,
+      "rm_s": 2.0717079189998913,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2119998931884766,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.2610001564025879,
+        "pnpm-registry": 0.1919999122619629,
+        "pnpm-ts-sdk": 2.0739998817443848,
+        "npm-ts-sdk-docs": 2.634999990463257,
+        "uv": 6.2769999504089355,
+        "uv-dev-breeze": 0.2480001449584961,
+        "uv-providers-summary-docs": 1.1090002059936523,
+        "go-go-sdk": 0.0070002079010009766,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.05299997329712,
+        "ui-assets": 13.504999876022339
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T04:29:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.24591075300031662,
+      "create_s": 0.24590708699997776,
+      "setup_s": null,
+      "disk_bytes": 2670592,
+      "du_bytes": 3020054528,
+      "status_s": 0.06318201500016585,
+      "check_ok": true,
+      "check_s": 1.2254556669995509,
+      "rm_s": 0.1645297799996115,
+      "steps": {},
+      "clove": {
+        "total_ms": 219.946363,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 42.545635999999995
+          },
+          {
+            "step": "mount",
+            "ms": 0.18675
+          },
+          {
+            "step": "checkout",
+            "ms": 19.871669
+          },
+          {
+            "step": "move venvs",
+            "ms": 87.78457
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-0-clove/airflow"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T04:29:59+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 19.76317447800011,
+      "create_s": 19.763173561999793,
+      "setup_s": null,
+      "disk_bytes": 427335680,
+      "du_bytes": 3046612992,
+      "status_s": 0.33144948999961343,
+      "check_ok": true,
+      "check_s": 0.6197918460002256,
+      "rm_s": 2.0043945799998255,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.33699989318847656,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22499990463256836,
+        "pnpm-registry": 0.06400012969970703,
+        "pnpm-ts-sdk": 0.5950000286102295,
+        "npm-ts-sdk-docs": 2.5940001010894775,
+        "uv": 8.480999946594238,
+        "uv-dev-breeze": 0.03399991989135742,
+        "uv-providers-summary-docs": 1.061000108718872,
+        "go-go-sdk": 0.009000062942504883,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.047999858856201,
+        "ui-assets": 0.2070000171661377
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T04:30:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.360522924999714,
+      "create_s": 30.360521632999735,
+      "setup_s": null,
+      "disk_bytes": 437686272,
+      "du_bytes": 3045613568,
+      "status_s": 0.15744793399971968,
+      "check_ok": true,
+      "check_s": 1.5134619240006941,
+      "rm_s": 2.270442181999897,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3320000171661377,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22499990463256836,
+        "pnpm-registry": 0.06000018119812012,
+        "pnpm-ts-sdk": 0.6079998016357422,
+        "npm-ts-sdk-docs": 2.5399999618530273,
+        "uv": 8.027000188827515,
+        "uv-dev-breeze": 0.03400015830993652,
+        "uv-providers-summary-docs": 1.0699999332427979,
+        "go-go-sdk": 0.00599980354309082,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 1.997999906539917,
+        "ui-assets": 11.253000020980835
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T04:31:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.889615060000324,
+      "create_s": 37.88960881000003,
+      "setup_s": null,
+      "disk_bytes": 445804544,
+      "du_bytes": 3029692416,
+      "status_s": 0.275174536999657,
+      "check_ok": true,
+      "check_s": 1.297970374000215,
+      "rm_s": 2.1045846859997255,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2130000591278076,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.24900007247924805,
+        "pnpm-registry": 0.14299988746643066,
+        "pnpm-ts-sdk": 0.750999927520752,
+        "npm-ts-sdk-docs": 2.3559999465942383,
+        "uv": 5.7200000286102295,
+        "uv-dev-breeze": 0.24099993705749512,
+        "uv-providers-summary-docs": 1.1740000247955322,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 11.104000091552734,
+        "ui-assets": 13.86900019645691
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T04:31:46+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.10380618500039418,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.098007181999492,
+      "steps": {}
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:31:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.21029957900009322,
+      "create_s": 0.21029878700028348,
+      "setup_s": null,
+      "disk_bytes": 2453504,
+      "du_bytes": 3020054528,
+      "status_s": 0.05339038599959167,
+      "check_ok": true,
+      "check_s": 1.1964437289998386,
+      "rm_s": 0.19092316899968864,
+      "steps": {},
+      "clove": {
+        "total_ms": 191.259379,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 38.425735
+          },
+          {
+            "step": "mount",
+            "ms": 0.167958
+          },
+          {
+            "step": "checkout",
+            "ms": 16.570321
+          },
+          {
+            "step": "move venvs",
+            "ms": 62.578277
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-1-clove/airflow"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:31:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 20.278206064000187,
+      "create_s": 20.278205022000293,
+      "setup_s": null,
+      "disk_bytes": 427331584,
+      "du_bytes": 3046612992,
+      "status_s": 0.25418375700064644,
+      "check_ok": true,
+      "check_s": 0.6282269200000883,
+      "rm_s": 2.0801478280000083,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.38700008392333984,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22899985313415527,
+        "pnpm-registry": 0.07000017166137695,
+        "pnpm-ts-sdk": 0.6370000839233398,
+        "npm-ts-sdk-docs": 2.610999822616577,
+        "uv": 8.413000106811523,
+        "uv-dev-breeze": 0.03400015830993652,
+        "uv-providers-summary-docs": 1.1629998683929443,
+        "go-go-sdk": 0.006999969482421875,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 2.069999933242798,
+        "ui-assets": 0.2220001220703125
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:32:26+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.86329162400034,
+      "create_s": 31.863285415000064,
+      "setup_s": null,
+      "disk_bytes": 437694464,
+      "du_bytes": 3045613568,
+      "status_s": 0.2262446419999833,
+      "check_ok": true,
+      "check_s": 1.631411814000785,
+      "rm_s": 2.4024852000002284,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3380000591278076,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22799992561340332,
+        "pnpm-registry": 0.06099987030029297,
+        "pnpm-ts-sdk": 0.6030001640319824,
+        "npm-ts-sdk-docs": 2.6019999980926514,
+        "uv": 8.289000034332275,
+        "uv-dev-breeze": 0.03500008583068848,
+        "uv-providers-summary-docs": 1.0889999866485596,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.2149999141693115,
+        "ui-assets": 12.101999998092651
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:33:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.97082534600031,
+      "create_s": 37.97082451300048,
+      "setup_s": null,
+      "disk_bytes": 445865984,
+      "du_bytes": 3029692416,
+      "status_s": 0.08821199999965756,
+      "check_ok": true,
+      "check_s": 1.3427697379993333,
+      "rm_s": 2.0375259630000073,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2200000286102295,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25100016593933105,
+        "pnpm-registry": 0.15400004386901855,
+        "pnpm-ts-sdk": 0.7820000648498535,
+        "npm-ts-sdk-docs": 2.3940000534057617,
+        "uv": 5.605999946594238,
+        "uv-dev-breeze": 0.24099993705749512,
+        "uv-providers-summary-docs": 1.1460001468658447,
+        "go-go-sdk": 0.009000062942504883,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.354999780654907,
+        "ui-assets": 13.759999990463257
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:33:49+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.07263101899934554,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.1266083969994725,
+      "steps": {}
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:33:53+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 41.33515870700012,
+      "create_s": 0.9485052360005284,
+      "setup_s": 40.38665097099965,
+      "disk_bytes": 445952000,
+      "du_bytes": 3029700608,
+      "status_s": 0.3800816129996747,
+      "check_ok": true,
+      "check_s": 1.4276427039994815,
+      "rm_s": 2.3216171320000285,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.1579999923706055,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.24299979209899902,
+        "pnpm-registry": 0.14700007438659668,
+        "pnpm-ts-sdk": 0.7539999485015869,
+        "npm-ts-sdk-docs": 2.364000082015991,
+        "uv": 5.953999996185303,
+        "uv-dev-breeze": 0.2910001277923584,
+        "uv-providers-summary-docs": 1.3510000705718994,
+        "go-go-sdk": 0.00800013542175293,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.00599980354309082,
+        "gradle-java-sdk": 12.057000160217285,
+        "ui-assets": 16.008999824523926
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:34:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 19.447754468999847,
+      "create_s": 19.447749719000058,
+      "setup_s": null,
+      "disk_bytes": 413609984,
+      "du_bytes": 3046612992,
+      "status_s": 0.11618360000011307,
+      "check_ok": true,
+      "check_s": 0.6369791520000945,
+      "rm_s": 2.0674653070000204,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.36999988555908203,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22899985313415527,
+        "pnpm-registry": 0.0690000057220459,
+        "pnpm-ts-sdk": 0.6089999675750732,
+        "npm-ts-sdk-docs": 2.5450000762939453,
+        "uv": 7.961999893188477,
+        "uv-dev-breeze": 0.03399991989135742,
+        "uv-providers-summary-docs": 1.1390001773834229,
+        "go-go-sdk": 0.008999824523925781,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006000041961669922,
+        "gradle-java-sdk": 2.058000087738037,
+        "ui-assets": 0.2090001106262207
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:35:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.895602504000635,
+      "create_s": 30.895601171000635,
+      "setup_s": null,
+      "disk_bytes": 437682176,
+      "du_bytes": 3045613568,
+      "status_s": 0.19610576499962917,
+      "check_ok": true,
+      "check_s": 1.5370682029997624,
+      "rm_s": 2.221801764000702,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3359999656677246,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22699999809265137,
+        "pnpm-registry": 0.06299996376037598,
+        "pnpm-ts-sdk": 0.622999906539917,
+        "npm-ts-sdk-docs": 2.5340001583099365,
+        "uv": 8.08299994468689,
+        "uv-dev-breeze": 0.039999961853027344,
+        "uv-providers-summary-docs": 1.0920000076293945,
+        "go-go-sdk": 0.008999824523925781,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.0970001220703125,
+        "ui-assets": 11.513999938964844
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:35:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.707311184999526,
+      "create_s": 37.70731031000014,
+      "setup_s": null,
+      "disk_bytes": 445894656,
+      "du_bytes": 3029692416,
+      "status_s": 0.43747016499946767,
+      "check_ok": true,
+      "check_s": 1.4447460900000806,
+      "rm_s": 2.103062850999777,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2030000686645508,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25,
+        "pnpm-registry": 0.15199995040893555,
+        "pnpm-ts-sdk": 0.7700002193450928,
+        "npm-ts-sdk-docs": 2.241000175476074,
+        "uv": 5.429999828338623,
+        "uv-dev-breeze": 0.23799991607666016,
+        "uv-providers-summary-docs": 1.1019999980926514,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.003999948501586914,
+        "gradle-java-sdk": 11.282000064849854,
+        "ui-assets": 14.004999876022339
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:36:29+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.08632771400061756,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.086133314000108,
+      "steps": {}
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:36:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.813546440999744,
+      "create_s": 0.9888670949994776,
+      "setup_s": 36.82467763800014,
+      "disk_bytes": 446005248,
+      "du_bytes": 3029700608,
+      "status_s": 0.44754705099967396,
+      "check_ok": true,
+      "check_s": 1.3515856150006584,
+      "rm_s": 2.111974996999379,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2209999561309814,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.252000093460083,
+        "pnpm-registry": 0.14800000190734863,
+        "pnpm-ts-sdk": 0.752000093460083,
+        "npm-ts-sdk-docs": 2.381999969482422,
+        "uv": 5.585999965667725,
+        "uv-dev-breeze": 0.2390000820159912,
+        "uv-providers-summary-docs": 1.1309998035430908,
+        "go-go-sdk": 0.006999969482421875,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.049000024795532,
+        "ui-assets": 14.009000062942505
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:37:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.20832982100000663,
+      "create_s": 0.20832886300013342,
+      "setup_s": null,
+      "disk_bytes": 4395008,
+      "du_bytes": 3020054528,
+      "status_s": 0.06024947300011263,
+      "check_ok": true,
+      "check_s": 1.2491971700001159,
+      "rm_s": 0.18016354300016246,
+      "steps": {},
+      "clove": {
+        "total_ms": 192.843598,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 35.715658999999995
+          },
+          {
+            "step": "mount",
+            "ms": 0.10175
+          },
+          {
+            "step": "checkout",
+            "ms": 15.712806999999998
+          },
+          {
+            "step": "move venvs",
+            "ms": 78.30748999999999
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-2-clove/airflow"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:37:24+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.81361659599952,
+      "create_s": 31.81361072099935,
+      "setup_s": null,
+      "disk_bytes": 437682176,
+      "du_bytes": 3045613568,
+      "status_s": 0.44179955199979304,
+      "check_ok": true,
+      "check_s": 1.57423170400034,
+      "rm_s": 2.2886892340002305,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3359999656677246,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22799992561340332,
+        "pnpm-registry": 0.06399989128112793,
+        "pnpm-ts-sdk": 0.6170001029968262,
+        "npm-ts-sdk-docs": 2.5909998416900635,
+        "uv": 8.702000141143799,
+        "uv-dev-breeze": 0.03899979591369629,
+        "uv-providers-summary-docs": 1.1679999828338623,
+        "go-go-sdk": 0.009000062942504883,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.0510001182556152,
+        "ui-assets": 11.565000057220459
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:38:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 38.206248242000584,
+      "create_s": 38.20624703300018,
+      "setup_s": null,
+      "disk_bytes": 445886464,
+      "du_bytes": 3029692416,
+      "status_s": 0.2983219050001935,
+      "check_ok": true,
+      "check_s": 1.3382441519997883,
+      "rm_s": 2.0781871129993306,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.4890000820159912,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.2610001564025879,
+        "pnpm-registry": 0.15400004386901855,
+        "pnpm-ts-sdk": 0.7720000743865967,
+        "npm-ts-sdk-docs": 2.3539998531341553,
+        "uv": 5.680999994277954,
+        "uv-dev-breeze": 0.2480001449584961,
+        "uv-providers-summary-docs": 1.135000228881836,
+        "go-go-sdk": 0.00800013542175293,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006000041961669922,
+        "gradle-java-sdk": 11.196000099182129,
+        "ui-assets": 13.878999948501587
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:38:48+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.057302961999994295,
+      "setup_s": null,
+      "disk_bytes": -8192,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.1109716239998306,
+      "steps": {}
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:38:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.7922484260007,
+      "create_s": 0.9522389550002117,
+      "setup_s": 36.84000751399981,
+      "disk_bytes": 445968384,
+      "du_bytes": 3029700608,
+      "status_s": 0.367134434000036,
+      "check_ok": true,
+      "check_s": 1.3291782579999563,
+      "rm_s": 2.0616977869995026,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.1679999828338623,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.3190000057220459,
+        "pnpm-registry": 0.14300012588500977,
+        "pnpm-ts-sdk": 0.7559998035430908,
+        "npm-ts-sdk-docs": 2.2860000133514404,
+        "uv": 5.760999917984009,
+        "uv-dev-breeze": 0.25799989700317383,
+        "uv-providers-summary-docs": 1.1679999828338623,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 11.203999996185303,
+        "ui-assets": 13.721999883651733
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:39:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.21694644800027163,
+      "create_s": 0.21694507299980614,
+      "setup_s": null,
+      "disk_bytes": 0,
+      "du_bytes": 3020054528,
+      "status_s": 0.05891337499997462,
+      "check_ok": true,
+      "check_s": 1.2434753090001323,
+      "rm_s": 0.18553821600016818,
+      "steps": {},
+      "clove": {
+        "total_ms": 192.110889,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 37.474818
+          },
+          {
+            "step": "mount",
+            "ms": 0.160708
+          },
+          {
+            "step": "checkout",
+            "ms": 16.840263
+          },
+          {
+            "step": "move venvs",
+            "ms": 74.597388
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-3-clove/airflow"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:39:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 19.95720413900017,
+      "create_s": 19.957203429999936,
+      "setup_s": null,
+      "disk_bytes": 413671424,
+      "du_bytes": 3046612992,
+      "status_s": 0.18390991800060874,
+      "check_ok": true,
+      "check_s": 0.6097509600003832,
+      "rm_s": 2.0665724129994487,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3540000915527344,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.23600006103515625,
+        "pnpm-registry": 0.06699991226196289,
+        "pnpm-ts-sdk": 0.621999979019165,
+        "npm-ts-sdk-docs": 2.5979998111724854,
+        "uv": 8.38100004196167,
+        "uv-dev-breeze": 0.03299999237060547,
+        "uv-providers-summary-docs": 1.1459999084472656,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 2.010999917984009,
+        "ui-assets": 0.2070000171661377
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:40:08+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.516881805000594,
+      "create_s": 37.5168753880007,
+      "setup_s": null,
+      "disk_bytes": 445845504,
+      "du_bytes": 3029692416,
+      "status_s": 0.0675195009998788,
+      "check_ok": true,
+      "check_s": 1.3663790709997556,
+      "rm_s": 2.16166585999963,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.190999984741211,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.2609999179840088,
+        "pnpm-registry": 0.14800000190734863,
+        "pnpm-ts-sdk": 0.7760000228881836,
+        "npm-ts-sdk-docs": 2.3239998817443848,
+        "uv": 5.460000038146973,
+        "uv-dev-breeze": 0.24199986457824707,
+        "uv-providers-summary-docs": 1.1470000743865967,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 11.04699993133545,
+        "ui-assets": 13.894000053405762
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:40:51+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.0754402550001032,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.230951098999867,
+      "steps": {}
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:40:56+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.61847053400015,
+      "create_s": 0.9749674779995985,
+      "setup_s": 36.64350092999939,
+      "disk_bytes": 446013440,
+      "du_bytes": 3029700608,
+      "status_s": 0.28968245899977774,
+      "check_ok": true,
+      "check_s": 1.3568710299996383,
+      "rm_s": 2.036015457999383,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.3510000705718994,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.3080000877380371,
+        "pnpm-registry": 0.17100000381469727,
+        "pnpm-ts-sdk": 0.8019998073577881,
+        "npm-ts-sdk-docs": 2.321000099182129,
+        "uv": 5.50600004196167,
+        "uv-dev-breeze": 0.23099994659423828,
+        "uv-providers-summary-docs": 1.1319999694824219,
+        "go-go-sdk": 0.010999917984008789,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.133000135421753,
+        "ui-assets": 13.622999906539917
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:41:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.16623401200013177,
+      "create_s": 0.16623272000015277,
+      "setup_s": null,
+      "disk_bytes": 0,
+      "du_bytes": 3020054528,
+      "status_s": 0.05469228100082546,
+      "check_ok": true,
+      "check_s": 1.2783187260001796,
+      "rm_s": 0.206812409000122,
+      "steps": {},
+      "clove": {
+        "total_ms": 152.443378,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 26.502431
+          },
+          {
+            "step": "mount",
+            "ms": 0.095
+          },
+          {
+            "step": "checkout",
+            "ms": 9.472505000000002
+          },
+          {
+            "step": "move venvs",
+            "ms": 59.018117
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-4-clove/airflow"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:41:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 19.539714155000183,
+      "create_s": 19.539713154999845,
+      "setup_s": null,
+      "disk_bytes": 413659136,
+      "du_bytes": 3046612992,
+      "status_s": 0.4394064059997618,
+      "check_ok": true,
+      "check_s": 0.6231981290002295,
+      "rm_s": 2.0554871530002856,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3429999351501465,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.23000001907348633,
+        "pnpm-registry": 0.06599998474121094,
+        "pnpm-ts-sdk": 0.628000020980835,
+        "npm-ts-sdk-docs": 2.5190000534057617,
+        "uv": 8.315999984741211,
+        "uv-dev-breeze": 0.03399991989135742,
+        "uv-providers-summary-docs": 1.0950000286102295,
+        "go-go-sdk": 0.00599980354309082,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.013000011444092,
+        "ui-assets": 0.20599985122680664
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:42:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.131603333000385,
+      "create_s": 31.131602292000025,
+      "setup_s": null,
+      "disk_bytes": 437669888,
+      "du_bytes": 3045613568,
+      "status_s": 0.33397554399925866,
+      "check_ok": true,
+      "check_s": 1.5403406120003638,
+      "rm_s": 2.346024180999848,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.34200000762939453,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.22699999809265137,
+        "pnpm-registry": 0.06299996376037598,
+        "pnpm-ts-sdk": 0.6069998741149902,
+        "npm-ts-sdk-docs": 2.5390000343322754,
+        "uv": 7.885999917984009,
+        "uv-dev-breeze": 0.03299999237060547,
+        "uv-providers-summary-docs": 1.0869998931884766,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 1.9760000705718994,
+        "ui-assets": 12.000999927520752
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:42:49+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.08229491600013716,
+      "setup_s": null,
+      "disk_bytes": -8192,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.2649170879994927,
+      "steps": {}
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:42:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 38.561833020999984,
+      "create_s": 0.9628490599998258,
+      "setup_s": 37.59897108599944,
+      "disk_bytes": 445976576,
+      "du_bytes": 3029700608,
+      "status_s": 0.20852722099971288,
+      "check_ok": true,
+      "check_s": 1.3781181760004984,
+      "rm_s": 2.0933491260002484,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2030000686645508,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25300002098083496,
+        "pnpm-registry": 0.15000009536743164,
+        "pnpm-ts-sdk": 0.7660000324249268,
+        "npm-ts-sdk-docs": 2.6050000190734863,
+        "uv": 5.795000076293945,
+        "uv-dev-breeze": 0.25099992752075195,
+        "uv-providers-summary-docs": 1.1510000228881836,
+        "go-go-sdk": 0.00800013542175293,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 11.252000093460083,
+        "ui-assets": 14.115000009536743
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:43:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.18727462599963474,
+      "create_s": 0.1872735429997192,
+      "setup_s": null,
+      "disk_bytes": 0,
+      "du_bytes": 3020054528,
+      "status_s": 0.05668152600082976,
+      "check_ok": true,
+      "check_s": 1.2302197250000972,
+      "rm_s": 0.1736927449992436,
+      "steps": {},
+      "clove": {
+        "total_ms": 172.677287,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 30.703597
+          },
+          {
+            "step": "mount",
+            "ms": 0.066709
+          },
+          {
+            "step": "checkout",
+            "ms": 8.968712
+          },
+          {
+            "step": "move venvs",
+            "ms": 75.626243
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-5-clove/airflow"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:43:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 20.307208318999983,
+      "create_s": 20.307207777999793,
+      "setup_s": null,
+      "disk_bytes": 413650944,
+      "du_bytes": 3046612992,
+      "status_s": 0.36638665899954503,
+      "check_ok": true,
+      "check_s": 0.6345322739998664,
+      "rm_s": 2.1084429530001216,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.35899996757507324,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.23399996757507324,
+        "pnpm-registry": 0.07200002670288086,
+        "pnpm-ts-sdk": 0.6359999179840088,
+        "npm-ts-sdk-docs": 2.6480000019073486,
+        "uv": 8.553999900817871,
+        "uv-dev-breeze": 0.03600001335144043,
+        "uv-providers-summary-docs": 1.1029999256134033,
+        "go-go-sdk": 0.010999917984008789,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.048999786376953,
+        "ui-assets": 0.21600008010864258
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:44:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 32.64734296700044,
+      "create_s": 32.64734200900057,
+      "setup_s": null,
+      "disk_bytes": 437702656,
+      "du_bytes": 3045613568,
+      "status_s": 0.14113509799972235,
+      "check_ok": true,
+      "check_s": 1.5790631769996253,
+      "rm_s": 2.4233291800001098,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.37600016593933105,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.24599981307983398,
+        "pnpm-registry": 0.0690000057220459,
+        "pnpm-ts-sdk": 0.627000093460083,
+        "npm-ts-sdk-docs": 2.569999933242798,
+        "uv": 8.556999921798706,
+        "uv-dev-breeze": 0.03399991989135742,
+        "uv-providers-summary-docs": 1.1050000190734863,
+        "go-go-sdk": 0.007999897003173828,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.135000228881836,
+        "ui-assets": 12.355000019073486
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:44:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 40.30196926700046,
+      "create_s": 40.301955683000415,
+      "setup_s": null,
+      "disk_bytes": 445857792,
+      "du_bytes": 3029692416,
+      "status_s": 0.4144469029997708,
+      "check_ok": true,
+      "check_s": 1.3665513790001569,
+      "rm_s": 2.253779370000302,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2690000534057617,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25500011444091797,
+        "pnpm-registry": 0.14699983596801758,
+        "pnpm-ts-sdk": 0.7890000343322754,
+        "npm-ts-sdk-docs": 2.384999990463257,
+        "uv": 6.059000015258789,
+        "uv-dev-breeze": 0.27900004386901855,
+        "uv-providers-summary-docs": 1.1659998893737793,
+        "go-go-sdk": 0.009000062942504883,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 12.370000123977661,
+        "ui-assets": 14.58400011062622
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:45:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 39.08851718099959,
+      "create_s": 1.0962629409996225,
+      "setup_s": 37.99223953099954,
+      "disk_bytes": 445923328,
+      "du_bytes": 3029700608,
+      "status_s": 0.43355368900029134,
+      "check_ok": true,
+      "check_s": 1.427031898999303,
+      "rm_s": 2.3305821599997216,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.246000051498413,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25499987602233887,
+        "pnpm-registry": 0.15899991989135742,
+        "pnpm-ts-sdk": 0.7920000553131104,
+        "npm-ts-sdk-docs": 2.390000104904175,
+        "uv": 5.54200005531311,
+        "uv-dev-breeze": 0.2539999485015869,
+        "uv-providers-summary-docs": 1.1649999618530273,
+        "go-go-sdk": 0.010999917984008789,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.48799991607666,
+        "ui-assets": 14.635999917984009
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:46:24+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.22715103500013356,
+      "create_s": 0.22715028499987966,
+      "setup_s": null,
+      "disk_bytes": 61440,
+      "du_bytes": 3020054528,
+      "status_s": 0.061625729000297724,
+      "check_ok": true,
+      "check_s": 1.2475644999994984,
+      "rm_s": 0.1837421029995312,
+      "steps": {},
+      "clove": {
+        "total_ms": 208.713528,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 44.27289
+          },
+          {
+            "step": "mount",
+            "ms": 0.288042
+          },
+          {
+            "step": "checkout",
+            "ms": 14.619963
+          },
+          {
+            "step": "move venvs",
+            "ms": 86.31594600000001
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-6-clove/airflow"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:46:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 19.89373231100035,
+      "create_s": 19.89373131100001,
+      "setup_s": null,
+      "disk_bytes": 413663232,
+      "du_bytes": 3046612992,
+      "status_s": 0.3130817660003231,
+      "check_ok": true,
+      "check_s": 0.6228102819995911,
+      "rm_s": 2.097670126000594,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3470001220703125,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.23599982261657715,
+        "pnpm-registry": 0.06700015068054199,
+        "pnpm-ts-sdk": 0.621999979019165,
+        "npm-ts-sdk-docs": 2.6629998683929443,
+        "uv": 8.256999969482422,
+        "uv-dev-breeze": 0.03900003433227539,
+        "uv-providers-summary-docs": 1.1559998989105225,
+        "go-go-sdk": 0.009999990463256836,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006000041961669922,
+        "gradle-java-sdk": 2.1499998569488525,
+        "ui-assets": 0.21399998664855957
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:46:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 32.480049009999675,
+      "create_s": 32.48004800999934,
+      "setup_s": null,
+      "disk_bytes": 437682176,
+      "du_bytes": 3045613568,
+      "status_s": 0.29625858799954585,
+      "check_ok": true,
+      "check_s": 1.5463604589995157,
+      "rm_s": 2.4720508150003297,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.3819999694824219,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.24300003051757812,
+        "pnpm-registry": 0.07599997520446777,
+        "pnpm-ts-sdk": 0.6449999809265137,
+        "npm-ts-sdk-docs": 2.687999963760376,
+        "uv": 8.28499984741211,
+        "uv-dev-breeze": 0.03600001335144043,
+        "uv-providers-summary-docs": 1.1070001125335693,
+        "go-go-sdk": 0.009999990463256836,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 2.121000051498413,
+        "ui-assets": 11.938999891281128
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:47:34+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 38.59864383100012,
+      "create_s": 38.59864303900031,
+      "setup_s": null,
+      "disk_bytes": 445911040,
+      "du_bytes": 3029692416,
+      "status_s": 0.4646747520000645,
+      "check_ok": true,
+      "check_s": 1.436539459999949,
+      "rm_s": 2.3096847639999396,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.239999771118164,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.25500011444091797,
+        "pnpm-registry": 0.15599989891052246,
+        "pnpm-ts-sdk": 0.8159999847412109,
+        "npm-ts-sdk-docs": 2.3540000915527344,
+        "uv": 5.699999809265137,
+        "uv-dev-breeze": 0.24600005149841309,
+        "uv-providers-summary-docs": 1.190000057220459,
+        "go-go-sdk": 0.009999990463256836,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006000041961669922,
+        "gradle-java-sdk": 11.38699984550476,
+        "ui-assets": 14.191999912261963
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:48:20+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.07007089499984431,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.123639350999838,
+      "steps": {}
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:48:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.17229078099990147,
+      "create_s": 0.17229007200057822,
+      "setup_s": null,
+      "disk_bytes": 0,
+      "du_bytes": 3020054528,
+      "status_s": 0.05228559500028496,
+      "check_ok": true,
+      "check_s": 1.2502556400004323,
+      "rm_s": 0.1959337480002432,
+      "steps": {},
+      "clove": {
+        "total_ms": 160.024052,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 34.375847
+          },
+          {
+            "step": "mount",
+            "ms": 0.07346000000000001
+          },
+          {
+            "step": "checkout",
+            "ms": 8.778038
+          },
+          {
+            "step": "move venvs",
+            "ms": 59.984946
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/data/clove-bench/airflow/airflow.clove/bench-7-clove/airflow"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:48:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 20.35083335499985,
+      "create_s": 20.35082910499932,
+      "setup_s": null,
+      "disk_bytes": 413614080,
+      "du_bytes": 3046612992,
+      "status_s": 0.19414136100022006,
+      "check_ok": true,
+      "check_s": 0.6280716749997737,
+      "rm_s": 2.3180844440003057,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.34200000762939453,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.23099994659423828,
+        "pnpm-registry": 0.06299996376037598,
+        "pnpm-ts-sdk": 0.6359999179840088,
+        "npm-ts-sdk-docs": 2.5850000381469727,
+        "uv": 8.763000011444092,
+        "uv-dev-breeze": 0.04699993133544922,
+        "uv-providers-summary-docs": 1.1990001201629639,
+        "go-go-sdk": 0.011999845504760742,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006999969482421875,
+        "gradle-java-sdk": 2.188999891281128,
+        "ui-assets": 0.22699999809265137
+      },
+      "path": "/data/clove-bench/airflow/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:48:56+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.679505684000105,
+      "create_s": 31.67950493399985,
+      "setup_s": null,
+      "disk_bytes": 437710848,
+      "du_bytes": 3045613568,
+      "status_s": 0.055467423000663985,
+      "check_ok": true,
+      "check_s": 1.5425129969999034,
+      "rm_s": 2.3599371179998343,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 0.36300015449523926,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.2369999885559082,
+        "pnpm-registry": 0.06999993324279785,
+        "pnpm-ts-sdk": 0.6299998760223389,
+        "npm-ts-sdk-docs": 2.5789999961853027,
+        "uv": 8.003999948501587,
+        "uv-dev-breeze": 0.03400015830993652,
+        "uv-providers-summary-docs": 1.0810000896453857,
+        "go-go-sdk": 0.009000062942504883,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.006000041961669922,
+        "gradle-java-sdk": 2.113999843597412,
+        "ui-assets": 11.879000186920166
+      },
+      "path": "/data/clove-bench/airflow/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:49:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 38.47457800599932,
+      "create_s": 38.47457700599989,
+      "setup_s": null,
+      "disk_bytes": 445870080,
+      "du_bytes": 3029692416,
+      "status_s": 0.09366744299950369,
+      "check_ok": true,
+      "check_s": 1.4033873809994475,
+      "rm_s": 2.537387067999589,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.2029998302459717,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.2590000629425049,
+        "pnpm-registry": 0.15599989891052246,
+        "pnpm-ts-sdk": 0.7680001258850098,
+        "npm-ts-sdk-docs": 2.2789998054504395,
+        "uv": 5.603000164031982,
+        "uv-dev-breeze": 0.24500012397766113,
+        "uv-providers-summary-docs": 1.2100000381469727,
+        "go-go-sdk": 0.00599980354309082,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.005000114440917969,
+        "gradle-java-sdk": 11.345999956130981,
+        "ui-assets": 14.360000133514404
+      },
+      "path": "/data/clove-bench/airflow/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:50:20+00:00",
+      "ok": false,
+      "error": "exit 1: sh /data/clove-bench/airflow/setup.sh",
+      "ready_s": null,
+      "create_s": 0.07108062499992229,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": null,
+      "status_s": null,
+      "check_ok": null,
+      "check_s": null,
+      "rm_s": 2.1647182879996762,
+      "steps": {}
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:50:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 37.52690489199995,
+      "create_s": 0.9433097129995076,
+      "setup_s": 36.58359363700038,
+      "disk_bytes": 445931520,
+      "du_bytes": 3029700608,
+      "status_s": 0.10884250199978851,
+      "check_ok": true,
+      "check_s": 1.3680796779999582,
+      "rm_s": 2.210650730999987,
+      "steps": {
+        "pnpm-dev-react-plugin-tools-react_plugin_template": 1.3619999885559082,
+        "pnpm-kubernetes-tests-lang_sdk-ts_example": 0.254000186920166,
+        "pnpm-registry": 0.14700007438659668,
+        "pnpm-ts-sdk": 0.7839999198913574,
+        "npm-ts-sdk-docs": 2.302000045776367,
+        "uv": 5.083000183105469,
+        "uv-dev-breeze": 0.2239999771118164,
+        "uv-providers-summary-docs": 1.120999813079834,
+        "go-go-sdk": 0.006000041961669922,
+        "go-kubernetes-tests-lang_sdk-go_example": 0.004999876022338867,
+        "gradle-java-sdk": 11.118000030517578,
+        "ui-assets": 14.134999990463257
+      },
+      "path": "/data/clove-bench/airflow/wt/base-bench-7-git-worktree"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "pnpm-dev-react-plugin-tools-react_plugin_template",
+      "pnpm-kubernetes-tests-lang_sdk-ts_example",
+      "pnpm-registry",
+      "pnpm-ts-sdk",
+      "npm-ts-sdk-docs",
+      "uv",
+      "uv-dev-breeze",
+      "uv-providers-summary-docs",
+      "go-go-sdk",
+      "go-kubernetes-tests-lang_sdk-go_example",
+      "gradle-java-sdk"
+    ],
+    "dropped": {},
+    "added": [
+      "ui-assets"
+    ],
+    "steps": [
+      {
+        "name": "pnpm-dev-react-plugin-tools-react_plugin_template",
+        "warm": "cd dev/react-plugin-tools/react_plugin_template && pnpm install --frozen-lockfile",
+        "setup": "cd dev/react-plugin-tools/react_plugin_template && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "dev/react-plugin-tools/react_plugin_template/pnpm-lock.yaml",
+          "dev/react-plugin-tools/react_plugin_template/pnpm-workspace.yaml",
+          "dev/react-plugin-tools/react_plugin_template/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-kubernetes-tests-lang_sdk-ts_example",
+        "warm": "cd kubernetes-tests/lang_sdk/ts_example && pnpm install --frozen-lockfile",
+        "setup": "cd kubernetes-tests/lang_sdk/ts_example && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "kubernetes-tests/lang_sdk/ts_example/pnpm-lock.yaml",
+          "kubernetes-tests/lang_sdk/ts_example/pnpm-workspace.yaml",
+          "kubernetes-tests/lang_sdk/ts_example/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-registry",
+        "warm": "cd registry && pnpm install --frozen-lockfile",
+        "setup": "cd registry && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "registry/pnpm-lock.yaml",
+          "registry/pnpm-workspace.yaml",
+          "registry/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-ts-sdk",
+        "warm": "cd ts-sdk && pnpm install --frozen-lockfile",
+        "setup": "cd ts-sdk && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "ts-sdk/pnpm-lock.yaml",
+          "ts-sdk/pnpm-workspace.yaml",
+          "ts-sdk/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "npm-ts-sdk-docs",
+        "warm": "cd ts-sdk/docs && npm ci --no-audit --no-fund",
+        "setup": "cd ts-sdk/docs && npm ci --prefer-offline --no-audit --no-fund",
+        "watch": [
+          "ts-sdk/docs/package-lock.json"
+        ],
+        "tool": "npm"
+      },
+      {
+        "name": "uv",
+        "warm": "env -u PYTHONPATH uv sync --frozen",
+        "setup": "env -u PYTHONPATH uv sync --frozen",
+        "watch": [
+          "uv.lock",
+          "pyproject.toml",
+          ".python-version"
+        ],
+        "tool": "uv"
+      },
+      {
+        "name": "uv-dev-breeze",
+        "warm": "cd dev/breeze && env -u PYTHONPATH uv sync --frozen",
+        "setup": "cd dev/breeze && env -u PYTHONPATH uv sync --frozen",
+        "watch": [
+          "dev/breeze/uv.lock",
+          "dev/breeze/pyproject.toml",
+          "dev/breeze/.python-version"
+        ],
+        "tool": "uv"
+      },
+      {
+        "name": "uv-providers-summary-docs",
+        "warm": "cd providers-summary-docs && env -u PYTHONPATH uv sync --frozen",
+        "setup": "cd providers-summary-docs && env -u PYTHONPATH uv sync --frozen",
+        "watch": [
+          "providers-summary-docs/uv.lock",
+          "providers-summary-docs/pyproject.toml",
+          "providers-summary-docs/.python-version"
+        ],
+        "tool": "uv"
+      },
+      {
+        "name": "go-go-sdk",
+        "warm": "cd go-sdk && go mod download",
+        "watch": [
+          "go-sdk/go.mod",
+          "go-sdk/go.sum"
+        ],
+        "tool": "go"
+      },
+      {
+        "name": "go-kubernetes-tests-lang_sdk-go_example",
+        "warm": "cd kubernetes-tests/lang_sdk/go_example && go mod download",
+        "watch": [
+          "kubernetes-tests/lang_sdk/go_example/go.mod",
+          "kubernetes-tests/lang_sdk/go_example/go.sum"
+        ],
+        "tool": "go"
+      },
+      {
+        "name": "gradle-java-sdk",
+        "warm": "cd java-sdk && ./gradlew --no-daemon --quiet dependencies",
+        "watch": [
+          "java-sdk/gradle/libs.versions.toml",
+          "java-sdk/*.gradle*",
+          "java-sdk/gradle/wrapper/gradle-wrapper.properties"
+        ],
+        "tool": "gradle"
+      },
+      {
+        "name": "ui-assets",
+        "warm": "python3 scripts/ci/prek/compile_ui_assets.py",
+        "setup": "python3 scripts/ci/prek/compile_ui_assets.py",
+        "watch": [
+          "airflow-core/src/airflow/ui/",
+          "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/"
+        ],
+        "tool": "pnpm"
+      }
+    ],
+    "env": {
+      "UV_PYTHON": "3.12",
+      "UV_PYTHON_PREFERENCE": "only-managed"
+    },
+    "after_new": [],
+    "local_files": [],
+    "dep_dirs": [
+      ".venv",
+      "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/dist",
+      "airflow-core/src/airflow/api_fastapi/auth/managers/simple/ui/node_modules",
+      "airflow-core/src/airflow/ui/dist",
+      "airflow-core/src/airflow/ui/node_modules",
+      "dev/breeze/.venv",
+      "dev/react-plugin-tools/react_plugin_template/node_modules",
+      "java-sdk/.gradle",
+      "java-sdk/build",
+      "java-sdk/buildSrc/.gradle",
+      "java-sdk/buildSrc/build",
+      "java-sdk/sdk/build",
+      "kubernetes-tests/lang_sdk/ts_example/node_modules",
+      "registry/node_modules",
+      "ts-sdk/docs/node_modules",
+      "ts-sdk/example/node_modules",
+      "ts-sdk/node_modules"
+    ],
+    "check": "uv run --no-sync python -c 'import airflow as m, os, sys; f = os.path.realpath(m.__file__); sys.exit(0 if f.startswith(os.path.realpath(os.getcwd())) else f\"imports from {f}\")' && test -d airflow-core/src/airflow/ui/dist",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd dev/react-plugin-tools/react_plugin_template && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-dev-react-plugin-tools-react_plugin_template\" >>\"$log\"; exit 1; }\necho \"step pnpm-dev-react-plugin-tools-react_plugin_template $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd kubernetes-tests/lang_sdk/ts_example && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-kubernetes-tests-lang_sdk-ts_example\" >>\"$log\"; exit 1; }\necho \"step pnpm-kubernetes-tests-lang_sdk-ts_example $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd registry && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-registry\" >>\"$log\"; exit 1; }\necho \"step pnpm-registry $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd ts-sdk && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-ts-sdk\" >>\"$log\"; exit 1; }\necho \"step pnpm-ts-sdk $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd ts-sdk/docs && npm ci --no-audit --no-fund ) || { echo \"fail npm-ts-sdk-docs\" >>\"$log\"; exit 1; }\necho \"step npm-ts-sdk-docs $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && env -u PYTHONPATH uv sync --frozen ) || { echo \"fail uv\" >>\"$log\"; exit 1; }\necho \"step uv $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd dev/breeze && env -u PYTHONPATH uv sync --frozen ) || { echo \"fail uv-dev-breeze\" >>\"$log\"; exit 1; }\necho \"step uv-dev-breeze $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd providers-summary-docs && env -u PYTHONPATH uv sync --frozen ) || { echo \"fail uv-providers-summary-docs\" >>\"$log\"; exit 1; }\necho \"step uv-providers-summary-docs $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd go-sdk && go mod download ) || { echo \"fail go-go-sdk\" >>\"$log\"; exit 1; }\necho \"step go-go-sdk $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd kubernetes-tests/lang_sdk/go_example && go mod download ) || { echo \"fail go-kubernetes-tests-lang_sdk-go_example\" >>\"$log\"; exit 1; }\necho \"step go-kubernetes-tests-lang_sdk-go_example $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd java-sdk && ./gradlew --no-daemon --quiet dependencies ) || { echo \"fail gradle-java-sdk\" >>\"$log\"; exit 1; }\necho \"step gradle-java-sdk $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && python3 scripts/ci/prek/compile_ui_assets.py ) || { echo \"fail ui-assets\" >>\"$log\"; exit 1; }\necho \"step ui-assets $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 15795,
+  "fs": "btrfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "3c9f226",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 37.813546440999744,
+        "p25": 37.705359480000425,
+        "p75": 38.825175100999786,
+        "min": 37.52690489199995,
+        "max": 41.33515870700012,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 445968384,
+        "p25": 445941760.0,
+        "p75": 445990912.0,
+        "min": 445923328,
+        "max": 446013440,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3029700608,
+        "p25": 3029700608.0,
+        "p75": 3029700608.0,
+        "min": 3029700608,
+        "max": 3029700608,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.367134434000036,
+        "p25": 0.2491048399997453,
+        "p75": 0.406817650999983,
+        "min": 0.10884250199978851,
+        "max": 0.44754705099967396,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.20832982100000663,
+        "p25": 0.1797827034997681,
+        "p75": 0.21362301350018242,
+        "min": 0.16623401200013177,
+        "max": 0.22715103500013356,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 0,
+        "p25": 0.0,
+        "p75": 1257472.0,
+        "min": 0,
+        "max": 4395008,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3020054528,
+        "p25": 3020054528.0,
+        "p75": 3020054528.0,
+        "min": 3020054528,
+        "max": 3020054528,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.05668152600082976,
+        "p25": 0.054041333500208566,
+        "p75": 0.059581424000043626,
+        "min": 0.05228559500028496,
+        "max": 0.061625729000297724,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 19.95720413900017,
+        "p25": 19.716723233000266,
+        "p75": 20.292707191500085,
+        "min": 19.447754468999847,
+        "max": 20.35083335499985,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 413659136,
+        "p25": 413632512.0,
+        "p75": 413667328.0,
+        "min": 413609984,
+        "max": 427331584,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3046612992,
+        "p25": 3046612992.0,
+        "p75": 3046612992.0,
+        "min": 3046612992,
+        "max": 3046612992,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.25418375700064644,
+        "p25": 0.1890256395004144,
+        "p75": 0.3397342124999341,
+        "min": 0.11618360000011307,
+        "max": 0.4394064059997618,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 31.81361659599952,
+        "p25": 31.405554508500245,
+        "p75": 32.17167031700001,
+        "min": 30.895602504000635,
+        "max": 32.64734296700044,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 437682176,
+        "p25": 437682176.0,
+        "p75": 437698560.0,
+        "min": 437669888,
+        "max": 437710848,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3045613568,
+        "p25": 3045613568.0,
+        "p75": 3045613568.0,
+        "min": 3045613568,
+        "max": 3045613568,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.2262446419999833,
+        "p25": 0.16862043149967576,
+        "p75": 0.31511706599940226,
+        "min": 0.055467423000663985,
+        "max": 0.44179955199979304,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 38.206248242000584,
+        "p25": 37.83906826549992,
+        "p75": 38.53661091849972,
+        "min": 37.516881805000594,
+        "max": 40.30196926700046,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 445870080,
+        "p25": 445861888.0,
+        "p75": 445890560.0,
+        "min": 445845504,
+        "max": 445911040,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3029692416,
+        "p25": 3029692416.0,
+        "p75": 3029692416.0,
+        "min": 3029692416,
+        "max": 3029692416,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.2983219050001935,
+        "p25": 0.09093972149958063,
+        "p75": 0.42595853399961925,
+        "min": 0.0675195009998788,
+        "max": 0.4646747520000645,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 7,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    }
+  },
+  "finished_at": "2026-11-30T04:51:09+00:00"
+}

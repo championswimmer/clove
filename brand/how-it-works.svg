@@ -34,7 +34,7 @@
 <rect x="342" y="80" width="280" height="318" rx="16" fill="#7cc49b" opacity="0.75"/>
 <rect x="334" y="88" width="280" height="318" rx="16" fill="#2f6b4c" stroke="none" stroke-opacity="0.55"/>
 <text x="358" y="130" font-family="Iowan Old Style, Palatino, Georgia, serif" font-size="24" font-weight="600" fill="#f1f2ec" text-anchor="start">golden image</text>
-<text x="358" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="400" fill="#bfe0cb" text-anchor="start">one per repo, warmed once</text>
+<text x="358" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="400" fill="#bfe0cb" text-anchor="start">one per repo, kept fresh</text>
 <line x1="358" y1="174" x2="590" y2="174" stroke="#bfe0cb" stroke-opacity="0.35"/>
 <circle cx="364" cy="207.5" r="4" fill="#e3c95e"/>
 <text x="380" y="212" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="400" fill="#f1f2ec" text-anchor="start">dependencies installed</text>

@@ -41,6 +41,100 @@ pub struct CloneProcess {
     pub helper: bool,
 }
 
+/// A process that keeps a clone busy, as a person needs it to find and close it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
+pub struct Holder {
+    pub pid: i32,
+    /// Program name: `zsh`, `node`.
+    pub command: String,
+    /// The app it runs under, found up its parents: `Ghostty`, `Code`.
+    pub app: Option<String>,
+    /// Its working directory, relative to the clone's checkout; empty at its
+    /// root, None outside the clone or when the kernel won't say.
+    pub cwd: Option<String>,
+    /// A shell with nothing running in it: closing it loses nothing.
+    pub idle_shell: bool,
+}
+
+impl Holder {
+    /// "a Ghostty terminal is open in it (zsh, pid 12, in packages/api)".
+    pub fn sentence(&self) -> String {
+        let mut detail = vec![];
+        let shell = is_shell(&self.command);
+        if shell || self.app.is_some() {
+            detail.push(self.command.clone());
+        }
+        detail.push(format!("pid {}", self.pid));
+        if let Some(d) = self.cwd.as_deref().filter(|d| !d.is_empty()) {
+            detail.push(format!("in {d}"));
+        }
+        let detail = detail.join(", ");
+        match (&self.app, shell) {
+            (Some(app), true) if self.idle_shell => format!("a {app} terminal is open in it ({detail})"),
+            (Some(app), true) => format!("a {app} terminal is running something in it ({detail})"),
+            (None, true) => format!("a shell is open in it ({detail})"),
+            (Some(app), false) => format!("{app} is using it ({detail})"),
+            (None, false) => format!("{} is using it ({detail})", self.command),
+        }
+    }
+
+    /// "Ghostty · zsh 12": the app, then the process.
+    pub fn short(&self) -> String {
+        let p = format!("{} {}", self.command, self.pid);
+        match &self.app {
+            Some(app) => format!("{app} · {p}"),
+            None => p,
+        }
+    }
+}
+
+/// Why a clone is busy, in words: the one holder, or the first and a count.
+pub fn busy_reason(holders: &[Holder]) -> String {
+    match holders {
+        [] => "a shell, editor or dev server is using it".into(),
+        [h] => h.sentence(),
+        [h, rest @ ..] => format!(
+            "{}, and {} other process{} use{} it",
+            h.sentence(),
+            rest.len(),
+            if rest.len() == 1 { "" } else { "es" },
+            if rest.len() == 1 { "s" } else { "" },
+        ),
+    }
+}
+
+/// Who of `users` holds the volume mounted at `mount`, described. Helpers
+/// clove stops by itself are left out; terminals come first.
+pub(crate) fn holders(mount: &Path, users: &[VolumeUser]) -> Vec<Holder> {
+    if users.is_empty() {
+        return vec![];
+    }
+    let parents: std::collections::HashSet<i32> =
+        backend::processes().into_iter().map(|(_, pp, _)| pp).collect();
+    let mut tree = Tree::default();
+    let mut out: Vec<Holder> = users
+        .iter()
+        .filter_map(|u| tree.holder(u, mount, backend::proc_cwd(u.pid), !parents.contains(&u.pid)))
+        .collect();
+    out.sort_by_key(|h| (h.app.is_none(), !is_shell(&h.command), h.pid));
+    out
+}
+
+/// `cwd` relative to the clone's checkout: the volume holds the checkout
+/// one folder down (see [`Clove::clone_worktree`]), named by `is_checkout`.
+fn clone_relative(mount: &Path, cwd: &Path, is_checkout: impl Fn(&Path) -> bool) -> Option<String> {
+    let real = mount.canonicalize().ok();
+    let rel = cwd
+        .strip_prefix(mount)
+        .ok()
+        .or_else(|| real.as_deref().and_then(|m| cwd.strip_prefix(m).ok()))?;
+    let rel = match rel.components().next() {
+        Some(first) if is_checkout(&mount.join(first)) => rel.strip_prefix(first).unwrap_or(rel),
+        _ => rel,
+    };
+    Some(rel.to_string_lossy().into_owned())
+}
+
 /// What [`Clove::stop_processes`] did.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq, Default)]
 pub struct Stopped {
@@ -279,6 +373,27 @@ impl Tree {
             keep,
             helper,
         }
+    }
+
+    /// `u` as a [`Holder`]; None for a helper clove stops by itself.
+    fn holder(
+        &mut self,
+        u: &VolumeUser,
+        mount: &Path,
+        cwd: Option<PathBuf>,
+        childless: bool,
+    ) -> Option<Holder> {
+        let p = self.describe(u, 0, mount);
+        if p.helper {
+            return None;
+        }
+        Some(Holder {
+            pid: u.pid,
+            idle_shell: childless && is_shell(&p.command),
+            command: p.command,
+            app: p.app,
+            cwd: cwd.and_then(|d| clone_relative(mount, &d, |c| c.join(".git").exists())),
+        })
     }
 
     /// The app over `pid` and the nearest tool between them, walking parents.
@@ -550,6 +665,80 @@ mod tests {
         };
         assert!(at(&mut t, 8));
         assert!(!at(&mut t, 9));
+    }
+
+    #[test]
+    fn a_busy_clone_names_the_terminal_and_the_folder() {
+        // zsh → login (root: no args) → Ghostty, as a Ghostty tab is.
+        let mut t = tree(vec![
+            (71193, info(71192, "zsh", "/bin/zsh", Some(&["-zsh"]))),
+            (71192, info(5, "login", "/usr/bin/login", None)),
+            (
+                5,
+                info(
+                    1,
+                    "ghostty",
+                    "/Applications/Ghostty.app/Contents/MacOS/ghostty",
+                    Some(&["ghostty"]),
+                ),
+            ),
+            (
+                80,
+                info(1, "node", "/usr/local/bin/node", Some(&["node", "dev.js"])),
+            ),
+        ]);
+        let mount = Path::new("/c/my-feature");
+        let user = |pid| VolumeUser {
+            pid,
+            command: "x".into(),
+            ..Default::default()
+        };
+        let h = t
+            .holder(
+                &user(71193),
+                mount,
+                Some("/c/my-feature/app/packages/api".into()),
+                true,
+            )
+            .unwrap();
+        assert_eq!(h.app.as_deref(), Some("Ghostty"));
+        assert!(h.idle_shell);
+        assert_eq!(
+            h.sentence(),
+            "a Ghostty terminal is open in it (zsh, pid 71193, in app/packages/api)"
+        );
+        assert_eq!(h.short(), "Ghostty · zsh 71193");
+        let busy = Holder {
+            idle_shell: false,
+            cwd: Some(String::new()),
+            ..h.clone()
+        };
+        assert_eq!(
+            busy.sentence(),
+            "a Ghostty terminal is running something in it (zsh, pid 71193)"
+        );
+        let node = t.holder(&user(80), mount, None, true).unwrap();
+        assert!(!node.idle_shell);
+        assert_eq!(node.sentence(), "node is using it (pid 80)");
+        assert_eq!(
+            busy_reason(&[h, node]),
+            "a Ghostty terminal is open in it (zsh, pid 71193, in app/packages/api), and 1 other process uses it"
+        );
+        assert_eq!(busy_reason(&[]), "a shell, editor or dev server is using it");
+    }
+
+    #[test]
+    fn folders_are_relative_to_the_checkout() {
+        let m = Path::new("/c/my-feature");
+        let checkout = |p: &Path| p == Path::new("/c/my-feature/app");
+        let rel = |cwd: &str| clone_relative(m, Path::new(cwd), checkout);
+        assert_eq!(
+            rel("/c/my-feature/app/packages/api").as_deref(),
+            Some("packages/api")
+        );
+        assert_eq!(rel("/c/my-feature/app").as_deref(), Some(""));
+        assert_eq!(rel("/c/my-feature/.fseventsd").as_deref(), Some(".fseventsd"));
+        assert_eq!(rel("/elsewhere"), None);
     }
 
     #[test]

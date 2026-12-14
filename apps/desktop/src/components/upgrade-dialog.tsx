@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, CircleAlert, Loader, Minus, RotateCw, TriangleAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { listen } from "@/lib/bridge";
 import { ms } from "@/lib/format";
 import { keys, useCheckUpgradeNow, useUpgrade } from "@/lib/queries";
+import { toast } from "@/lib/toast";
 import type { CloveEvent, Upgraded, UpgradeState } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -187,7 +187,7 @@ export function UpgradeDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-[520px] gap-4 rounded-xl sm:max-w-[520px]">
+      <DialogContent width="lg" className="gap-4">
         <div className="grid gap-1.5">
           <DialogTitle className="text-[15px]">{title}</DialogTitle>
           <DialogDescription className="text-[13px] leading-relaxed">{lead}</DialogDescription>

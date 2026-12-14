@@ -26,3 +26,16 @@ steps:
   - run: clove ps feat-p --json
     retry: 10
     expect: { json: { feat-p: [] } }
+
+  - name: --kill follows up with SIGKILL on what ignores SIGTERM
+    spawn: sh -c 'trap "" TERM; while :; do sleep 1; done'
+    as: stubborn
+    in: ${p}
+  - run: clove ps feat-p --json
+    retry: 10
+    expect: { json: { feat-p: [{ pid: "${stubborn_pid}" }] } }
+  - run: clove ps feat-p --stop --kill --yes --json
+    expect: { json: { clones: { feat-p: { stopped: ["${stubborn_pid}"] } } } }
+  - run: clove ps feat-p --json
+    retry: 10
+    expect: { json: { feat-p: [] } }

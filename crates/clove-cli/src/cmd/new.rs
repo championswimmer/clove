@@ -6,8 +6,8 @@ use crate::output;
 use crate::render::*;
 use crate::shell;
 use anstream::eprintln;
-use anyhow::Result;
-use clove_core::{Clove, NewOptions};
+use anyhow::{Context, Result};
+use clove_core::{AgentSession, Clove, NewOptions};
 use std::io::IsTerminal;
 
 pub fn new(ctx: &Ctx, a: &NewArgs) -> Result<()> {
@@ -25,6 +25,9 @@ pub fn new(ctx: &Ctx, a: &NewArgs) -> Result<()> {
         } else {
             None
         },
+        made_by: made_by(a.made_by.as_deref())?,
+        group: a.group.clone(),
+        path: a.path.clone(),
     };
     if !ctx.json {
         let label = a
@@ -34,7 +37,16 @@ pub fn new(ctx: &Ctx, a: &NewArgs) -> Result<()> {
             .unwrap_or_else(|| "new clone".into());
         eprintln!("{} {}", paint(GREEN, "+"), paint(BOLD, label));
     }
-    let info = c.new_clone(&opts, ctx.reporter())?;
+    // stdout is the JSON; a wait for the repo lock still says why on stderr.
+    let waits = |e: clove_core::Event| {
+        if let clove_core::Event::Info { message } = &e
+            && clove_core::is_lock_wait(&e)
+        {
+            eprintln!("{message}");
+        }
+    };
+    let r: &dyn clove_core::Reporter = if ctx.json { &waits } else { ctx.reporter() };
+    let info = c.new_clone(&opts, r)?;
     c.spawn_spare_fill();
     if ctx.json {
         output::emit(&info)?;
@@ -71,6 +83,18 @@ pub fn new(ctx: &Ctx, a: &NewArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// `--made-by`, else the agent sessions in this process's environment.
+fn made_by(flag: Option<&str>) -> Result<Vec<AgentSession>> {
+    match flag {
+        Some(s) => {
+            Ok(vec![AgentSession::parse(s).with_context(|| {
+                format!("--made-by takes <agent>:<id>, not `{s}`")
+            })?])
+        }
+        None => Ok(AgentSession::from_env()),
+    }
 }
 
 pub fn adopt(ctx: &Ctx, a: &AdoptArgs) -> Result<()> {
@@ -130,6 +154,7 @@ pub fn fork(ctx: &Ctx, a: &ForkArgs) -> Result<()> {
         names: a.names.clone(),
         branch: a.branch.clone(),
         detach: a.detach,
+        made_by: made_by(a.made_by.as_deref())?,
     };
     let made = c.fork(&from, &opts, ctx.reporter())?;
     if ctx.json {
@@ -162,7 +187,7 @@ fn maybe_background_refresh(c: &Clove, quiet: bool) {
         return;
     }
     let Ok(Some(f)) = c.freshness() else { return };
-    if !f.stale || f.refreshing.is_some() {
+    if !f.stale || f.refreshing.is_some() || f.cancelled_at.is_some() {
         return;
     }
     let Ok(exe) = std::env::current_exe() else { return };

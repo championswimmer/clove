@@ -1,11 +1,14 @@
 // Screenshots of the browser build (mock backend), light and dark.
 // Start `pnpm dev` first, then: node scripts/screenshots.mjs [baseUrl] [only]
+// With --site, the dark 1440x900 shots clove.fast shows, into site/public/shots.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
-const base = process.argv[2] ?? "http://localhost:1420";
-const only = process.argv[3];
-const out = new URL("../screenshots/", import.meta.url).pathname;
+const site = process.argv.includes("--site");
+const args = process.argv.slice(2).filter((a) => a !== "--site");
+const base = args[0] ?? "http://localhost:1420";
+const only = site ? "repo,trash,sessions" : args[1];
+const out = new URL(site ? "../../../site/public/shots/" : "../screenshots/", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
 const MONO = "#/repo/mono-3fa81c02";
@@ -97,6 +100,33 @@ const shots = {
     await p.getByRole("button", { name: "Build golden image" }).click();
     await wait(4200);
   },
+  trash: async (p) => {
+    if (site) await p.setViewportSize({ width: 1180, height: 660 });
+    await p.goto(`${base}/?theme=${p.theme}#/trash`);
+    await p.waitForSelector("text=agent-parser");
+    await wait(400);
+  },
+  disk: async (p) => {
+    await p.goto(`${base}/?theme=${p.theme}${MONO}`);
+    await p.getByRole("button", { name: "Disk", exact: true }).click();
+    await p.waitForSelector("text=Where it goes");
+    await wait(500);
+  },
+  "disk-all": async (p) => {
+    await p.goto(`${base}/?theme=${p.theme}#/disk`);
+    await p.waitForSelector("text=~/.clove");
+    await wait(500);
+  },
+  history: async (p) => {
+    await p.goto(`${base}/?theme=${p.theme}#/history`);
+    await p.waitForSelector("text=Clone timings");
+    await wait(400);
+  },
+  sessions: async (p) => {
+    await p.goto(`${base}/?theme=${p.theme}${MONO}/sessions/feat-onboarding-checklist`);
+    await p.waitForSelector("text=Agent sessions in");
+    await wait(1200);
+  },
   popover: async (p) => {
     await p.setViewportSize({ width: 360, height: 520 });
     await p.goto(`${base}/?theme=${p.theme}#/popover`);
@@ -107,9 +137,9 @@ const shots = {
 };
 
 const browser = await chromium.launch();
-for (const theme of ["light", "dark"]) {
+for (const theme of site ? ["dark"] : ["light", "dark"]) {
   const ctx = await browser.newContext({
-    viewport: { width: 1180, height: 760 },
+    viewport: site ? { width: 1440, height: 900 } : { width: 1180, height: 760 },
     deviceScaleFactor: 2,
     colorScheme: theme,
   });
@@ -119,8 +149,9 @@ for (const theme of ["light", "dark"]) {
     page.theme = theme;
     page.on("pageerror", (e) => console.error(`[${name}/${theme}]`, e.message));
     await run(page);
-    await page.screenshot({ path: `${out}${name}-${theme}.png` });
-    console.log(`${name}-${theme}.png`);
+    const file = site ? `app-${name}.png` : `${name}-${theme}.png`;
+    await page.screenshot({ path: `${out}${file}` });
+    console.log(file);
     await page.close();
   }
   await ctx.close();

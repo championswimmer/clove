@@ -89,6 +89,7 @@ fn full_lifecycle() {
         std::env::set_var("CLOVE_HOME", t.join("state"));
         std::env::set_var("CLOVE_CLONE_ROOT", t.join("app/clones"));
         std::env::set_var("CLOVE_CONFIG", t.join("no-user-config.toml"));
+        std::env::set_var("CLOVE_NO_DISK_PRESSURE", "1");
         std::env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
         std::env::set_var("GIT_DISCOVERY_ACROSS_FILESYSTEM", "1");
         std::env::set_var("GIT_AUTHOR_NAME", "t");
@@ -662,7 +663,7 @@ fn full_lifecycle() {
     assert!(h[0].branch_deleted && h[0].restore().is_some(), "{:?}", h[0]);
     let why = c.resolve("done/old").unwrap_err().to_string();
     assert!(
-        why.contains("auto-pruned done-old") && why.contains("git branch done/old"),
+        why.contains("auto-pruned done-old") && why.contains("clove restore done-old"),
         "{why}"
     );
     c.remove("done-fresh", &RemoveOptions::default(), &Silent)
@@ -969,7 +970,7 @@ fn full_lifecycle() {
         std::fs::read_to_string(a.path.join("app.txt")).unwrap(),
         "dirty\n"
     );
-    // --force discards the changes but never unmerged commits: the branch stays.
+    // --force takes the changes to the trash, but never drops unmerged commits: the branch stays.
     let warns = Mutex::new(vec![]);
     let collect = |e: Event| {
         if let Event::Warn { message } = e {
@@ -997,6 +998,19 @@ fn full_lifecycle() {
     git(&root, &["branch", "-D", "feat/a"]);
     c.remove("feat-b", &RemoveOptions::default(), &Silent).unwrap();
     c.remove("peek", &RemoveOptions::default(), &Silent).unwrap();
+    // The trash on real storage: peek comes back mounted, then goes for good.
+    let back = c.restore("peek", None, &Silent).unwrap();
+    assert!(
+        back.clone.mounted && back.clone.path.join(".git").is_file(),
+        "{back:?}"
+    );
+    let purge = RemoveOptions {
+        purge: true,
+        ..Default::default()
+    };
+    c.remove("peek", &purge, &Silent).unwrap();
+    assert!(c.trash().iter().all(|t| t.entry.name != "peek"));
+    assert!(!c.empty_trash(None).unwrap().is_empty());
     assert!(c.list(false).unwrap().is_empty());
     assert!(
         c.gc(false).unwrap().is_empty(),

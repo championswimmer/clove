@@ -25,6 +25,8 @@ export type Step = {
   name: string;
   warm?: string | null;
   setup?: string | null;
+  /** Runs in a clone before it is removed. */
+  teardown?: string | null;
   watch: string[];
   wrap: boolean;
   env: Record<string, string>;
@@ -39,6 +41,8 @@ export type GoldenStatus = {
   timings: Timing[];
   steps: string[];
   dirty: boolean;
+  /** Detected nested projects whose warm failed: the image was built without them. */
+  failed_steps: string[];
   age_secs: number;
   behind: number | null;
   image_bytes: number;
@@ -57,6 +61,53 @@ export type RepoStatus = {
   mounted: number;
   steps: Step[];
   steps_detected: boolean;
+  trash?: TrashSummary;
+  freshness?: Freshness | null;
+  /** A golden build running now, by the app or another process (the service). Absent from older remotes. */
+  refresh?: RefreshProgress | null;
+};
+
+/** `clove_core::RefreshProgress`: who builds the golden image and which step it is on. */
+export type RefreshProgress = {
+  /** 0: an older clove that didn't say. */
+  pid: number;
+  /** Like `clove refresh --all-repos --if-stale`. */
+  command: string;
+  since: number | null;
+  step: string | null;
+  step_since: number | null;
+  /** Asked to stop, not stopped yet. */
+  cancelling: boolean;
+  /** Every step it plans, in build order, and how far each got. Absent or empty from an older clove. */
+  steps?: RefreshStep[];
+};
+
+/** `clove_core::RefreshStepState`. */
+export type RefreshStepState = "pending" | "running" | "done" | "unchanged" | "skipped" | "failed" | "cancelled";
+
+/** `clove_core::RefreshStep`: one step of a golden build. */
+export type RefreshStep = {
+  name: string;
+  state: RefreshStepState;
+  /** Unix seconds it started. */
+  started_at: number | null;
+  /** How long it took (done, failed, cancelled). */
+  ms: number | null;
+  /** Unchanged: the generation whose output the image keeps. */
+  since_gen: number | null;
+  /** Skipped or failed: why, in one line. */
+  detail: string | null;
+};
+
+/** `clove_core::TrashSummary`: what the repo's trash holds. */
+export type TrashSummary = {
+  entries: number;
+  bytes: number;
+  /** 0: removals delete at once. */
+  keep_secs: number;
+  disk_low: boolean;
+  /** Free space the trash gives way to keep (`trash.min_free`); 0: never. */
+  min_free_bytes: number;
 };
 
 export type CloneInfo = {
@@ -90,7 +141,27 @@ export type CloneInfo = {
   forked_from?: string;
   /** How many checkpoints it has, `before-rewind` included. Missing in old mocks. */
   checkpoints?: number;
+  /** `CLOVE_PORT_OFFSET`: missing until the clone first gets its slot. */
+  port_offset?: number;
+  /** `CLOVE_ID`: kept across renames and the trash; missing until first made. */
+  id?: string;
+  /** The group it is filed under (`clove group`); forks inherit it. */
+  group?: string;
+  /** Made with `clove new --path`: `path` is the folder the tool that made it chose. */
+  placed?: boolean;
 };
+
+/** A colour name from the machines' palette (`MACHINE_COLORS`). */
+export type GroupColor = "bottle" | "sage" | "teal" | "blue" | "plum" | "red" | "amber" | "slate";
+
+/** A group of clones (`clove_core::groups::Group`). */
+export type CloneGroup = { name: string; color: GroupColor; clones: string[] };
+
+/** Ungrouped clones whose branches share a word: offered, never applied. */
+export type GroupSuggestion = { name: string; clones: string[]; existing: boolean };
+
+/** `clove groups`. */
+export type Groups = { groups: CloneGroup[]; suggestions: GroupSuggestion[] };
 
 /** A process using a clone (`clove_core::CloneProcess`). */
 export type CloneProcess = {
@@ -170,6 +241,42 @@ export type Strength = "made" | "strong" | "medium" | "weak";
 /** A session linked to a clone (`clove_core::sessions::Link`). */
 export type SessionLink = AgentSession & { strength: Strength; why: string };
 
+/** One `clove suggest` suggestion: a step, and why (`suggest::Suggestion`). */
+export type SetupSuggestion = {
+  name: string;
+  kind: "install" | "codegen" | "build";
+  /** Where it runs in the worktree ("" for its root). */
+  dir: string;
+  step: Partial<Step> & { name: string };
+  /** The step as an `[[add_step]]` table. */
+  toml: string;
+  confidence: "low" | "medium" | "high";
+  score: number;
+  /** team: fits `.clove.toml`; you: names this machine's paths. */
+  scope: "team" | "you";
+  evidence: {
+    clones: string[];
+    sessions: { source: string; id: string }[];
+    runs: number;
+    early: number;
+    fixes: number;
+    confirmed: number;
+    commands: { text: string; count: number }[];
+    errors: { text: string; count: number }[];
+  };
+};
+
+export type SetupSuggestions = {
+  repo: string;
+  sessions: number;
+  clones: number;
+  suggestions: SetupSuggestion[];
+  /** Commands agents ran that a step already runs. */
+  covered: { step: string; dir: string; command: string; clones: number }[];
+  /** Some logs had more to read than one call reads; the next goes on. */
+  partial: boolean;
+};
+
 /** Linked sessions by clone name, strongest and latest first. */
 export type CloneSessions = Record<string, SessionLink[]>;
 
@@ -198,6 +305,8 @@ export type ConvItem =
       error: boolean;
       agent: string | null;
       view?: ToolView;
+      /** The folder it ran in, when the log says. */
+      cwd?: string;
       at: number;
     };
 
@@ -242,6 +351,18 @@ export type Rewound = {
   branch_moved: [string, string] | null;
   timings: Timing[];
   total_ms: number;
+};
+
+/** What `clove close` did (`clove_core::Closed`). */
+export type Closed = {
+  clone: string;
+  pr: { action: "close" | "already_merged" | "already_closed" | "no_pr"; number?: number; url?: string };
+  remote: { action: "delete" | "keep_moved" | "keep" | "absent"; remote?: string; branch?: string; tip?: string };
+  trashed: boolean;
+  when_free: string[];
+  remote_deleted: boolean;
+  /** One line per thing done or left alone. */
+  done: string[];
 };
 
 /** What a rename did (`clove_core::Renamed`). */
@@ -302,7 +423,7 @@ export type InitPreview = {
   base_found: boolean;
   steps: PreviewStep[];
   steps_detected: boolean;
-  nested_skipped: string[];
+  nested_notes: NestedNote[];
   copy: string[];
   exec: "auto" | "direnv" | "mise" | "none";
   image_size: string;
@@ -325,12 +446,26 @@ export type AppId =
   | "ghostty"
   | "iterm"
   | "warp"
+  | "rex"
   | "kitty"
   | "alacritty"
   | "wezterm"
   | "vscode"
+  | "vscode-insiders"
   | "cursor"
+  | "windsurf"
+  | "vscodium"
   | "zed"
+  | "sublime"
+  | "xcode"
+  | "intellij"
+  | "goland"
+  | "webstorm"
+  | "pycharm"
+  | "rustrover"
+  | "clion"
+  | "phpstorm"
+  | "rubymine"
   | "finder";
 
 export type OpRequest =
@@ -344,14 +479,51 @@ export type OpRequest =
       name?: string | null;
       no_setup?: boolean;
       detach?: boolean;
+      group?: string | null;
     }
-  | { kind: "remove"; root: string; name: string; force?: boolean; delete_branch?: boolean }
+  | {
+      kind: "remove";
+      root: string;
+      name: string;
+      force?: boolean;
+      delete_branch?: boolean;
+      no_teardown?: boolean;
+      /** Something holds it: unmount it anyway, as cleanup removes it. */
+      force_unmount?: boolean;
+    }
+  | { kind: "close"; root: string; name: string; force?: boolean; keep_remote?: boolean; comment?: string | null }
   | { kind: "remove_worktree"; root: string; path: string; delete_branch?: boolean; force?: boolean; unlock?: boolean }
   | { kind: "adopt"; root: string; path: string; name?: string | null }
-  | { kind: "deinit"; root: string }
+  /** `all`: `clove deinit --all`, every clone and the trash first; `force` even with work that would be lost. */
+  | { kind: "deinit"; root: string; all?: boolean; force?: boolean }
   | { kind: "fork"; root: string; from: string; name?: string | null }
   | { kind: "rewind"; root: string; name: string; id?: string | null; force?: boolean }
   | { kind: "update"; root: string; name: string; step?: "run" | "continue" | "abort"; autostash?: boolean };
+
+/** A clone as "Remove from clove" finds it (clove_core::DeinitClone). */
+export type DeinitClone = {
+  name: string;
+  branch: string | null;
+  /** Null when git couldn't say. */
+  dirty: boolean | null;
+  /** Commits on no remote and not in the base; null when git couldn't say. */
+  unpushed: number | null;
+  users: string[];
+};
+
+/** What `clove deinit --all` would remove (clove_core::DeinitPlan). */
+export type DeinitPlan = {
+  repo: string;
+  root: string;
+  /** Forks before their parents. */
+  clones: DeinitClone[];
+  trash: number;
+  /** All of the repo's clove state, freed. */
+  bytes: number;
+};
+
+/** What `clove deinit --all` did (clove_core::DeinitAll). */
+export type DeinitAll = { deinit: string; removed: string[]; trash_emptied: number; freed_bytes: number };
 
 /** What `clove update` did (clove_core::update::Update). */
 export type UpdateResult =
@@ -377,7 +549,7 @@ export type CloveEvent =
 export type OpStarted = { id: string; at: number; op: OpRequest };
 export type OpEvent = { id: string; at: number; event: CloveEvent };
 /** A refusal the UI acts on: a busy volume (rewind), a clone in use (rename). */
-export type ErrorKind = "busy" | "in_use";
+export type ErrorKind = "busy" | "in_use" | "cancelled";
 /** A failed command or op (clove-desktop's `CmdError`). `users`: who holds the clone. */
 export type CmdError = { kind: ErrorKind | null; message: string; users?: string[] };
 export type OpFinished = { id: string; at: number; ok: boolean; error: CmdError | null; result: unknown };
@@ -389,7 +561,15 @@ export type Freshness = {
   changed_steps: string[];
   reason: string | null;
   refreshing: number | null;
+  /** A refresh was cancelled at the base's current commit: auto refresh waits for it to move. */
+  cancelled_at?: number | null;
 };
+
+/** Nested projects detection left out, and why. `warn`: they get nothing warmed. */
+export type NestedNote = { warn: boolean; what: string; dirs: string[] };
+
+/** Where a step comes from: an add_step named like an earlier step overrides it in place. */
+export type StepOrigin = "detected" | "configured" | "added" | "overrides";
 
 export type Config = {
   base: string;
@@ -401,7 +581,13 @@ export type Config = {
   exec: "auto" | "direnv" | "mise" | "none";
   env: Record<string, string>;
   steps: Step[];
+  /** Per step, in the same order. */
+  step_origins: StepOrigin[];
+  /** Added steps that install a detected project under another name: both run. */
+  step_overlaps: { step: string; detected: string; dir: string }[];
   steps_detected: boolean;
+  nested_installs: number;
+  nested: { notes: NestedNote[] };
   /** Configured copy pathspecs, or null when env-like ignored files are detected. */
   copy: string[] | null;
   refresh: { auto: boolean; max_age_secs: number; max_behind: number };
@@ -428,7 +614,7 @@ export const LAYERS: Layer[] = ["all", "team", "you"];
 
 /** clove_core::config::Kind: how a setting is edited. */
 export type FieldKind =
-  | { type: "text" | "bool" | "seconds" | "duration" | "int" | "size" | "list" | "map" }
+  | { type: "text" | "bool" | "seconds" | "duration" | "int" | "size" | "min_free" | "list" | "map" }
   | { type: "choice"; options: string[] };
 
 /** clove_core::settings::FieldState: one setting across the config files. */
@@ -485,6 +671,8 @@ export type WorktreeCheck = {
 };
 
 export type Cleanup = {
+  /** When GitHub was asked (unix seconds). */
+  checked_at: number | null;
   leftovers: string[];
   checks: MergeCheck[];
   worktrees: WorktreeCheck[];
@@ -492,10 +680,39 @@ export type Cleanup = {
   removed: string[];
   removed_worktrees: string[];
   kept: string[];
+  /** Clones something holds: marked to go once free, or kept by this cleanup. */
+  busy: BusyClone[];
 };
+
+/** A process keeping a clone busy (clove_core::Holder). */
+export type Holder = {
+  pid: number;
+  command: string;
+  /** The app it runs under: Ghostty, Code. */
+  app: string | null;
+  /** Its folder, relative to the clone's checkout; "" at the root. */
+  cwd: string | null;
+  /** A shell with nothing running in it. */
+  idle_shell: boolean;
+};
+
+export type BusyClone = {
+  clone: string;
+  holders: Holder[];
+  /** "a Ghostty terminal is open in it (zsh, pid 12, in packages/api)" */
+  reason: string;
+  /** Marked to go on its own once nothing uses it. */
+  pending: boolean;
+};
+
+/** How far a cleanup's PR check is (`cleanup-progress` events). */
+export type CheckProgress = { stage: "git_hub"; branches: number } | { stage: "local"; done: number; total: number };
 
 /** Whether coding agents know clove (`clove agents`); null when none is installed. */
 export type AgentsState = "installed" | "outdated" | "missing" | null;
+
+/** A newer clove refreshed the agent setup clove had written. */
+export type AgentsUpdated = { version: string; what: string[] };
 
 export type AgentsSetResult = {
   state: AgentsState;
@@ -518,6 +735,44 @@ export type Removed = {
   branch_deleted: boolean;
   /** The command that brings the branch back, when it was deleted. */
   restore: string | null;
+  /** Its trash entry, when it went to the trash. */
+  trash?: string | null;
+  /** Still in the trash: it can come back with its files. */
+  in_trash: boolean;
+};
+
+/** A removed clone in the trash (`clove_core::TrashItem`), with its repo. */
+export type TrashRow = {
+  repo: string;
+  root: string;
+  id: string;
+  name: string;
+  path: string;
+  branch: string | null;
+  head: string | null;
+  branch_deleted: boolean;
+  slot: number | null;
+  at: number;
+  by: Removed["by"];
+  reason: string | null;
+  /** What deleting it frees, its checkpoints included. */
+  bytes: number;
+  /** Checkpoints that come back with it. */
+  checkpoints: number;
+  /** When the service or `clove gc` deletes it. */
+  expires_at: number;
+};
+
+export type TrashItem = Omit<TrashRow, "repo" | "root">;
+
+/** `clove_core::Restored`. */
+export type Restored = {
+  id: string;
+  from: string;
+  branch_created: boolean;
+  /** Why it came back detached or unmounted, when it did. */
+  note: string | null;
+  clone: CloneInfo;
 };
 
 export type ShellStatus = {
@@ -626,4 +881,97 @@ export type UpgradeState = {
   app_source: InstallSource;
   /** A newer app is installed on disk than the one running. */
   restart_to: string | null;
+};
+
+/** Another computer clove runs on, reached over ssh (`clove machines`). */
+export type Machine = {
+  name: string;
+  ssh: string;
+  clove?: string | null;
+  icon?: string | null;
+  color?: string | null;
+};
+
+/** What a machine's clove says when the app connects. */
+export type Hello = { protocol: number; version: string; os: string; host: string; home: string };
+
+/** `clove_core::UsageKind`: what an item of `clove du` is. */
+export type UsageKind =
+  | "golden"
+  | "clone"
+  | "spare"
+  | "trash"
+  | "shared"
+  | "old_golden"
+  | "leftover"
+  | "slack"
+  | "state"
+  | "logs";
+
+/** How far the split between items can be trusted. The total is exact either way. */
+export type Split = "exact" | "approximate" | "unknown";
+
+export type CheckpointUsage = { id: string; own_bytes: number };
+
+/** `clove_core::UsageItem`: the items' `bytes` add up to the repo's total. */
+export type UsageItem = {
+  kind: UsageKind;
+  name: string;
+  /** Blocks no other item holds (the golden image: all its blocks). */
+  bytes: number;
+  /** What `du` says: shared blocks included. */
+  referenced_bytes: number;
+  /** Of `referenced_bytes`, the blocks shared with the current golden image. */
+  shared_with_golden: number;
+  /** What deleting it frees now (golden: what a refresh frees). Null: it can't go alone. */
+  freed_bytes: number | null;
+  path?: string;
+  /** Trash entry id. */
+  id?: string;
+  checkpoints?: CheckpointUsage[];
+};
+
+/** `clove_core::RepoUsage` (`clove du`). */
+export type RepoUsage = {
+  repo: string;
+  root: string;
+  backend: "asif" | "sparse" | "btrfs" | null;
+  total_bytes: number;
+  /** The image files' sizes added up, as `du` or Finder would. */
+  naive_bytes: number;
+  split: Split;
+  method: string;
+  items: UsageItem[];
+  state: string;
+  measured_at: number;
+  took_ms: number;
+};
+
+/** `clove_core::AllUsage` (`clove du --all-repos`). */
+export type AllUsage = {
+  repos: RepoUsage[];
+  /** Every repo's total, plus `home_bytes`. */
+  total_bytes: number;
+  naive_bytes: number;
+  /** clove's own files outside any repo's folder. */
+  home_bytes: number;
+  disk_free: number | null;
+  disk_total: number | null;
+};
+
+export type InsideEntry = { name: string; bytes: number; files: number };
+
+/** `clove_core::Inside` (`clove du --inside`): what a worktree holds, by folder. */
+export type Inside = {
+  what: string;
+  path: string;
+  /** File sizes, each hard link once. Shared blocks included. */
+  bytes: number;
+  files: number;
+  /** What its own volume says is used (a clone on macOS). */
+  volume_used?: number;
+  entries: InsideEntry[];
+  kinds: InsideEntry[];
+  note?: string;
+  took_ms: number;
 };

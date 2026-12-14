@@ -16,7 +16,8 @@ pub const REPO_FILE: &str = ".clove.toml";
 pub struct FileConfig {
     /// Ref new clones branch from, e.g. `origin/main`. Default: the remote's HEAD.
     pub base: Option<String>,
-    /// Where clone volumes mount. `{repo}`, `{repo_parent}` and `~` expand.
+    /// Where clone volumes mount. `{repo}`, `{repo_parent}`, `{repo_parent_slug}`,
+    /// `{repo_id}` and `~` expand.
     pub clone_root: Option<String>,
     /// Maximum size of each image. Sparse, so only used blocks cost disk.
     pub image_size: Option<String>,
@@ -44,16 +45,23 @@ pub struct FileConfig {
     /// Whether the service removes merged clones on its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prune: Option<PruneFile>,
+    /// How long removed clones stay in the trash.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trash: Option<TrashFile>,
     /// How `clove update` brings a clone up to the base.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub update: Option<UpdateFile>,
+    /// Whether a newer clove refreshes the agent setup `clove agents install` wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agents: Option<AgentsFile>,
     /// How many nested projects' dependency installs detection warms, per Install group.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub nested_installs: Option<u32>,
     /// Replaces the detected steps.
     #[serde(rename = "step", skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Step>,
-    /// Appended after the detected or configured steps.
+    /// Appended after the detected or configured steps; one named like an
+    /// earlier step replaces it, in its place.
     #[serde(rename = "add_step", skip_serializing_if = "Vec::is_empty")]
     pub add_steps: Vec<Step>,
 }
@@ -78,12 +86,28 @@ pub struct PruneFile {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct TrashFile {
+    /// Removed clones stay restorable this long, e.g. "1d"; "0" deletes at once.
+    pub keep: Option<String>,
+    /// Free space the trash gives way to keep, e.g. "50G" or "10%"; "0" never.
+    pub min_free: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct UpdateFile {
     /// rebase (default) or merge.
     pub strategy: Option<crate::update::Strategy>,
     /// Command offered to resolve conflicts, run in the clone with a prompt
     /// as its last argument; "off" turns the offer off.
     pub resolver: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AgentsFile {
+    /// Read from `~/.config/clove/config.toml` only: it applies to the machine.
+    pub auto_update: Option<bool>,
 }
 
 /// How a setting is edited, validated and stored.
@@ -99,6 +123,8 @@ pub enum Kind {
     Int,
     /// "300G" style, binary units K/M/G/T.
     Size,
+    /// A size ("50G"), a share of the disk ("10%"), or "0"; see [`parse_min_free`].
+    MinFree,
     Choice {
         options: &'static [&'static str],
     },
@@ -167,7 +193,7 @@ pub const FIELDS: &[Field] = &[
         "clones",
         Kind::Text,
         Resolved,
-        "where clones mount; {repo}, {repo_parent} and ~ expand",
+        "where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand",
     ),
     field(
         "image_size",
@@ -240,8 +266,8 @@ pub const FIELDS: &[Field] = &[
         "nested installs",
         "steps",
         Kind::Int,
-        Is("10"),
-        "nested projects with their own lockfile whose installs are warmed, per kind (js, python, go, ...); a kind above it gets none and doctor names them; 0 turns them off",
+        Is("25"),
+        "nested projects with their own lockfile whose installs are warmed, per kind (js, python, go, ...); a kind above it gets none, and init, config, status and doctor name them; 0 turns them off",
     ),
     field(
         "refresh.auto",
@@ -276,6 +302,22 @@ pub const FIELDS: &[Field] = &[
         "the service removes clones whose PR merged, once clean and idle for an hour; clove log lists them",
     ),
     field(
+        "trash.keep",
+        "keep in trash",
+        "cleanup",
+        Kind::Duration,
+        Is("1d"),
+        "removed clones stay in the trash this long, restorable with clove restore; 0 deletes them at once",
+    ),
+    field(
+        "trash.min_free",
+        "keep free",
+        "cleanup",
+        Kind::MinFree,
+        Is("10%, up to 50G"),
+        "below this much free disk the oldest trash goes early: a size (50G) or a share (10%); 0 never",
+    ),
+    field(
         "update.strategy",
         "update by",
         "clones",
@@ -293,10 +335,79 @@ pub const FIELDS: &[Field] = &[
         Is("claude"),
         "offered when an update stops on conflicts: run in the clone with a prompt; e.g. claude --model opus, codex; off turns it off",
     ),
+    field(
+        "agents.auto_update",
+        "update agents",
+        "agents",
+        Kind::Bool,
+        Is("true"),
+        "after a clove upgrade, refresh the agent setup clove agents install wrote; read from ~/.config/clove/config.toml only",
+    ),
 ];
 
 /// [`FileConfig`] keys edited in the file only (lists of tables).
 pub const FILE_ONLY: &[&str] = &["step", "add_step"];
+
+/// One key of a `[[step]]` or `[[add_step]]` table.
+#[derive(Debug, Clone, Copy)]
+pub struct StepField {
+    pub key: &'static str,
+    pub kind: Kind,
+    pub default: &'static str,
+    pub help: &'static str,
+}
+
+/// Every [`Step`] key; a test keeps them in sync.
+pub const STEP_FIELDS: &[StepField] = &[
+    StepField {
+        key: "name",
+        kind: Kind::Text,
+        default: "required",
+        help: "names the step in output, stats and `clove doctor`",
+    },
+    StepField {
+        key: "warm",
+        kind: Kind::Text,
+        default: "none",
+        help: "command run in the golden image on init and refresh; may be slow",
+    },
+    StepField {
+        key: "setup",
+        kind: Kind::Text,
+        default: "none",
+        help: "command run in each new clone when a watch path changed; should be incremental",
+    },
+    StepField {
+        key: "teardown",
+        kind: Kind::Text,
+        default: "none",
+        help: "command run in a clone before it is removed, last step first; a failure warns unless `clove rm --strict-teardown`",
+    },
+    StepField {
+        key: "watch",
+        kind: Kind::List,
+        default: "empty",
+        help: "pathspecs compared between the golden commit and the clone's HEAD; empty means setup always runs",
+    },
+    StepField {
+        key: "wrap",
+        kind: Kind::Bool,
+        default: "true",
+        help: "run inside the exec environment (direnv/mise); off for steps that set it up",
+    },
+    StepField {
+        key: "env",
+        kind: Kind::Map,
+        default: "empty",
+        help: "extra environment for this step only",
+    },
+    StepField {
+        key: "tool",
+        kind: Kind::Text,
+        default: "inferred",
+        help: "the toolchain it runs (pnpm, uv, ...): `clove doctor` checks its binary and its hooks apply",
+    },
+];
 
 /// Resolved freshness policy.
 #[derive(Debug, Clone, Serialize)]
@@ -310,6 +421,67 @@ pub struct RefreshPolicy {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct PrunePolicy {
     pub auto: bool,
+}
+
+/// Resolved trash policy.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TrashPolicy {
+    /// 0: removals delete at once.
+    pub keep_secs: u64,
+    /// None: 10% of the disk, up to 50 GiB.
+    pub min_free: Option<MinFree>,
+}
+
+/// `trash.min_free`: free space the trash gives way to keep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MinFree {
+    Bytes(u64),
+    Percent(u8),
+}
+
+/// Parses `trash.min_free`: "50G", "512M", "50GiB", "10%" or "0".
+pub fn parse_min_free(s: &str) -> Result<MinFree> {
+    let s = s.trim();
+    let bad = || anyhow::anyhow!("bad free space {s:?}: use a size like 50G, a share like 10%, or 0");
+    if let Some(p) = s.strip_suffix('%') {
+        let n: u8 = p.trim().parse().map_err(|_| bad())?;
+        if n > 100 {
+            anyhow::bail!("bad free space {s:?}: a share is at most 100%");
+        }
+        return Ok(MinFree::Percent(n));
+    }
+    let split = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    let (num, unit) = s.split_at(split);
+    let n: u64 = num.parse().map_err(|_| bad())?;
+    let unit = unit.trim().trim_end_matches(['B', 'b']).trim_end_matches('i');
+    let shift = match unit.to_ascii_uppercase().as_str() {
+        "" if n == 0 => 0,
+        "K" => 10,
+        "M" => 20,
+        "G" => 30,
+        "T" => 40,
+        _ => return Err(bad()),
+    };
+    n.checked_mul(1 << shift).map(MinFree::Bytes).ok_or_else(bad)
+}
+
+impl MinFree {
+    /// As stored: "50G", "10%", "0".
+    pub fn show(self) -> String {
+        match self {
+            MinFree::Percent(p) => format!("{p}%"),
+            MinFree::Bytes(0) => "0".into(),
+            MinFree::Bytes(b) => {
+                let (n, u) = [(40, "T"), (30, "G"), (20, "M"), (10, "K")]
+                    .into_iter()
+                    .find(|(sh, _)| b % (1 << sh) == 0)
+                    .map(|(sh, u)| (b >> sh, u))
+                    .unwrap_or((b, ""));
+                format!("{n}{u}")
+            }
+        }
+    }
 }
 
 /// Resolved `clove update` policy.
@@ -352,7 +524,8 @@ pub enum Exec {
 /// `warm` runs in the golden image on `init` and `refresh`, where it is allowed
 /// to be slow. `setup` runs in each new clone and should be incremental; it is
 /// skipped when none of the `watch` paths differ between the golden commit and
-/// the clone's HEAD.
+/// the clone's HEAD. `teardown` runs in a clone before it is removed, last
+/// step first.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Step {
@@ -361,6 +534,10 @@ pub struct Step {
     pub warm: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub setup: Option<String>,
+    /// Runs in a clone before it is removed (`rm`, prune, cleanup), e.g.
+    /// `docker compose -p clove-$CLOVE_CLONE down -v`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub teardown: Option<String>,
     /// Pathspecs; empty means setup always runs.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub watch: Vec<String>,
@@ -383,12 +560,132 @@ impl Default for Step {
             name: String::new(),
             warm: None,
             setup: None,
+            teardown: None,
             watch: vec![],
             wrap: true,
             env: BTreeMap::new(),
             tool: None,
         }
     }
+}
+
+/// Where a resolved step comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepOrigin {
+    /// Detected from the repo's files.
+    Detected,
+    /// A `[[step]]`.
+    Configured,
+    /// An `[[add_step]]` with a new name.
+    Added,
+    /// An `[[add_step]]` named like an earlier step (detected, configured or
+    /// added by a lower layer): it took that step's place.
+    Overrides,
+}
+
+impl StepOrigin {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Detected => "detected",
+            Self::Configured => "configured",
+            Self::Added => "added",
+            Self::Overrides => "overrides",
+        }
+    }
+}
+
+/// `base` (detected or `[[step]]`s) plus every layer's `[[add_step]]`s, in
+/// layer order. One named like a step already there replaces it in place, so
+/// a detected step keeps its turn with the repo's own command.
+fn merge_steps(base: Vec<Step>, detected: bool, layers: &[FileConfig]) -> (Vec<Step>, Vec<StepOrigin>) {
+    let first = if detected {
+        StepOrigin::Detected
+    } else {
+        StepOrigin::Configured
+    };
+    let mut origins = vec![first; base.len()];
+    let mut steps = base;
+    for s in layers.iter().flat_map(|l| &l.add_steps) {
+        match steps.iter().position(|x| x.name == s.name) {
+            Some(i) => {
+                steps[i] = s.clone();
+                origins[i] = StepOrigin::Overrides;
+            }
+            None => {
+                steps.push(s.clone());
+                origins.push(StepOrigin::Added);
+            }
+        }
+    }
+    (steps, origins)
+}
+
+/// An added step that runs a detected step's tool in that step's directory,
+/// under another name, so both run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StepOverlap {
+    pub step: String,
+    pub detected: String,
+    pub dir: String,
+}
+
+impl StepOverlap {
+    pub fn message(&self) -> String {
+        format!(
+            "{} runs in {} like the detected {}, so both run: name it {} to replace it, or remove it",
+            self.step, self.dir, self.detected, self.detected
+        )
+    }
+}
+
+/// The dir a step's commands `cd` into first ("" for none).
+fn step_dir(s: &Step) -> Option<String> {
+    let cmd = s.warm.as_deref().or(s.setup.as_deref())?;
+    let (dir, _) = cmd.strip_prefix("cd ")?.split_once(" && ")?;
+    Some(
+        dir.trim()
+            .trim_matches(|c| c == '\'' || c == '"')
+            .trim_end_matches('/')
+            .to_string(),
+    )
+}
+
+/// Added steps whose command `cd`s into a detected step's directory and runs
+/// its tool there. A build step in that dir is flagged too: the message says
+/// how to replace, not that it must.
+fn overlaps(steps: &[Step], origins: &[StepOrigin]) -> Vec<StepOverlap> {
+    let mut out = vec![];
+    for (s, o) in steps.iter().zip(origins) {
+        if *o != StepOrigin::Added {
+            continue;
+        }
+        let Some(dir) = step_dir(s) else { continue };
+        let runs = |bin: &str| {
+            [&s.warm, &s.setup]
+                .into_iter()
+                .flatten()
+                .any(|c| c.split_whitespace().any(|w| w == bin))
+        };
+        for (d, od) in steps.iter().zip(origins) {
+            let bin = d.tool.as_deref().and_then(crate::toolchains::get).map(|t| t.bin);
+            if *od == StepOrigin::Detected
+                && step_dir(d).as_deref() == Some(dir.as_str())
+                && bin.is_some_and(runs)
+            {
+                out.push(StepOverlap {
+                    step: s.name.clone(),
+                    detected: d.name.clone(),
+                    dir: dir.clone(),
+                });
+            }
+        }
+    }
+    out
+}
+
+fn best_effort(s: &Step, origin: StepOrigin) -> bool {
+    origin == StepOrigin::Detected && step_dir(s).is_some_and(|d| !d.is_empty())
 }
 
 fn is_true(b: &bool) -> bool {
@@ -407,13 +704,20 @@ pub struct Config {
     pub exec: Exec,
     pub env: BTreeMap<String, String>,
     pub steps: Vec<Step>,
+    /// Where each of `steps` comes from, in the same order.
+    pub step_origins: Vec<StepOrigin>,
+    /// Added steps that look like a detected one under another name: both run.
+    pub step_overlaps: Vec<StepOverlap>,
     pub steps_detected: bool,
     /// Nested projects detection installs at most.
     pub nested_installs: usize,
+    /// What detection warms and leaves out; empty when steps are configured.
+    pub nested: detect::NestedPlan,
     /// Explicit copy pathspecs, or None to detect env-like ignored files.
     pub copy: Option<Vec<String>>,
     pub refresh: RefreshPolicy,
     pub prune: PrunePolicy,
+    pub trash: TrashPolicy,
     pub update: UpdatePolicy,
     pub sources: Vec<PathBuf>,
 }
@@ -461,11 +765,20 @@ pub const TEMPLATE: &str = "\
 # [prune]
 # auto = true   # the service removes merged, clean, idle clones; `clove log` lists them
 
+# [trash]
+# keep = \"1d\"   # removed clones stay restorable (`clove restore`) this long; \"0\" deletes at once
+# min_free = \"10%\"   # below this free space the oldest trash goes early (default 10%, up to 50G); \"0\" never
+
 # [[add_step]]
 # name = \"build-deps\"
 # warm = \"pnpm run build-deps\"
 # setup = \"pnpm run build-deps\"
 # watch = [\"packages/shared\", \"pnpm-lock.yaml\"]
+
+# [[add_step]]
+# name = \"services\"
+# setup = \"docker compose -p clove-$CLOVE_CLONE up -d\"
+# teardown = \"docker compose -p clove-$CLOVE_CLONE down -v\"   # before the clone is removed
 ";
 
 /// Creates a missing config file from [`TEMPLATE`] so an editor opens on
@@ -506,16 +819,23 @@ impl Config {
             layers.iter().rev().find_map(f)
         }
 
-        let parent = repo_root
-            .parent()
-            .unwrap_or(repo_root)
-            .to_string_lossy()
-            .to_string();
+        let parent_dir = repo_root.parent().unwrap_or(repo_root);
+        let parent = parent_dir.to_string_lossy().to_string();
+        let parent_slug = crate::util::path_slug(parent_dir);
+        let id = crate::repo::repo_id(repo_root, repo_name);
         let root_tpl = std::env::var("CLOVE_CLONE_ROOT")
             .ok()
             .or_else(|| pick(&layers, |l| l.clone_root.clone()))
             .unwrap_or_else(|| "{repo_parent}/{repo}.clove".into());
-        let clone_root = expand(&root_tpl, &[("repo", repo_name), ("repo_parent", &parent)]);
+        let clone_root = expand(
+            &root_tpl,
+            &[
+                ("repo_parent_slug", &parent_slug),
+                ("repo_parent", &parent),
+                ("repo_id", &id),
+                ("repo", repo_name),
+            ],
+        );
 
         let mut env = BTreeMap::new();
         for l in &layers {
@@ -526,14 +846,16 @@ impl Config {
         let nested_installs =
             pick(&layers, |l| l.nested_installs).map_or(detect::DEFAULT_NESTED_INSTALLS, |n| n as usize);
         let configured = layers.iter().rev().find(|l| !l.steps.is_empty());
-        let (mut steps, steps_detected) = match configured {
-            Some(l) => (l.steps.clone(), false),
-            None if detect_on => (detect::steps(repo_root, nested_installs), true),
-            None => (vec![], false),
+        let (steps, steps_detected, nested) = match configured {
+            Some(l) => (l.steps.clone(), false, Default::default()),
+            None if detect_on => {
+                let d = detect::detect(repo_root, nested_installs);
+                (d.steps, true, d.plan)
+            }
+            None => (vec![], false, Default::default()),
         };
-        for l in &layers {
-            steps.extend(l.add_steps.iter().cloned());
-        }
+        let (mut steps, step_origins) = merge_steps(steps, steps_detected, &layers);
+        let step_overlaps = overlaps(&steps, &step_origins);
         for s in &mut steps {
             if s.tool.is_none() {
                 s.tool = crate::toolchains::infer(s).map(str::to_string);
@@ -551,8 +873,11 @@ impl Config {
             exec: detect::resolve_exec(exec, repo_root),
             env,
             steps,
+            step_origins,
+            step_overlaps,
             steps_detected,
             nested_installs,
+            nested,
             copy: pick(&layers, |l| l.copy.clone()),
             refresh: RefreshPolicy {
                 auto: pick(&layers, |l| l.refresh.as_ref().and_then(|r| r.auto)).unwrap_or(true),
@@ -565,6 +890,15 @@ impl Config {
             prune: PrunePolicy {
                 auto: pick(&layers, |l| l.prune.as_ref().and_then(|p| p.auto)).unwrap_or(false),
             },
+            trash: TrashPolicy {
+                keep_secs: match pick(&layers, |l| l.trash.as_ref().and_then(|t| t.keep.clone())) {
+                    Some(d) => parse_duration(&d)?,
+                    None => 86_400,
+                },
+                min_free: pick(&layers, |l| l.trash.as_ref().and_then(|t| t.min_free.clone()))
+                    .map(|s| parse_min_free(&s))
+                    .transpose()?,
+            },
             update: UpdatePolicy {
                 strategy: pick(&layers, |l| l.update.as_ref().and_then(|u| u.strategy)).unwrap_or_default(),
                 resolver: match pick(&layers, |l| l.update.as_ref().and_then(|u| u.resolver.clone())) {
@@ -575,6 +909,17 @@ impl Config {
             },
             sources,
         })
+    }
+
+    /// A step detection made for a nested project, with the repo's own command:
+    /// its warm failing leaves that project out of the golden image instead of
+    /// failing the build. One dead project in a monorepo shouldn't hold every
+    /// clone back.
+    pub fn best_effort(&self, i: usize) -> bool {
+        match (self.steps.get(i), self.step_origins.get(i)) {
+            (Some(s), Some(o)) => best_effort(s, *o),
+            _ => false,
+        }
     }
 
     /// TOML for a `.clove.toml` that pins the current (possibly detected) steps.
@@ -685,6 +1030,154 @@ mod layer_tests {
         assert_eq!(tools, [Some("pnpm"), None]);
         assert!(c.steps_detected);
         assert_eq!(c.sources.len(), 3);
+        assert_eq!(c.step_origins, [StepOrigin::Detected, StepOrigin::Added]);
+
+        // Two repos named `app` get distinct clone roots.
+        let other = d.path().join("other/app");
+        std::fs::create_dir_all(&other).unwrap();
+        let tpl = "/c/{repo_parent_slug}-{repo}|{repo_id}";
+        std::fs::write(other.join(REPO_FILE), format!("clone_root = \"{tpl}\"\n")).unwrap();
+        std::fs::write(
+            repo.join(REPO_FILE),
+            format!("base = \"origin/dev\"\nclone_root = \"{tpl}\"\n"),
+        )
+        .unwrap();
+        let a = Config::load(&repo, "app", || "HEAD".into()).unwrap().clone_root;
+        let b = Config::load(&other, "app", || "HEAD".into()).unwrap().clone_root;
+        let (a, b) = (a.to_string_lossy(), b.to_string_lossy());
+        assert_ne!(a, b);
+        assert!(b.contains("-other-app|app-"), "{b}");
+        assert!(a.ends_with(&crate::repo::repo_id(&repo, "app")), "{a}");
+    }
+
+    #[test]
+    fn an_add_step_named_like_a_step_replaces_it_in_place() {
+        let step = |name: &str, warm: &str| Step {
+            name: name.into(),
+            warm: Some(warm.into()),
+            ..Default::default()
+        };
+        let detected = vec![
+            step("mix", "mix deps.get"),
+            step("bun-assets", "cd assets && bun install"),
+        ];
+        let team = FileConfig {
+            add_steps: vec![
+                step("bun-assets", "cd assets && bun install --frozen-lockfile"),
+                step("services", "docker compose up -d"),
+            ],
+            ..Default::default()
+        };
+        let you = FileConfig {
+            add_steps: vec![step("services", "true")],
+            ..Default::default()
+        };
+        let (steps, origins) = merge_steps(detected.clone(), true, &[team, you]);
+        let got: Vec<(&str, &str)> = steps
+            .iter()
+            .map(|s| (s.name.as_str(), s.warm.as_deref().unwrap()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("mix", "mix deps.get"),
+                ("bun-assets", "cd assets && bun install --frozen-lockfile"),
+                ("services", "true"),
+            ]
+        );
+        use StepOrigin::*;
+        assert_eq!(origins, [Detected, Overrides, Overrides]);
+        let (_, origins) = merge_steps(detected, false, &[]);
+        assert_eq!(origins, [Configured, Configured]);
+    }
+
+    #[test]
+    fn only_detected_nested_steps_are_best_effort() {
+        let step = |warm: &str| Step {
+            name: "x".into(),
+            warm: Some(warm.into()),
+            ..Default::default()
+        };
+        let nested = step("cd apps/web && pnpm install --frozen-lockfile");
+        use StepOrigin::*;
+        assert!(best_effort(&nested, Detected));
+        assert!(
+            !best_effort(&step("pnpm install --frozen-lockfile"), Detected),
+            "root"
+        );
+        for o in [Configured, Added, Overrides] {
+            assert!(!best_effort(&nested, o), "{o:?}");
+        }
+    }
+
+    #[test]
+    fn an_added_step_under_another_name_for_a_detected_project_is_flagged() {
+        let step = |name: &str, warm: &str, tool: Option<&str>| Step {
+            name: name.into(),
+            warm: Some(warm.into()),
+            tool: tool.map(Into::into),
+            ..Default::default()
+        };
+        let detected = vec![
+            step("pnpm", "pnpm install --frozen-lockfile", Some("pnpm")),
+            step(
+                "pnpm-packages-scylladb-manager-ui-web",
+                "cd packages/scylladb/manager-ui/web && pnpm install --frozen-lockfile",
+                Some("pnpm"),
+            ),
+        ];
+        let you = FileConfig {
+            add_steps: vec![
+                step(
+                    "pnpm-scylladb-manager-ui-web",
+                    "cd packages/scylladb/manager-ui/web && pnpm install --ignore-workspace --frozen-lockfile",
+                    None,
+                ),
+                step(
+                    "backboard-prisma",
+                    "cd packages/backboard && pnpm run generate:prisma",
+                    None,
+                ),
+                step("pnpm", "pnpm install", None),
+            ],
+            ..Default::default()
+        };
+        let (steps, origins) = merge_steps(detected, true, &[you]);
+        assert_eq!(
+            overlaps(&steps, &origins),
+            [StepOverlap {
+                step: "pnpm-scylladb-manager-ui-web".into(),
+                detected: "pnpm-packages-scylladb-manager-ui-web".into(),
+                dir: "packages/scylladb/manager-ui/web".into(),
+            }],
+            "the same name overrides; another dir is no overlap"
+        );
+    }
+}
+
+#[cfg(test)]
+mod min_free_tests {
+    use super::*;
+
+    #[test]
+    fn parses_sizes_shares_and_zero() {
+        assert_eq!(parse_min_free("50G").unwrap(), MinFree::Bytes(50 << 30));
+        assert_eq!(parse_min_free(" 50GiB ").unwrap(), MinFree::Bytes(50 << 30));
+        assert_eq!(parse_min_free("512m").unwrap(), MinFree::Bytes(512 << 20));
+        assert_eq!(parse_min_free("10%").unwrap(), MinFree::Percent(10));
+        assert_eq!(parse_min_free("0").unwrap(), MinFree::Bytes(0));
+        assert_eq!(parse_min_free("0%").unwrap(), MinFree::Percent(0));
+        for bad in ["", "big", "50", "50X", "-1G", "101%", "x%", "99999999999T"] {
+            let e = parse_min_free(bad).unwrap_err().to_string();
+            assert!(e.contains("free space"), "{bad}: {e}");
+        }
+    }
+
+    #[test]
+    fn shows_what_it_parsed() {
+        for s in ["50G", "512M", "1T", "10%", "0", "1536M"] {
+            assert_eq!(parse_min_free(s).unwrap().show(), s);
+        }
     }
 }
 
@@ -726,9 +1219,16 @@ mod schema_tests {
             }),
             nested_installs: Some(4),
             prune: Some(PruneFile { auto: Some(true) }),
+            trash: Some(TrashFile {
+                keep: Some("7d".into()),
+                min_free: Some("20G".into()),
+            }),
             update: Some(UpdateFile {
                 strategy: Some(crate::update::Strategy::Merge),
                 resolver: Some("claude".into()),
+            }),
+            agents: Some(AgentsFile {
+                auto_update: Some(false),
             }),
             steps: vec![Step::default()],
             add_steps: vec![Step::default()],
@@ -747,6 +1247,33 @@ mod schema_tests {
                 keys.iter().any(|k| k == f.key),
                 "descriptor {:?} is not a FileConfig key",
                 f.key
+            );
+        }
+    }
+
+    #[test]
+    fn every_step_key_has_a_descriptor() {
+        let full = Step {
+            name: "n".into(),
+            warm: Some("w".into()),
+            setup: Some("s".into()),
+            teardown: Some("t".into()),
+            watch: vec!["x".into()],
+            wrap: false,
+            env: [("A".to_string(), "1".to_string())].into(),
+            tool: Some("pnpm".into()),
+        };
+        let keys: Vec<String> = toml::Table::try_from(&full).unwrap().keys().cloned().collect();
+        let described: Vec<String> = STEP_FIELDS.iter().map(|f| f.key.to_string()).collect();
+        assert_eq!(
+            keys.len(),
+            described.len(),
+            "{keys:?} vs STEP_FIELDS {described:?}"
+        );
+        for k in &keys {
+            assert!(
+                described.contains(k),
+                "Step key {k:?} has no descriptor in STEP_FIELDS"
             );
         }
     }

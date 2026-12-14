@@ -523,6 +523,11 @@ impl Index {
     /// The saved index, brought up to date: new files read, grown ones from
     /// where they stopped, gone or old ones dropped. Saved when it changed.
     pub fn refresh(env: &Env) -> Result<(Self, Refreshed)> {
+        Self::refresh_with(env, 12)
+    }
+
+    /// [`Index::refresh`] reading new logs on at most `threads` threads.
+    pub fn refresh_with(env: &Env, threads: usize) -> Result<(Self, Refreshed)> {
         let t = Instant::now();
         let roots: Vec<String> = env
             .roots
@@ -567,7 +572,7 @@ impl Index {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let threads = std::thread::available_parallelism()
             .map_or(4, |n| n.get())
-            .min(12);
+            .min(threads.max(1));
         let results: Vec<(String, Entry)> = std::thread::scope(|sc| {
             let hs: Vec<_> = (0..threads.min(work.len().max(1)))
                 .map(|_| {
@@ -941,7 +946,7 @@ impl Clove {
         for n in self.clone_names()? {
             if let Some(m) = self.clone_meta(&n)? {
                 out.push(CloneRef {
-                    dir: self.clone_mount(&n),
+                    dir: m.mount.clone(),
                     name: n,
                     branch: m.branch,
                     created_at: m.created_at,

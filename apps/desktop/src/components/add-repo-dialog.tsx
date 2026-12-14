@@ -11,6 +11,7 @@ import { isMac } from "@/lib/platform";
 import { useInitPreview, useRepoCandidates, useRepos } from "@/lib/queries";
 import type { InitPreview } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
+import { NestedNotes } from "./nested-notes";
 import { OpCard, StatusIcon } from "./ops-panel";
 import { Shortcut } from "./shortcut";
 
@@ -30,7 +31,8 @@ export function AddRepoDialog() {
     <Dialog open={addRepo} onOpenChange={(o) => !o && setUi({ addRepo: false })}>
       <DialogContent
         showCloseButton={false}
-        className="top-[14%] max-w-[560px] translate-y-0 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[560px]"
+        width="lg"
+        className="top-[14%] max-h-[calc(86dvh-1rem)] translate-y-0 gap-0 p-0"
       >
         <DialogTitle className="sr-only">Add repository</DialogTitle>
         <DialogDescription className="sr-only">
@@ -248,13 +250,11 @@ function PreviewDetails({ p }: { p: InitPreview }) {
             {p.steps_detected ? "detected from the repo's files" : "from .clove.toml"}
           </div>
         </dd>
-        {p.nested_skipped.length > 0 && (
+        {p.nested_notes.length > 0 && (
           <>
-            <dt className="text-muted-foreground">Not warmed</dt>
+            <dt className="text-muted-foreground">Nested</dt>
             <dd className="text-muted-foreground">
-              {p.nested_skipped.length} nested projects (too many to build by default):{" "}
-              <span className="font-mono text-[11.5px]">{p.nested_skipped.slice(0, 6).join(", ")}</span>
-              {p.nested_skipped.length > 6 && ` and ${p.nested_skipped.length - 6} more`}
+              <NestedNotes notes={p.nested_notes} />
             </dd>
           </>
         )}

@@ -96,6 +96,7 @@ impl Env {
             .env("CLOVE_SERVICE_DRY_RUN", "1")
             .env("CLOVE_NO_UPDATE_CHECK", "1")
             .env("CLOVE_NO_AUTO_REFRESH", "1")
+            .env("CLOVE_NO_DISK_PRESSURE", "1")
             .envs(git_env())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -125,7 +126,8 @@ fn filters(t: &Path) -> Vec<(String, String)> {
         (regex_escape(&plain), "[TMP]".into()),
         (r"\b[0-9a-f]{40}\b".into(), "[SHA]".into()),
         (
-            r#""(\w*_ms|ms|\w*_at|at|\w*_bytes|age_secs|pid|\w*_secs|active|mtime)": -?[0-9.e+-]+"#.into(),
+            r#""(\w*_ms|ms|\w*_at|at|\w*_bytes|bytes|age_secs|pid|\w*_secs|active|mtime)": -?[0-9.e+-]+"#
+                .into(),
             r#""$1": [N]"#.into(),
         ),
         (r"\b\d+(\.\d+)?(ms|s)\b".into(), "[T]".into()),
@@ -419,6 +421,15 @@ fn every_command_output() {
     shot!(e, "unmount_all_json", r, &["unmount", "--json"]);
     shot!(e, "deinit_with_clones_json", r, &["deinit", "--json"]);
     shot!(e, "rm_all_json", r, &["rm", "--all", "--force", "--json"]);
+    shot!(e, "deinit_with_trash_json", r, &["deinit", "--json"]);
+    shot!(
+        e,
+        "trash_empty_json",
+        r,
+        &[
+            "trash", "empty", "feat-a", "feat-a-x", "feat-a-y", "feat-d", "--json"
+        ]
+    );
     shot!(e, "deinit_json", r, &["deinit", "--json"]);
     shot!(e, "ls_after_deinit", r, &["ls"]);
 }

@@ -16,7 +16,7 @@ import { useCloneActions } from "@/hooks/use-clone-actions";
 import { type CloneAction, type CloneActionId, pick } from "@/lib/clone-actions";
 import { startOp } from "@/lib/ops";
 import { APP_LABELS, usePrefs } from "@/lib/prefs";
-import { openIn, useSessions } from "@/lib/queries";
+import { openIn, useGroupColors, useSessions } from "@/lib/queries";
 import type { CloneInfo, RepoStatus } from "@/lib/types";
 import { setBulbs, setUi } from "@/lib/ui";
 
@@ -53,9 +53,10 @@ const RING: { id: CloneActionId | "bulb"; tone: string; more?: boolean }[] = [
   { id: "open-terminal", tone: TONE.terminal },
   { id: "open-editor", tone: TONE.open },
   { id: "sessions", tone: TONE.agents },
-  { id: "checkpoint", tone: TONE.time },
-  { id: "rewind", tone: TONE.time, more: true },
+  { id: "group", tone: TONE.neutral },
   { id: "fork", tone: TONE.grow },
+  { id: "checkpoint", tone: TONE.time, more: true },
+  { id: "rewind", tone: TONE.time, more: true },
   { id: "bulb", tone: TONE.grow, more: true },
   { id: "continue-update", tone: TONE.grow },
   { id: "update", tone: TONE.grow },
@@ -72,6 +73,7 @@ export function useRingActions(
   bulb?: { forks: number; open: boolean },
 ): RadialAction[] {
   const shared = useCloneActions(root, c);
+  const colors = useGroupColors(root);
   const links = useSessions(root).data?.[c.name] ?? [];
   const n = c.checkpoints ?? 0;
   const label = (a: CloneAction) => {
@@ -81,6 +83,7 @@ export function useRingActions(
         : `Agent sessions (${links.length})`;
     if (a.id === "rewind") return `Rewind… (${n} checkpoint${n === 1 ? "" : "s"})`;
     if (a.id === "fork") return "Fork (or ⌥-drag the clove)";
+    if (a.id === "group") return c.group ? `Move to group (g) · in ${c.group}` : "Move to group (g)";
     return a.label;
   };
   return RING.flatMap(({ id, tone, more }): RadialAction[] => {
@@ -97,7 +100,9 @@ export function useRingActions(
           ]
         : [];
     const a = pick(shared, id);
-    return a ? [{ label: label(a), icon: a.icon, tone, run: a.run, disabled: !a.enabled, more }] : [];
+    // Its group's colour, when it has one.
+    const own = id === "group" && c.group ? (colors.get(c.group) ?? tone) : tone;
+    return a ? [{ label: label(a), icon: a.icon, tone: own, run: a.run, disabled: !a.enabled, more }] : [];
   });
 }
 
@@ -357,8 +362,13 @@ export function CloneRadialMenu({
 export function ImageRadialMenu({
   status,
   refreshing,
+  refreshStep,
   ...place
-}: { status: RepoStatus; refreshing: boolean } & Placement) {
-  const title = status.golden ? `Bulb (golden image) · gen ${status.golden.generation}` : "Bulb (golden image)";
+}: { status: RepoStatus; refreshing: boolean; refreshStep?: string | null } & Placement) {
+  const title = refreshing
+    ? `Bulb (golden image) · refreshing${refreshStep ? ` · ${refreshStep}` : ""}`
+    : status.golden
+      ? `Bulb (golden image) · gen ${status.golden.generation}`
+      : "Bulb (golden image)";
   return <RadialMenu title={title} actions={useImageActions(status, refreshing)} {...place} />;
 }

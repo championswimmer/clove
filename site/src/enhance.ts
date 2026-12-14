@@ -1,6 +1,8 @@
 // Progressive enhancement for the prerendered page: copy buttons and the
 // reveal-on-enter animations. Without it, the page shows everything, still.
 
+import { benchTooltips } from "./bench/tooltip";
+
 function copyButtons() {
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
     if (!navigator.clipboard) continue;
@@ -123,10 +125,60 @@ function videoDialog() {
   });
 }
 
+/** The recorded CLI clips: loads the player the first time the frame comes
+ * into view, then swaps clips from the tabs. */
+function casts() {
+  const frame = document.querySelector<HTMLElement>("[data-casts]");
+  const screen = frame?.querySelector<HTMLElement>("[data-cast-screen]");
+  const tabs = frame?.querySelector<HTMLElement>("[data-cast-tabs]");
+  if (!frame || !screen || !tabs || !("IntersectionObserver" in window)) return;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const narrow = window.matchMedia("(max-width: 640px)").matches;
+
+  type Player = { dispose(): void };
+  let lib: Promise<typeof import("asciinema-player")> | undefined;
+  let player: Player | undefined;
+  const show = async (id: string) => {
+    lib ??= Promise.all([
+      import("asciinema-player"),
+      import("asciinema-player/dist/bundle/asciinema-player.css"),
+    ]).then(([m]) => m);
+    const { create } = await lib;
+    player?.dispose();
+    screen.replaceChildren();
+    player = create(`/casts/${id}.cast`, screen, {
+      autoPlay: !still,
+      loop: !still,
+      idleTimeLimit: 2,
+      // On a phone, 100 columns fit to width are unreadable: keep the text
+      // size and scroll sideways instead.
+      fit: narrow ? false : "width",
+      terminalFontSize: "12px",
+      theme: "clove",
+      terminalFontFamily: "var(--font-mono)",
+      poster: still ? "npt:0:6" : undefined,
+    });
+    for (const b of tabs.querySelectorAll<HTMLButtonElement>("[data-cast]"))
+      b.setAttribute("aria-pressed", String(b.dataset.cast === id));
+  };
+
+  tabs.hidden = false;
+  for (const b of tabs.querySelectorAll<HTMLButtonElement>("[data-cast]"))
+    b.addEventListener("click", () => show(b.dataset.cast ?? "new"));
+  const io = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    show("new");
+  });
+  io.observe(frame);
+}
+
 export function enhance() {
   videoDialog();
+  casts();
   tocSpy();
   copyButtons();
   reveals();
   navState();
+  benchTooltips();
 }

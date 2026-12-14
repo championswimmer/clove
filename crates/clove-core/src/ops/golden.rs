@@ -1,6 +1,8 @@
 //! The golden image: init, refresh (a new generation swapped in at the end),
 //! fetching the base, and deinit.
 
+use super::inflight::{Cancel, Held, REFRESH_LOCK, cancelled, is_cancelled};
+use super::progress::UNCHANGED_SINCE;
 use super::registration::admin_name_of;
 use super::setup::step_hash;
 use crate::backend::{self, Backend, Store};
@@ -36,38 +38,43 @@ impl Drop for GoldenGuard {
 }
 
 impl Clove {
+    /// The refresh lock, waiting quietly: deinit only.
     fn refresh_lock(&self) -> Result<FileLock> {
         std::fs::create_dir_all(&self.state)?;
-        let path = self.state.join("refresh.lock");
-        let lock = FileLock::acquire(&path)?;
-        let _ = std::fs::write(&path, std::process::id().to_string());
+        let lock = FileLock::acquire(&self.state.join(REFRESH_LOCK))?;
+        lock.note_holder();
         Ok(lock)
-    }
-
-    /// Pid of the process refreshing the golden image right now, if any.
-    pub fn refreshing(&self) -> Option<u32> {
-        let path = self.state.join("refresh.lock");
-        if !path.exists() {
-            return None;
-        }
-        match FileLock::try_acquire(&path) {
-            Ok(_) => None,
-            Err(_) => std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|s| s.trim().parse().ok())
-                .or(Some(0)),
-        }
     }
 
     /// Builds the golden image: a checkout of `base` with every warm step run.
     pub fn init(&self, r: &dyn Reporter) -> Result<GoldenMeta> {
-        let _refresh = self.refresh_lock()?;
+        let had = self.current_generation()?.is_some();
+        let held = self.hold_refresh(r)?;
+        let res = self.init_held(&held, had, &held.reporter(r));
+        held.ended(&res);
+        res
+    }
+
+    fn init_held(&self, held: &Held, had: bool, r: &dyn Reporter) -> Result<GoldenMeta> {
+        if held.waited_since.is_some()
+            && !had
+            && let Some(meta) = self.golden_meta()?
+        {
+            r.event(Event::Info {
+                message: format!(
+                    "the other process built the golden image (gen {})",
+                    meta.generation
+                ),
+            });
+            return Ok(meta);
+        }
         if self.current_generation()?.is_some() {
             bail!(
                 "{} already has a golden image; use `clove refresh` to update it",
                 self.name
             );
         }
+        held.plan(&self.planned_steps(&["create image", "mount"]));
         let backend = Backend::detect()?;
         let store = backend.store()?;
         let mut timings = vec![];
@@ -144,12 +151,16 @@ impl Clove {
         };
         self.save_record(&record)?;
 
-        let meta = self.warm_and_snapshot(r, &mut timings, generation, &gen_dir, &wt, None)?;
+        let meta = self
+            .warm_and_snapshot(r, &mut timings, generation, &wt, None, &held.cancel)
+            .inspect_err(|e| self.after_cancel(e, held))
+            .map_err(|e| self.cancel_message(e, None))?;
         timed(r, &mut timings, "unmount", || {
             self.unmount_golden(r, store, generation)
         })?;
         guard.armed = false;
         self.set_current_generation(generation)?;
+        self.clear_cancelled();
         Ok(GoldenMeta { timings, ..meta })
     }
 
@@ -163,9 +174,46 @@ impl Clove {
     /// Like [`refresh`](Self::refresh). Warm steps whose `watch` paths did not
     /// change since the previous golden commit are skipped unless `full`.
     pub fn refresh_with(&self, opts: &RefreshOptions, r: &dyn Reporter) -> Result<GoldenMeta> {
-        let _refresh = self.refresh_lock()?;
+        let before = self.current_generation()?;
+        let held = self.hold_refresh(r)?;
+        let res = self.refresh_held(&held, opts, before, &held.reporter(r));
+        held.ended(&res);
+        res
+    }
+
+    fn refresh_held(
+        &self,
+        held: &Held,
+        opts: &RefreshOptions,
+        before: Option<u32>,
+        r: &dyn Reporter,
+    ) -> Result<GoldenMeta> {
         let record = self.require_record()?;
         let prev = self.golden_meta()?;
+        // Followed another refresh: when it left the image fresh, that is
+        // what this one would have built.
+        if let (Some(since), Some(meta)) = (held.waited_since, &prev)
+            && !opts.full
+            && before != Some(meta.generation)
+            && self.freshness()?.is_some_and(|f| !f.stale)
+        {
+            r.event(Event::Info {
+                message: format!(
+                    "the other refresh built gen {}, which is fresh: nothing left to do",
+                    meta.generation
+                ),
+            });
+            let waited = crate::util::now_unix().saturating_sub(since);
+            return Ok(GoldenMeta {
+                timings: vec![Timing {
+                    step: super::WAIT_STEP.into(),
+                    ms: waited as f64 * 1000.0,
+                }],
+                ..meta.clone()
+            });
+        }
+        let cancel = &held.cancel;
+        held.plan(&self.planned_steps(&["clone golden", "mount"]));
         let cur = self
             .current_generation()?
             .context("golden image missing; run `clove init`")?;
@@ -184,6 +232,7 @@ impl Clove {
             timed(r, &mut timings, "clone golden", || {
                 store.golden_derive(&self.layout(), cur, next)
             })?;
+            cancel.check()?;
             timed(r, &mut timings, "mount", || {
                 store.golden_attach(&self.layout(), next)
             })?;
@@ -194,6 +243,7 @@ impl Clove {
             };
             self.restore_golden_admin(&record.golden_admin, &wt, &cur_dir)?;
             self.fetch_base(r, &mut timings, &self.config.base, Some(self.config.fetch))?;
+            cancel.check()?;
             timed(r, &mut timings, "checkout", || {
                 git::run_ok(
                     &wt,
@@ -201,7 +251,7 @@ impl Clove {
                 )
             })?;
             let prev = if opts.full { None } else { prev.as_ref() };
-            let meta = self.warm_and_snapshot(r, &mut timings, next, &next_dir, &wt, prev)?;
+            let meta = self.warm_and_snapshot(r, &mut timings, next, &wt, prev, cancel)?;
             timed(r, &mut timings, "unmount", || self.unmount_golden(r, store, next))?;
             guard.armed = false;
             Ok(meta)
@@ -209,19 +259,63 @@ impl Clove {
 
         match result {
             Ok(meta) => {
-                let _lock = self.lock()?;
-                self.set_current_generation(next)?;
-                // Clones are independent files; old generations can go right away.
+                {
+                    let _lock = self.lock()?;
+                    self.set_current_generation(next)?;
+                }
+                // Clones are independent files, and `new` only reads the
+                // current generation: old ones can go, outside the lock.
                 self.prune_generations(store, next);
+                self.clear_cancelled();
                 Ok(GoldenMeta { timings, ..meta })
             }
             Err(e) => {
                 let _ = store.golden_drop(&self.layout(), next);
                 let _ = std::fs::remove_dir_all(&next_dir);
                 let _ = self.restore_golden_admin(&record.golden_admin, &wt, &cur_dir);
-                Err(e)
+                self.after_cancel(&e, held);
+                Err(self.cancel_message(e, Some(cur)))
             }
         }
+    }
+
+    /// The steps a build runs, in order, after its image steps (`first`).
+    fn planned_steps(&self, first: &[&str]) -> Vec<String> {
+        let mut v: Vec<String> = first.iter().map(|s| s.to_string()).collect();
+        if self.config.fetch && git::split_remote_ref(&self.root, &self.config.base).is_some() {
+            v.push("fetch".into());
+        }
+        v.push("checkout".into());
+        if !self.resolve_copy().is_empty() {
+            v.push("copy files".into());
+        }
+        v.extend(
+            self.config
+                .steps
+                .iter()
+                .filter(|s| s.warm.is_some())
+                .map(|s| format!("warm {}", s.name)),
+        );
+        v.extend(["index".into(), "unmount".into()]);
+        v
+    }
+
+    /// A build stopped on request: remember it, so auto refresh doesn't
+    /// start the same one again before the base moves.
+    fn after_cancel(&self, e: &anyhow::Error, held: &Held) {
+        if is_cancelled(e) && held.cancel.by_user() {
+            self.note_cancelled();
+        }
+    }
+
+    fn cancel_message(&self, e: anyhow::Error, cur: Option<u32>) -> anyhow::Error {
+        if !is_cancelled(&e) {
+            return e;
+        }
+        cancelled(match cur {
+            Some(g) => format!("refresh cancelled: the golden image stays at gen {g}"),
+            None => "cancelled: no golden image was built".into(),
+        })
     }
 
     /// Unmounts (or seals) the golden volume, stopping daemons the warm steps left behind.
@@ -262,10 +356,11 @@ impl Clove {
         r: &dyn Reporter,
         timings: &mut Vec<Timing>,
         generation: u32,
-        gen_dir: &Path,
         wt: &Path,
         prev: Option<&GoldenMeta>,
+        cancel: &Cancel,
     ) -> Result<GoldenMeta> {
+        let gen_dir = &self.golden_gen_dir(generation);
         let mut env = self.step_env(wt, "golden");
         // git run by the steps themselves: no fsmonitor daemon in the image.
         if !env.contains_key("GIT_CONFIG_COUNT") {
@@ -280,28 +375,31 @@ impl Clove {
             })?;
         }
         let mut hashes = BTreeMap::new();
-        for step in &self.config.steps {
+        let mut failed = vec![];
+        for (i, step) in self.config.steps.iter().enumerate() {
             let hash = step_hash(step);
             hashes.insert(step.name.clone(), hash.clone());
             let Some(cmd) = &step.warm else { continue };
+            cancel.check()?;
             let label = format!("warm {}", step.name);
             // Skip a step when its definition and its watched inputs are unchanged
             // since the previous golden image, whose output this clone carries.
             if let Some(p) = prev
                 && !step.watch.is_empty()
                 && p.step_hashes.get(&step.name) == Some(&hash)
+                && !p.failed_steps.contains(&step.name)
             {
                 let mut args = vec!["diff", "--quiet", p.commit.as_str(), "HEAD", "--"];
                 args.extend(step.watch.iter().map(String::as_str));
                 if git::ok(wt, &args) {
                     r.event(Event::Skip {
                         step: label,
-                        reason: format!("unchanged since gen {}", p.generation),
+                        reason: format!("{UNCHANGED_SINCE}{}", p.generation),
                     });
                     continue;
                 }
             }
-            timed(r, timings, &label, || {
+            let res = timed(r, timings, &label, || {
                 run_step(
                     r,
                     StepRun {
@@ -312,10 +410,24 @@ impl Clove {
                         step,
                         env: &env,
                         log: &self.logs_dir().join(format!("golden-{}.log", step.name)),
+                        cancel: Some(&cancel.as_fn()),
                     },
                 )
-            })?;
+            });
+            match res {
+                Err(e) if self.config.best_effort(i) && !is_cancelled(&e) => {
+                    r.event(Event::Warn {
+                        message: format!(
+                            "{e:#}\n{} is a detected nested project: the golden image is built without it",
+                            step.name
+                        ),
+                    });
+                    failed.push(step.name.clone());
+                }
+                res => res?,
+            }
         }
+        cancel.check()?;
         // Stat data in the index must match the image so clones skip the rehash.
         timed(r, timings, "index", || {
             let _ = git::out(wt, &["update-index", "-q", "--refresh"]);
@@ -342,6 +454,7 @@ impl Clove {
             dirty,
             step_hashes: hashes,
             copied,
+            failed_steps: failed,
         };
         write_json(&gen_dir.join("meta.json"), &meta)?;
         self.record_golden(&meta);
@@ -405,10 +518,20 @@ impl Clove {
     pub fn deinit(&self, r: &dyn Reporter) -> Result<()> {
         let _refresh = self.refresh_lock()?;
         if !self.clone_names()?.is_empty() {
-            bail!("remove the clones first (`clove ls`), or `clove rm --all`");
+            bail!(
+                "remove the clones first (`clove ls`), or `clove deinit --all`: removes them, empties the trash and deinits"
+            );
+        }
+        let trashed = self.trash_entries().len();
+        if trashed > 0 {
+            bail!(
+                "the trash holds {trashed} removed clone{}; `clove trash empty` deletes them for good, or `clove deinit --all` does it all",
+                if trashed == 1 { "" } else { "s" }
+            );
         }
         let mut t = vec![];
         let store = self.store()?;
+        self.drop_trash_git();
         timed(r, &mut t, "delete golden", || {
             // A mounted spare lives in the state folder, which goes next.
             self.discard_spare(false)?;

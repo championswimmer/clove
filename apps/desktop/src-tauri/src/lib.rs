@@ -1,5 +1,6 @@
+pub mod app_icon;
 pub mod commands;
-pub mod ops;
+pub mod remote;
 pub mod upgrade;
 
 use std::sync::Mutex;
@@ -106,36 +107,6 @@ fn quit(app: AppHandle) {
     app.exit(0);
 }
 
-/// Emits `repos-changed` when a known repo changes on disk (clones added or
-/// removed by any tool, golden refreshes, fetches, PR checks), so windows
-/// refetch at once and otherwise poll slowly. Targets are resynced after each
-/// change and every 15s, to pick up new repos and clones.
-fn watch_repos(app: AppHandle) {
-    let (tx, rx) = std::sync::mpsc::channel::<bool>();
-    let emitter = app.clone();
-    let Ok(watcher) = clove_core::watch::Watcher::new(move |c| {
-        // Edits in a working tree only touch clone and worktree lists.
-        let _ = emitter.emit("repos-changed", serde_json::json!({ "treesOnly": c.trees_only }));
-        let _ = tx.send(c.trees_only);
-    }) else {
-        return;
-    };
-    std::thread::spawn(move || {
-        let mut resync = true;
-        loop {
-            if resync {
-                watcher.sync(clove_core::watch::all_targets());
-            }
-            match rx.recv_timeout(Duration::from_secs(15)) {
-                // Edits in a tree add nothing to watch.
-                Ok(trees_only) => resync = !trees_only,
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => resync = true,
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
-            }
-        }
-    });
-}
-
 /// Opened from Finder or a Linux app launcher, the app gets the session's bare
 /// PATH, so steps can't find pnpm, direnv or nix, and the service would be
 /// installed with that PATH. Take PATH from the login shell instead, as a
@@ -201,58 +172,24 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_positioner::init())
         .manage(PopoverState(Mutex::new(None)))
+        .manage(commands::Active::default())
+        .manage(remote::Connections::default())
         .invoke_handler(tauri::generate_handler![
-            commands::repos,
-            commands::repo_list,
-            commands::repo_status,
-            commands::forget_cache,
-            commands::clones,
-            commands::worktrees,
-            commands::refs,
-            commands::doctor_machine,
-            commands::doctor_repo,
-            commands::gc,
-            commands::mount_clone,
-            commands::unmount_clone,
-            commands::rename_clone,
-            commands::discover,
-            commands::repo_candidates,
-            commands::init_preview,
+            commands::call,
+            commands::machines,
+            commands::machine_save,
+            commands::machine_remove,
+            commands::machine_connect,
+            commands::machine_install,
+            commands::set_active_machine,
             commands::installed_apps,
+            commands::app_icon,
             commands::open_in,
             commands::open_url,
             commands::copy_text,
             commands::resolve_in_terminal,
-            commands::repo_config,
             commands::edit_config,
-            commands::config_set,
-            commands::service_status,
-            commands::service_set,
-            commands::agents_status,
-            commands::agents_set,
-            commands::history,
-            commands::stats,
-            commands::prs,
-            commands::check_prs,
-            commands::branch_candidates,
-            commands::cleanup,
-            commands::clone_diff,
-            commands::clone_file,
-            commands::list_checkpoints,
-            commands::checkpoint_clone,
-            commands::drop_checkpoint,
-            commands::clone_processes,
-            commands::stop_processes,
-            commands::session_sources,
-            commands::clone_sessions,
-            commands::session_conversation,
-            commands::session_paths,
-            commands::session_watch,
-            commands::session_unwatch,
             commands::resume_session,
-            commands::shell_status,
-            commands::shell_install,
-            ops::start_op,
             upgrade::upgrade_status,
             upgrade::check_upgrade,
             upgrade::clear_upgrade_error,
@@ -265,7 +202,10 @@ pub fn run() {
             quit,
         ])
         .setup(|app| {
-            watch_repos(app.handle().clone());
+            clove_api::watch_repos(std::sync::Arc::new(commands::WindowSink {
+                app: app.handle().clone(),
+                machine: None,
+            }));
             let open = MenuItem::with_id(app, "open", "Open clove", true, None::<&str>)?;
             let quick = MenuItem::with_id(app, "quick", "Quick open…", true, None::<&str>)?;
             let updates = MenuItem::with_id(app, "check-updates", "Check for Updates…", true, None::<&str>)?;

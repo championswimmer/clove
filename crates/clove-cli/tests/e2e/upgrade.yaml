@@ -1,0 +1,86 @@
+about: >
+  upgrade drives Homebrew in order (tap, formula, then the app's cask on macOS) and
+  --check reads the latest release. brew, curl (GitHub) and pgrep are fakes that
+  log their arguments; the CLI runs from a copy in the fake Cellar.
+fixture: basic
+bin:
+  brew: |
+    #!/bin/sh
+    echo "brew $* auto_update=${HOMEBREW_NO_AUTO_UPDATE:-on}" >> ${tmp}/brew.log
+    case "$1 $2 $3" in
+      "--prefix  ") echo ${tmp}/brew ;;
+      "--repository "*) echo ${tmp}/brew/tap ;;
+      "list --cask --versions") echo "clove-app 99.0.0" ;;
+      "info --cask "*) echo '{"casks":[{"version":"99.0.0","installed":"98.0.0"}]}' ;;
+    esac
+  curl: |
+    #!/bin/sh
+    echo "curl $*" >> ${tmp}/curl.log
+    case " $* " in
+      *" -I "*) printf 'HTTP/2 302\r\nlocation: https://github.com/pierre-borckmans/clove/releases/tag/v99.0.0\r\n\r\n' ;;
+      *) printf 'HTTP/2 200\r\netag: "e1"\r\n\r\n{"tag_name":"v99.0.0","html_url":"https://example.invalid/v99","body":"notes"}' ;;
+    esac
+  pgrep: |
+    #!/bin/sh
+    exit 1
+steps:
+  - run: clove --version | cut -d' ' -f2
+    capture: { v: $stdout }
+  - name: dev and test runs never brew
+    run: clove upgrade --json
+    expect: { exit: 1, json: { error: "~CLOVE_NO_SERVICE" }, absent: ["${tmp}/brew.log"] }
+
+  - name: a CLI from outside Homebrew gets the download link
+    run: clove upgrade --json
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { exit: 1, json: { error: "~wasn't installed with Homebrew" } }
+  - run: clove upgrade --json
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { exit: 1, json: { error: "~download v99.0.0 from https://example.invalid/v99" } }
+
+  - name: --check asks the release page, then the API
+    run: clove upgrade --check --json
+    expect:
+      json: { current: "${v}", available: true, cli: manual, error: null, latest: { version: 99.0.0, url: "https://example.invalid/v99", notes: notes } }
+  - run: cat ${tmp}/curl.log
+    expect: { stdout: ["-I --max-time 10 -H User-Agent: clove-update-check https://github.com/pierre-borckmans/clove/releases/latest\ncurl -sS -L"] }
+
+  - name: a CLI in Homebrew's Cellar, with our tap a git checkout
+    sh: >
+      mkdir -p ${tmp}/brew/Cellar/clove/${v}/bin ${tmp}/brew/bin &&
+      cp "$(command -v clove)" ${tmp}/brew/Cellar/clove/${v}/bin/clove &&
+      ln -s ../Cellar/clove/${v}/bin/clove ${tmp}/brew/bin/clove &&
+      git clone -q ${origin} ${tmp}/brew/tap && rm -f ${tmp}/brew.log
+  - run: ${tmp}/brew/bin/clove upgrade --check
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { stderr: [clove v99.0.0 is available, "upgrade: clove upgrade"] }
+  - run: ${tmp}/brew/bin/clove upgrade --json
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { json: { from: "${v}", to: "${v}" } }
+
+  - name: Linux has no cask
+    os: [linux]
+    run: cat ${tmp}/brew.log
+    expect:
+      stdout:
+        - |
+          brew --prefix auto_update=on
+          brew --repository pierre-borckmans/tap auto_update=on
+          brew upgrade pierre-borckmans/tap/clove auto_update=1
+      not_stdout: [cask]
+  - name: macOS upgrades the app's cask after the formula
+    os: [macos]
+    run: cat ${tmp}/brew.log
+    expect:
+      stdout:
+        - |
+          brew --prefix auto_update=on
+          brew --repository pierre-borckmans/tap auto_update=on
+          brew upgrade pierre-borckmans/tap/clove auto_update=1
+          brew list --cask clove-app auto_update=1
+          brew upgrade --cask clove-app auto_update=1
+          brew list --cask --versions clove-app auto_update=1
+  - os: [macos]
+    run: ${tmp}/brew/bin/clove upgrade --json
+    env: { CLOVE_NO_SERVICE: "", CLOVE_SERVICE_DRY_RUN: "1" }
+    expect: { json: { app: true, app_pending: null } }

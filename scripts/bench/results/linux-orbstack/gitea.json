@@ -1,0 +1,1777 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "gitea",
+  "url": "https://github.com/go-gitea/gitea",
+  "commit": "439598a5d2ee12ef4da4dad45f237343cee434c3",
+  "why": "A Go server with a pnpm front end; `make build` compiles both.",
+  "toolchains": [
+    "go",
+    "pnpm",
+    "uv",
+    "make"
+  ],
+  "machine": {
+    "id": "linux-orbstack",
+    "target": "orb",
+    "os": "linux",
+    "arch": "aarch64",
+    "cpus": 15,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": null,
+    "mem_gb": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, kernel 7.2.12-orbstack-00394-gbecdd6130068"
+  },
+  "started_at": "2026-11-30T00:17:44+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.43.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": false,
+      "reason": "the spare is macOS only: on Linux a clone is a btrfs snapshot, with no mount to prepare"
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/var/tmp/clove-bench/gitea/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /var/tmp/clove-bench/gitea/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "git gtr version 3.1.0",
+      "config": "git config --local:\ngtr.worktrees.dir = /var/tmp/clove-bench/gitea/wt/gtr\ngtr.copy.includeDirs = .venv\ngtr.copy.includeDirs = node_modules\ngtr.hook.postCreate = sh /var/tmp/clove-bench/gitea/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/var/tmp/clove-bench/gitea/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /var/tmp/clove-bench/gitea/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 3.0355040529975668,
+    "main_setup_s": 39.76021374401171,
+    "main_setup_steps": {
+      "pnpm": 3.630000114440918,
+      "uv": 1.4110000133514404,
+      "go": 12.924000024795532,
+      "build": 21.7739999294281
+    },
+    "clove_init_s": 15.473882463062182,
+    "clove_init_disk_bytes": 1409794048,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 42.837629
+      },
+      {
+        "step": "mount",
+        "ms": 0.185334
+      },
+      {
+        "step": "checkout",
+        "ms": 159.371499
+      },
+      {
+        "step": "warm pnpm",
+        "ms": 1812.839784
+      },
+      {
+        "step": "warm uv",
+        "ms": 33.604375
+      },
+      {
+        "step": "warm go",
+        "ms": 24.918498
+      },
+      {
+        "step": "warm build",
+        "ms": 12916.377945
+      },
+      {
+        "step": "index",
+        "ms": 4.306855
+      },
+      {
+        "step": "unmount",
+        "ms": 256.719065
+      }
+    ],
+    "rift_init_s": 0.9501285050064325
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T00:18:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.453358358005062,
+      "create_s": 0.16104309004731476,
+      "setup_s": 13.292313391924836,
+      "disk_bytes": 638955520,
+      "du_bytes": 837595136,
+      "status_s": 0.007699287962168455,
+      "check_ok": true,
+      "check_s": 0.03075481904670596,
+      "rm_s": 0.3198557529831305,
+      "steps": {
+        "pnpm": 0.5130000114440918,
+        "uv": 0.019999980926513672,
+        "go": 0.03299999237060547,
+        "build": 12.710999965667725
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T00:19:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.08168532093986869,
+      "create_s": 0.08168273803312331,
+      "setup_s": null,
+      "disk_bytes": 1159168,
+      "du_bytes": 870113280,
+      "status_s": 0.017059750971384346,
+      "check_ok": true,
+      "check_s": 0.05306313908658922,
+      "rm_s": 0.03303507994860411,
+      "steps": {},
+      "clove": {
+        "total_ms": 68.70138200000001,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 10.397969
+          },
+          {
+            "step": "mount",
+            "ms": 0.514253
+          },
+          {
+            "step": "checkout",
+            "ms": 10.876054
+          },
+          {
+            "step": "move venvs",
+            "ms": 23.462325
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-0-clove/gitea"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T00:19:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.601912720012479,
+      "create_s": 13.601911720004864,
+      "setup_s": null,
+      "disk_bytes": 666701824,
+      "du_bytes": 870121472,
+      "status_s": 0.00776599592063576,
+      "check_ok": true,
+      "check_s": 0.033717833925038576,
+      "rm_s": 0.3379528009099886,
+      "steps": {
+        "pnpm": 0.09200000762939453,
+        "uv": 0.029999971389770508,
+        "go": 0.026000022888183594,
+        "build": 12.695000171661377
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T00:19:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.677901722025126,
+      "create_s": 13.677900514099747,
+      "setup_s": null,
+      "disk_bytes": 673861632,
+      "du_bytes": 870113280,
+      "status_s": 0.00811441510450095,
+      "check_ok": true,
+      "check_s": 0.03336716606281698,
+      "rm_s": 0.4836612739600241,
+      "steps": {
+        "pnpm": 0.16700005531311035,
+        "uv": 0.0280001163482666,
+        "go": 0.0280001163482666,
+        "build": 12.610000133514404
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T00:19:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.392410299973562,
+      "create_s": 13.392409092048183,
+      "setup_s": null,
+      "disk_bytes": 637767680,
+      "du_bytes": 837595136,
+      "status_s": 0.007778574014082551,
+      "check_ok": true,
+      "check_s": 0.03322343004401773,
+      "rm_s": 0.32335443107876927,
+      "steps": {
+        "pnpm": 0.5380001068115234,
+        "uv": 0.01699995994567871,
+        "go": 0.026000022888183594,
+        "build": 12.615000009536743
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T00:19:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.013082814984955,
+      "create_s": 0.016322485054843128,
+      "setup_s": 2.996758663095534,
+      "disk_bytes": 574517248,
+      "du_bytes": 872931328,
+      "status_s": 0.18701282097026706,
+      "check_ok": true,
+      "check_s": 0.05083967000246048,
+      "rm_s": 0.5550751480041072,
+      "steps": {
+        "pnpm": 2.0230000019073486,
+        "uv": 0.02700018882751465,
+        "go": 0.026000022888183594,
+        "build": 0.8999998569488525
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:20:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.09943891502916813,
+      "create_s": 0.09943766496144235,
+      "setup_s": null,
+      "disk_bytes": 1179648,
+      "du_bytes": 870113280,
+      "status_s": 0.02199150901287794,
+      "check_ok": true,
+      "check_s": 0.07933270605280995,
+      "rm_s": 0.03419518400914967,
+      "steps": {},
+      "clove": {
+        "total_ms": 81.095838,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 20.588002
+          },
+          {
+            "step": "mount",
+            "ms": 0.50746
+          },
+          {
+            "step": "checkout",
+            "ms": 8.945120000000001
+          },
+          {
+            "step": "move venvs",
+            "ms": 24.37656
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-1-clove/gitea"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:20:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.72733632195741,
+      "create_s": 13.727335155010223,
+      "setup_s": null,
+      "disk_bytes": 666521600,
+      "du_bytes": 870121472,
+      "status_s": 0.007532785064540803,
+      "check_ok": true,
+      "check_s": 0.029049927019514143,
+      "rm_s": 0.3534000179497525,
+      "steps": {
+        "pnpm": 0.10899996757507324,
+        "uv": 0.03099989891052246,
+        "go": 0.03399991989135742,
+        "build": 12.793999910354614
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:20:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.525242047035135,
+      "create_s": 13.525240006041713,
+      "setup_s": null,
+      "disk_bytes": 673796096,
+      "du_bytes": 870113280,
+      "status_s": 0.007796035963110626,
+      "check_ok": true,
+      "check_s": 0.04128827597014606,
+      "rm_s": 0.4856211750302464,
+      "steps": {
+        "pnpm": 0.10899996757507324,
+        "uv": 0.02700018882751465,
+        "go": 0.03399991989135742,
+        "build": 12.581000089645386
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:20:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.53429725591559,
+      "create_s": 13.534296173020266,
+      "setup_s": null,
+      "disk_bytes": 637759488,
+      "du_bytes": 837595136,
+      "status_s": 0.008552165003493428,
+      "check_ok": true,
+      "check_s": 0.03623250196687877,
+      "rm_s": 0.32014848897233605,
+      "steps": {
+        "pnpm": 0.5049998760223389,
+        "uv": 0.01699995994567871,
+        "go": 0.026000022888183594,
+        "build": 12.78499984741211
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:20:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.2081136649940163,
+      "create_s": 0.018736795987933874,
+      "setup_s": 3.1893748269649222,
+      "disk_bytes": 574111744,
+      "du_bytes": 872919040,
+      "status_s": 0.1872245779959485,
+      "check_ok": true,
+      "check_s": 0.05869373201858252,
+      "rm_s": 0.5401344699785113,
+      "steps": {
+        "pnpm": 2.2289998531341553,
+        "uv": 0.03399991989135742,
+        "go": 0.03099989891052246,
+        "build": 0.877000093460083
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:21:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.141008510952815,
+      "create_s": 0.17502268904354423,
+      "setup_s": 12.965983155067079,
+      "disk_bytes": 638263296,
+      "du_bytes": 837595136,
+      "status_s": 0.008049870026297867,
+      "check_ok": true,
+      "check_s": 0.03264781797770411,
+      "rm_s": 0.3153644659323618,
+      "steps": {
+        "pnpm": 0.5160000324249268,
+        "uv": 0.015000104904174805,
+        "go": 0.02500009536743164,
+        "build": 12.395999908447266
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:21:17+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.677114504040219,
+      "create_s": 13.677113587036729,
+      "setup_s": null,
+      "disk_bytes": 666378240,
+      "du_bytes": 870121472,
+      "status_s": 0.008031078963540494,
+      "check_ok": true,
+      "check_s": 0.030045390012674034,
+      "rm_s": 0.3404989580158144,
+      "steps": {
+        "pnpm": 0.07299995422363281,
+        "uv": 0.026000022888183594,
+        "go": 0.02200007438659668,
+        "build": 12.813999891281128
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:21:34+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.609582647914067,
+      "create_s": 13.609580938937142,
+      "setup_s": null,
+      "disk_bytes": 670015488,
+      "du_bytes": 870113280,
+      "status_s": 0.00754311797209084,
+      "check_ok": true,
+      "check_s": 0.03483091201633215,
+      "rm_s": 0.4857372159603983,
+      "steps": {
+        "pnpm": 0.1099998950958252,
+        "uv": 0.029999971389770508,
+        "go": 0.026000022888183594,
+        "build": 12.633000135421753
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:21:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.306902698939666,
+      "create_s": 13.3069013239583,
+      "setup_s": null,
+      "disk_bytes": 637661184,
+      "du_bytes": 837595136,
+      "status_s": 0.007426492986269295,
+      "check_ok": true,
+      "check_s": 0.031374437967315316,
+      "rm_s": 0.33508264110423625,
+      "steps": {
+        "pnpm": 0.5489997863769531,
+        "uv": 0.018000125885009766,
+        "go": 0.026000022888183594,
+        "build": 12.535000085830688
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:22:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.26205812394619,
+      "create_s": 0.02910017699468881,
+      "setup_s": 3.2329555719625205,
+      "disk_bytes": 574267392,
+      "du_bytes": 872943616,
+      "status_s": 0.18752086500171572,
+      "check_ok": true,
+      "check_s": 0.05926533089950681,
+      "rm_s": 0.5860291940625757,
+      "steps": {
+        "pnpm": 2.2690000534057617,
+        "uv": 0.026999950408935547,
+        "go": 0.023000001907348633,
+        "build": 0.8949999809265137
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:22:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.33947182400152,
+      "create_s": 0.18097792100161314,
+      "setup_s": 13.158492111018859,
+      "disk_bytes": 638238720,
+      "du_bytes": 837595136,
+      "status_s": 0.007485241047106683,
+      "check_ok": true,
+      "check_s": 0.035087030031718314,
+      "rm_s": 0.3212820009794086,
+      "steps": {
+        "pnpm": 0.5429999828338623,
+        "uv": 0.014999866485595703,
+        "go": 0.03099989891052246,
+        "build": 12.554999828338623
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:22:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.08716321806423366,
+      "create_s": 0.08716238499619067,
+      "setup_s": null,
+      "disk_bytes": 1175552,
+      "du_bytes": 870113280,
+      "status_s": 0.020241715013980865,
+      "check_ok": true,
+      "check_s": 0.07108118897303939,
+      "rm_s": 0.03456281905528158,
+      "steps": {},
+      "clove": {
+        "total_ms": 81.090275,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 10.664505
+          },
+          {
+            "step": "mount",
+            "ms": 0.371168
+          },
+          {
+            "step": "checkout",
+            "ms": 12.168387
+          },
+          {
+            "step": "move venvs",
+            "ms": 19.123001
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-2-clove/gitea"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:22:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.532474123989232,
+      "create_s": 13.53247262397781,
+      "setup_s": null,
+      "disk_bytes": 669773824,
+      "du_bytes": 870113280,
+      "status_s": 0.007621533004567027,
+      "check_ok": true,
+      "check_s": 0.029369420954026282,
+      "rm_s": 0.4763250189134851,
+      "steps": {
+        "pnpm": 0.08800005912780762,
+        "uv": 0.02499985694885254,
+        "go": 0.03099989891052246,
+        "build": 12.59500002861023
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:22:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.586888364050537,
+      "create_s": 13.586887448094785,
+      "setup_s": null,
+      "disk_bytes": 641683456,
+      "du_bytes": 837595136,
+      "status_s": 0.008018160937353969,
+      "check_ok": true,
+      "check_s": 0.03354885696899146,
+      "rm_s": 0.34776261902879924,
+      "steps": {
+        "pnpm": 0.554999828338623,
+        "uv": 0.018000125885009766,
+        "go": 0.026000022888183594,
+        "build": 12.79800009727478
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:23:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.285735798999667,
+      "create_s": 0.03245318401604891,
+      "setup_s": 3.2532787810778245,
+      "disk_bytes": 574345216,
+      "du_bytes": 872923136,
+      "status_s": 0.1901255069533363,
+      "check_ok": true,
+      "check_s": 0.04000996798276901,
+      "rm_s": 0.5238719379995018,
+      "steps": {
+        "pnpm": 2.257999897003174,
+        "uv": 0.04199981689453125,
+        "go": 0.029999971389770508,
+        "build": 0.8960001468658447
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:23:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.409066953929141,
+      "create_s": 0.18659878196194768,
+      "setup_s": 13.222466089064255,
+      "disk_bytes": 638455808,
+      "du_bytes": 837595136,
+      "status_s": 0.007693157996982336,
+      "check_ok": true,
+      "check_s": 0.03347760601900518,
+      "rm_s": 0.32363497000187635,
+      "steps": {
+        "pnpm": 0.5099999904632568,
+        "uv": 0.017999887466430664,
+        "go": 0.023999929428100586,
+        "build": 12.656999826431274
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:23:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.03548348997719586,
+      "create_s": 0.03548265597783029,
+      "setup_s": null,
+      "disk_bytes": 692224,
+      "du_bytes": 870113280,
+      "status_s": 0.012250054045580328,
+      "check_ok": true,
+      "check_s": 0.07857488899026066,
+      "rm_s": 0.03413444210309535,
+      "steps": {},
+      "clove": {
+        "total_ms": 31.703306,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 4.595104
+          },
+          {
+            "step": "mount",
+            "ms": 0.184125
+          },
+          {
+            "step": "checkout",
+            "ms": 3.1220969999999997
+          },
+          {
+            "step": "move venvs",
+            "ms": 13.973187
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-3-clove/gitea"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:23:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.547613190952688,
+      "create_s": 13.54761264892295,
+      "setup_s": null,
+      "disk_bytes": 666468352,
+      "du_bytes": 870121472,
+      "status_s": 0.007995076943188906,
+      "check_ok": true,
+      "check_s": 0.030794969061389565,
+      "rm_s": 0.34979796106927097,
+      "steps": {
+        "pnpm": 0.09100008010864258,
+        "uv": 0.02499985694885254,
+        "go": 0.032000064849853516,
+        "build": 12.67799997329712
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:23:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.357176101068035,
+      "create_s": 13.35717526706867,
+      "setup_s": null,
+      "disk_bytes": 641654784,
+      "du_bytes": 837595136,
+      "status_s": 0.007521990919485688,
+      "check_ok": true,
+      "check_s": 0.027088869945146143,
+      "rm_s": 0.32090487494133413,
+      "steps": {
+        "pnpm": 0.559999942779541,
+        "uv": 0.017999887466430664,
+        "go": 0.026999950408935547,
+        "build": 12.554999828338623
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:24:06+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.0827971949474886,
+      "create_s": 0.03487265401054174,
+      "setup_s": 3.047920498996973,
+      "disk_bytes": 574582784,
+      "du_bytes": 872931328,
+      "status_s": 0.18684545007999986,
+      "check_ok": true,
+      "check_s": 0.042143685976043344,
+      "rm_s": 0.5743845360120758,
+      "steps": {
+        "pnpm": 2.072999954223633,
+        "uv": 0.03299999237060547,
+        "go": 0.031000137329101562,
+        "build": 0.8880000114440918
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:24:12+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 12.961858812952414,
+      "create_s": 0.15482676692772657,
+      "setup_s": 12.80703042098321,
+      "disk_bytes": 638345216,
+      "du_bytes": 837595136,
+      "status_s": 0.007487657945603132,
+      "check_ok": true,
+      "check_s": 0.03237643395550549,
+      "rm_s": 0.31235583790112287,
+      "steps": {
+        "pnpm": 0.49499988555908203,
+        "uv": 0.015000104904174805,
+        "go": 0.02500009536743164,
+        "build": 12.256999969482422
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:24:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.0747998720034957,
+      "create_s": 0.07479820505250245,
+      "setup_s": null,
+      "disk_bytes": 1150976,
+      "du_bytes": 870113280,
+      "status_s": 0.019482252886518836,
+      "check_ok": true,
+      "check_s": 0.05629745707847178,
+      "rm_s": 0.033819690928794444,
+      "steps": {},
+      "clove": {
+        "total_ms": 64.08069900000001,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 11.971011
+          },
+          {
+            "step": "mount",
+            "ms": 0.5182519999999999
+          },
+          {
+            "step": "checkout",
+            "ms": 9.459375
+          },
+          {
+            "step": "move venvs",
+            "ms": 22.212973
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-4-clove/gitea"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:24:32+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.589798077009618,
+      "create_s": 13.589796952088363,
+      "setup_s": null,
+      "disk_bytes": 666619904,
+      "du_bytes": 870121472,
+      "status_s": 0.007488740026019514,
+      "check_ok": true,
+      "check_s": 0.03298459900543094,
+      "rm_s": 0.3573789419606328,
+      "steps": {
+        "pnpm": 0.10899996757507324,
+        "uv": 0.0280001163482666,
+        "go": 0.0279998779296875,
+        "build": 12.638000011444092
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:24:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.451051809941418,
+      "create_s": 13.451051017967984,
+      "setup_s": null,
+      "disk_bytes": 669822976,
+      "du_bytes": 870113280,
+      "status_s": 0.008465327904559672,
+      "check_ok": true,
+      "check_s": 0.04280314105562866,
+      "rm_s": 0.47825945902150124,
+      "steps": {
+        "pnpm": 0.08899998664855957,
+        "uv": 0.026000022888183594,
+        "go": 0.029000043869018555,
+        "build": 12.526999950408936
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:25:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.11715985101182,
+      "create_s": 0.030730755999684334,
+      "setup_s": 3.0864241789095104,
+      "disk_bytes": 574377984,
+      "du_bytes": 872919040,
+      "status_s": 0.18817730294540524,
+      "check_ok": true,
+      "check_s": 0.054463358013890684,
+      "rm_s": 0.5397879719967023,
+      "steps": {
+        "pnpm": 2.0859999656677246,
+        "uv": 0.03699994087219238,
+        "go": 0.026999950408935547,
+        "build": 0.9119999408721924
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:25:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.627624021959491,
+      "create_s": 0.16343315597623587,
+      "setup_s": 13.464189240941778,
+      "disk_bytes": 638193664,
+      "du_bytes": 837595136,
+      "status_s": 0.007474281010217965,
+      "check_ok": true,
+      "check_s": 0.03726095100864768,
+      "rm_s": 0.3169695199467242,
+      "steps": {
+        "pnpm": 0.5199999809265137,
+        "uv": 0.01699995994567871,
+        "go": 0.029000043869018555,
+        "build": 12.883000135421753
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:25:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.045582486083731055,
+      "create_s": 0.04558136104606092,
+      "setup_s": null,
+      "disk_bytes": 1212416,
+      "du_bytes": 870113280,
+      "status_s": 0.018846704973839223,
+      "check_ok": true,
+      "check_s": 0.06106613599695265,
+      "rm_s": 0.038050246075727046,
+      "steps": {},
+      "clove": {
+        "total_ms": 39.895295,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 8.261286
+          },
+          {
+            "step": "mount",
+            "ms": 0.34308500000000003
+          },
+          {
+            "step": "checkout",
+            "ms": 6.406235
+          },
+          {
+            "step": "move venvs",
+            "ms": 10.398586
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-5-clove/gitea"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:25:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.413829360040836,
+      "create_s": 13.413824693067,
+      "setup_s": null,
+      "disk_bytes": 666542080,
+      "du_bytes": 870121472,
+      "status_s": 0.007761073997244239,
+      "check_ok": true,
+      "check_s": 0.03454498096834868,
+      "rm_s": 0.3431040069554001,
+      "steps": {
+        "pnpm": 0.0989999771118164,
+        "uv": 0.029000043869018555,
+        "go": 0.023999929428100586,
+        "build": 12.501999855041504
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:25:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.472015816019848,
+      "create_s": 13.472015024046414,
+      "setup_s": null,
+      "disk_bytes": 669933568,
+      "du_bytes": 870113280,
+      "status_s": 0.008504244033247232,
+      "check_ok": true,
+      "check_s": 0.02913366595748812,
+      "rm_s": 0.5126596889458597,
+      "steps": {
+        "pnpm": 0.10100007057189941,
+        "uv": 0.02499985694885254,
+        "go": 0.032000064849853516,
+        "build": 12.48800015449524
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:26:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.397469123010524,
+      "create_s": 13.397467789938673,
+      "setup_s": null,
+      "disk_bytes": 637628416,
+      "du_bytes": 837595136,
+      "status_s": 0.009608206921257079,
+      "check_ok": true,
+      "check_s": 0.03159042599145323,
+      "rm_s": 0.35683960700407624,
+      "steps": {
+        "pnpm": 0.6040000915527344,
+        "uv": 0.019999980926513672,
+        "go": 0.026000022888183594,
+        "build": 12.57800006866455
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:26:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.273263758979738,
+      "create_s": 0.18184677604585886,
+      "setup_s": 13.09141506603919,
+      "disk_bytes": 638652416,
+      "du_bytes": 837595136,
+      "status_s": 0.007273280993103981,
+      "check_ok": true,
+      "check_s": 0.042105722008273005,
+      "rm_s": 0.3175738559802994,
+      "steps": {
+        "pnpm": 0.5150001049041748,
+        "uv": 0.01900005340576172,
+        "go": 0.02200007438659668,
+        "build": 12.521000146865845
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:26:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.0584203329635784,
+      "create_s": 0.05841850000433624,
+      "setup_s": null,
+      "disk_bytes": 1200128,
+      "du_bytes": 870113280,
+      "status_s": 0.01903249800670892,
+      "check_ok": true,
+      "check_s": 0.08431652700528502,
+      "rm_s": 0.03536619304213673,
+      "steps": {},
+      "clove": {
+        "total_ms": 52.292390000000005,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 10.234419
+          },
+          {
+            "step": "mount",
+            "ms": 0.30233499999999996
+          },
+          {
+            "step": "checkout",
+            "ms": 5.93915
+          },
+          {
+            "step": "move venvs",
+            "ms": 16.192569
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-6-clove/gitea"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:26:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.41432042804081,
+      "create_s": 13.414319803006947,
+      "setup_s": null,
+      "disk_bytes": 666386432,
+      "du_bytes": 870121472,
+      "status_s": 0.007401988958008587,
+      "check_ok": true,
+      "check_s": 0.038113701972179115,
+      "rm_s": 0.36061555705964565,
+      "steps": {
+        "pnpm": 0.08599996566772461,
+        "uv": 0.02499985694885254,
+        "go": 0.0279998779296875,
+        "build": 12.571000099182129
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:26:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.466606628964655,
+      "create_s": 13.466604545945302,
+      "setup_s": null,
+      "disk_bytes": 673726464,
+      "du_bytes": 870113280,
+      "status_s": 0.008967120898887515,
+      "check_ok": true,
+      "check_s": 0.03291717998217791,
+      "rm_s": 0.4893623070092872,
+      "steps": {
+        "pnpm": 0.09300017356872559,
+        "uv": 0.028999805450439453,
+        "go": 0.0280001163482666,
+        "build": 12.519000053405762
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:27:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.2937369850697,
+      "create_s": 13.293736194027588,
+      "setup_s": null,
+      "disk_bytes": 637763584,
+      "du_bytes": 837595136,
+      "status_s": 0.007429155986756086,
+      "check_ok": true,
+      "check_s": 0.029041414032690227,
+      "rm_s": 0.3254190339939669,
+      "steps": {
+        "pnpm": 0.5350000858306885,
+        "uv": 0.016000032424926758,
+        "go": 0.026000022888183594,
+        "build": 12.516999959945679
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:27:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.348531903931871,
+      "create_s": 0.04538952396251261,
+      "setup_s": 3.303140005096793,
+      "disk_bytes": 574103552,
+      "du_bytes": 872923136,
+      "status_s": 0.18734628707170486,
+      "check_ok": true,
+      "check_s": 0.04991933505516499,
+      "rm_s": 0.5693180999951437,
+      "steps": {
+        "pnpm": 2.312000036239624,
+        "uv": 0.042999982833862305,
+        "go": 0.026000022888183594,
+        "build": 0.8970000743865967
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:27:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.04318939009681344,
+      "create_s": 0.04318868101108819,
+      "setup_s": null,
+      "disk_bytes": 1208320,
+      "du_bytes": 870113280,
+      "status_s": 0.014561520074494183,
+      "check_ok": true,
+      "check_s": 0.0757181509397924,
+      "rm_s": 0.03392643400002271,
+      "steps": {},
+      "clove": {
+        "total_ms": 38.762038,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 7.11978
+          },
+          {
+            "step": "mount",
+            "ms": 0.189376
+          },
+          {
+            "step": "checkout",
+            "ms": 3.290681
+          },
+          {
+            "step": "move venvs",
+            "ms": 12.011134
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/gitea/gitea.clove/bench-7-clove/gitea"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:27:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.584527415921912,
+      "create_s": 13.584526623948477,
+      "setup_s": null,
+      "disk_bytes": 666537984,
+      "du_bytes": 870121472,
+      "status_s": 0.008472244022414088,
+      "check_ok": true,
+      "check_s": 0.03740290703717619,
+      "rm_s": 0.3672122930875048,
+      "steps": {
+        "pnpm": 0.10599994659423828,
+        "uv": 0.02499985694885254,
+        "go": 0.032000064849853516,
+        "build": 12.657999992370605
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:27:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.43308694602456,
+      "create_s": 13.433082320960239,
+      "setup_s": null,
+      "disk_bytes": 673546240,
+      "du_bytes": 870113280,
+      "status_s": 0.00733890593983233,
+      "check_ok": true,
+      "check_s": 0.031783842016011477,
+      "rm_s": 0.47598583297804,
+      "steps": {
+        "pnpm": 0.09500002861022949,
+        "uv": 0.023999929428100586,
+        "go": 0.026000022888183594,
+        "build": 12.491000175476074
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:28:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.682254784973338,
+      "create_s": 13.682253826991655,
+      "setup_s": null,
+      "disk_bytes": 637857792,
+      "du_bytes": 837595136,
+      "status_s": 0.007723783026449382,
+      "check_ok": true,
+      "check_s": 0.03625769400969148,
+      "rm_s": 0.3282349619548768,
+      "steps": {
+        "pnpm": 0.5319998264312744,
+        "uv": 0.018000125885009766,
+        "go": 0.02500009536743164,
+        "build": 12.913000106811523
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:28:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.230369448894635,
+      "create_s": 0.022216301993466914,
+      "setup_s": 3.208150938968174,
+      "disk_bytes": 573820928,
+      "du_bytes": 872923136,
+      "status_s": 0.19214647391345352,
+      "check_ok": true,
+      "check_s": 0.043111721985042095,
+      "rm_s": 0.5569315489847213,
+      "steps": {
+        "pnpm": 2.2139999866485596,
+        "uv": 0.03500008583068848,
+        "go": 0.03399991989135742,
+        "build": 0.9049999713897705
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/rift/bench-7-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:28:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 13.209581303992309,
+      "create_s": 0.16245730791706592,
+      "setup_s": 13.047121871029958,
+      "disk_bytes": 638287872,
+      "du_bytes": 837595136,
+      "status_s": 0.007347043021582067,
+      "check_ok": true,
+      "check_s": 0.03657725697848946,
+      "rm_s": 0.3251448490191251,
+      "steps": {
+        "pnpm": 0.5380001068115234,
+        "uv": 0.017000198364257812,
+        "go": 0.029000043869018555,
+        "build": 12.447999954223633
+      },
+      "path": "/var/tmp/clove-bench/gitea/wt/base-bench-7-git-worktree"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "direnv-allow",
+      "direnv",
+      "pnpm",
+      "uv",
+      "go"
+    ],
+    "dropped": {
+      "direnv": "its .envrc loads a nix flake; the contributing guide doesn't need nix",
+      "direnv-allow": "same",
+      "direnv-exec": "same",
+      "nix": "same"
+    },
+    "added": [
+      "build"
+    ],
+    "steps": [
+      {
+        "name": "pnpm",
+        "warm": "pnpm install --frozen-lockfile",
+        "setup": "pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
+          ".pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "uv",
+        "warm": "env -u PYTHONPATH uv sync --frozen",
+        "setup": "env -u PYTHONPATH uv sync --frozen",
+        "watch": [
+          "uv.lock",
+          "pyproject.toml",
+          ".python-version"
+        ],
+        "tool": "uv"
+      },
+      {
+        "name": "go",
+        "warm": "go mod download",
+        "watch": [
+          "go.mod",
+          "go.sum"
+        ],
+        "tool": "go"
+      },
+      {
+        "name": "build",
+        "warm": "make build",
+        "setup": "make build",
+        "watch": [
+          "go.mod",
+          "go.sum",
+          "web_src/",
+          "package.json",
+          "pnpm-lock.yaml",
+          "Makefile"
+        ],
+        "tool": "go"
+      }
+    ],
+    "env": {},
+    "after_new": [],
+    "local_files": [],
+    "dep_dirs": [
+      ".venv",
+      "node_modules"
+    ],
+    "check": "./gitea --version",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && pnpm install --frozen-lockfile ) || { echo \"fail pnpm\" >>\"$log\"; exit 1; }\necho \"step pnpm $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && env -u PYTHONPATH uv sync --frozen ) || { echo \"fail uv\" >>\"$log\"; exit 1; }\necho \"step uv $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && go mod download ) || { echo \"fail go\" >>\"$log\"; exit 1; }\necho \"step go $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && make build ) || { echo \"fail build\" >>\"$log\"; exit 1; }\necho \"step build $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 6467,
+  "fs": "btrfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "b69406f",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 13.273263758979738,
+        "p25": 13.175294907472562,
+        "p75": 13.374269388965331,
+        "min": 12.961858812952414,
+        "max": 13.627624021959491,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 638287872,
+        "p25": 638251008.0,
+        "p75": 638400512.0,
+        "min": 638193664,
+        "max": 638652416,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 837595136,
+        "p25": 837595136.0,
+        "p75": 837595136.0,
+        "min": 837595136,
+        "max": 837595136,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.007485241047106683,
+        "p25": 0.007410662015900016,
+        "p75": 0.007590407971292734,
+        "min": 0.007273280993103981,
+        "max": 0.008049870026297867,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.0584203329635784,
+        "p25": 0.04438593809027225,
+        "p75": 0.08098154503386468,
+        "min": 0.03548348997719586,
+        "max": 0.09943891502916813,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 1179648,
+        "p25": 1163264.0,
+        "p75": 1204224.0,
+        "min": 692224,
+        "max": 1212416,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 870113280,
+        "p25": 870113280.0,
+        "p75": 870113280.0,
+        "min": 870113280,
+        "max": 870113280,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.01903249800670892,
+        "p25": 0.016704112524166703,
+        "p75": 0.01986198395024985,
+        "min": 0.012250054045580328,
+        "max": 0.02199150901287794,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 13.584527415921912,
+        "p25": 13.48096680949675,
+        "p75": 13.633456290524919,
+        "min": 13.413829360040836,
+        "max": 13.72733632195741,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 666521600,
+        "p25": 666427392.0,
+        "p75": 666540032.0,
+        "min": 666378240,
+        "max": 666619904,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 870121472,
+        "p25": 870121472.0,
+        "p75": 870121472.0,
+        "min": 870121472,
+        "max": 870121472,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.007761073997244239,
+        "p25": 0.0075107625452801585,
+        "p75": 0.0080130779533647,
+        "min": 0.007401988958008587,
+        "max": 0.008472244022414088,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 13.472015816019848,
+        "p25": 13.458829219453037,
+        "p75": 13.528858085512184,
+        "min": 13.43308694602456,
+        "max": 13.609582647914067,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 670015488,
+        "p25": 669878272.0,
+        "p75": 673636352.0,
+        "min": 669773824,
+        "max": 673796096,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 870113280,
+        "p25": 870113280.0,
+        "p75": 870113280.0,
+        "min": 870113280,
+        "max": 870113280,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.007796035963110626,
+        "p25": 0.007582325488328934,
+        "p75": 0.008484785968903452,
+        "min": 0.00733890593983233,
+        "max": 0.008967120898887515,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 13.397469123010524,
+        "p25": 13.33203940000385,
+        "p75": 13.560592809983063,
+        "min": 13.2937369850697,
+        "max": 13.682254784973338,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 637763584,
+        "p25": 637710336.0,
+        "p75": 639756288.0,
+        "min": 637628416,
+        "max": 641683456,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 837595136,
+        "p25": 837595136.0,
+        "p75": 837595136.0,
+        "min": 837595136,
+        "max": 837595136,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.007723783026449382,
+        "p25": 0.007475573453120887,
+        "p75": 0.008285162970423698,
+        "min": 0.007426492986269295,
+        "max": 0.009608206921257079,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 3.230369448894635,
+        "p25": 3.162636758002918,
+        "p75": 3.2738969614729285,
+        "min": 3.0827971949474886,
+        "max": 3.348531903931871,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 574267392,
+        "p25": 574107648.0,
+        "p75": 574361600.0,
+        "min": 573820928,
+        "max": 574582784,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 872923136,
+        "p25": 872921088.0,
+        "p75": 872927232.0,
+        "min": 872919040,
+        "max": 872943616,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.18752086500171572,
+        "p25": 0.18728543253382668,
+        "p75": 0.18915140494937077,
+        "min": 0.18684545007999986,
+        "max": 0.19214647391345352,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T00:28:53+00:00"
+}

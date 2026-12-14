@@ -137,6 +137,7 @@ impl Clove {
                     "prune.json",
                     "history.jsonl",
                     "refresh.lock",
+                    "refresh.cancelled",
                     "golden",
                     "clones",
                     "mount",

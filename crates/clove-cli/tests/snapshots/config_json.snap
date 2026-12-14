@@ -23,8 +23,22 @@ exit: 0
       ]
     }
   ],
+  "step_origins": [
+    "configured"
+  ],
+  "step_overlaps": [],
   "steps_detected": false,
-  "nested_installs": 10,
+  "nested_installs": 25,
+  "nested": {
+    "installs": [],
+    "skipped_installs": [],
+    "skipped_groups": [],
+    "builds": [],
+    "skipped_builds": [],
+    "unreadable_locks": [],
+    "members": [],
+    "notes": []
+  },
   "copy": null,
   "refresh": {
     "auto": false,
@@ -33,6 +47,10 @@ exit: 0
   },
   "prune": {
     "auto": false
+  },
+  "trash": {
+    "keep_secs": [N],
+    "min_free": null
   },
   "update": {
     "strategy": "rebase",

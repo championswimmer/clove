@@ -16,10 +16,14 @@ const ORDER = [
   "commands",
   "configuration",
   "freshness",
+  "suggestions",
   "cleanup",
+  "disk-usage",
   "agents",
+  "machines",
   "internals",
   "limits",
+  "benchmarks",
 ];
 const LABELS: Record<string, string> = { "": "Overview" };
 

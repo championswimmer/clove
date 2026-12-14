@@ -92,6 +92,8 @@ pub struct ForkOptions {
     pub branch: Option<String>,
     /// Detached HEAD at the source's commit instead of a branch.
     pub detach: bool,
+    /// The agent sessions asking for it, for PR notices.
+    pub made_by: Vec<crate::attention::AgentSession>,
 }
 
 /// What `fork` will make for one name.
@@ -189,7 +191,7 @@ impl Clove {
             stop_daemons(&meta.path, &meta.mount);
             let who = crate::backend::users(&meta.mount);
             if !who.is_empty() {
-                return Err(crate::error::Refusal::Busy { users: who }.into());
+                return Err(crate::error::Refusal::busy(&meta.mount, who).into());
             }
         }
         let save = !opts.no_save;
@@ -225,7 +227,7 @@ impl Clove {
             }
             self.delete_checkpoint_ref(name, SAVING);
         }
-        let _ = self.write_clone_env(&meta.path, name);
+        let _ = self.write_clone_env(&meta.mount, &meta.path, name);
         Ok(Rewound {
             clone: name.to_string(),
             to: target.id,
@@ -333,7 +335,7 @@ impl Clove {
         // The source's image and index, copied under the lock so two forks
         // and a checkpoint can't interleave.
         {
-            let _lock = self.lock()?;
+            let _lock = self.lock_reporting(r)?;
             timed(r, &mut timings, "copy image", || {
                 for p in &plans {
                     creating.push(self.reserve_clone(&p.name, None)?);
@@ -367,6 +369,13 @@ impl Clove {
             })
         })
         .map_err(undo_all)?;
+        // A fork of a clone made with --path lives in the clone root.
+        if src.placed() {
+            plans
+                .iter()
+                .try_for_each(|p| crate::placed::nest(&p.mount, &self.name))
+                .map_err(undo_all)?;
+        }
         timed(r, &mut timings, "register", || {
             for p in &plans {
                 self.register_fork(p, &head)?;
@@ -389,7 +398,7 @@ impl Clove {
         let total_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut out = vec![];
         for p in &plans {
-            let _ = self.write_clone_env(&p.wt, &p.name);
+            let _ = self.write_clone_env(&p.mount, &p.wt, &p.name);
             let meta = CloneMeta {
                 name: p.name.clone(),
                 branch: p.branch.clone(),
@@ -400,6 +409,7 @@ impl Clove {
                 total_ms,
                 forked_from: Some(from.to_string()),
                 past: vec![],
+                made_by: opts.made_by.clone(),
                 ..src.clone()
             };
             write_json(&self.clone_dir(&p.name).join("meta.json"), &meta).map_err(undo_all)?;
@@ -440,7 +450,7 @@ impl Clove {
             let opts = ForkOptions {
                 names: vec![name],
                 branch: Some(branch),
-                detach: false,
+                ..Default::default()
             };
             return self.fork(from, &opts, r)?.pop().context("fork made nothing");
         }
@@ -577,11 +587,7 @@ impl Clove {
 
     /// How many checkpoints clone `name` has, without reading them.
     pub fn checkpoint_count(&self, name: &str) -> u32 {
-        std::fs::read_dir(self.checkpoints_dir(name)).map_or(0, |rd| {
-            rd.flatten()
-                .filter(|e| e.file_name() != SAVING && e.path().join("meta.json").exists())
-                .count() as u32
-        })
+        count_in(&self.checkpoints_dir(name))
     }
 
     fn checkpoint_info(&self, meta: CheckpointMeta) -> CheckpointInfo {
@@ -630,15 +636,23 @@ impl Clove {
         if let Ok(s) = self.store() {
             let _ = s.checkpoints_follow(&self.layout(), from, to);
         }
-        for mut m in self.checkpoint_metas(to) {
-            let id = m.id.clone();
-            m.clone = to.to_string();
-            let _ = write_json(&self.checkpoint_dir(to, &id).join("meta.json"), &m);
-            if let Some(commit) = git::commit_of(&self.root, &Self::checkpoint_ref(from, &id)) {
-                self.write_checkpoint_ref(to, &id, &commit);
-                self.delete_checkpoint_ref(from, &id);
+        for m in self.checkpoints_name(to) {
+            if let Some(commit) = git::commit_of(&self.root, &Self::checkpoint_ref(from, &m.id)) {
+                self.write_checkpoint_ref(to, &m.id, &commit);
+                self.delete_checkpoint_ref(from, &m.id);
             }
         }
+    }
+
+    /// Points clone `name`'s checkpoint records at it, after its state folder
+    /// came under that name. Best effort.
+    pub(crate) fn checkpoints_name(&self, name: &str) -> Vec<CheckpointMeta> {
+        let mut out = self.checkpoint_metas(name);
+        for m in out.iter_mut().filter(|m| m.clone != name) {
+            m.clone = name.to_string();
+            let _ = write_json(&self.checkpoint_dir(name, &m.id).join("meta.json"), m);
+        }
+        out
     }
 
     fn checkpoint_ref(name: &str, id: &str) -> String {
@@ -658,6 +672,15 @@ impl Clove {
             let _ = git::run_ok(&self.root, &["update-ref", "-d", &r]);
         }
     }
+}
+
+/// Checkpoints in a `checkpoints` folder, without reading them.
+pub(crate) fn count_in(dir: &Path) -> u32 {
+    std::fs::read_dir(dir).map_or(0, |rd| {
+        rd.flatten()
+            .filter(|e| e.file_name() != SAVING && e.path().join("meta.json").exists())
+            .count() as u32
+    })
 }
 
 /// Copies a worktree admin dir's state (everything but its identity files

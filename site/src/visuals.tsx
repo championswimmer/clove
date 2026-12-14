@@ -62,7 +62,7 @@ export function Term({
         </span>
         <span className="w-12" />
       </div>
-      <div className="overflow-x-auto px-5 py-4 font-mono text-[0.78rem] leading-[1.75] whitespace-pre sm:text-[0.86rem]">
+      <div className="overflow-x-auto overflow-y-hidden px-5 py-4 font-mono text-[0.78rem] leading-[1.75] whitespace-pre sm:text-[0.86rem]">
         {children}
       </div>
     </figure>

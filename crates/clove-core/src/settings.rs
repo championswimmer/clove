@@ -229,6 +229,10 @@ pub fn parse_value(f: &Field, input: &str) -> Result<Value> {
             Value::from(i64::from(n))
         }
         Kind::Size => Value::from(parse_size(s).with_context(|| key.to_string())?),
+        Kind::MinFree => {
+            let m = config::parse_min_free(s).map_err(|e| anyhow::anyhow!("{key}: {e}"))?;
+            Value::from(m.show())
+        }
         Kind::Choice { options } => {
             let v = s.to_ascii_lowercase();
             if !options.contains(&v.as_str()) {
@@ -563,6 +567,9 @@ warm = \"pnpm install\"
             ("refresh.max_behind", "lots"),
             ("image_size", "300X"),
             ("image_size", "big"),
+            ("trash.min_free", "lots"),
+            ("trash.min_free", "120%"),
+            ("trash.min_free", "50X"),
             ("base", "  "),
             ("nope", "1"),
         ] {
@@ -570,6 +577,22 @@ warm = \"pnpm install\"
             assert!(!format!("{e:#}").is_empty());
         }
         assert_eq!(std::fs::read_to_string(&p).unwrap(), FILE);
+    }
+
+    #[test]
+    fn min_free_takes_a_size_a_share_or_zero() {
+        let (_d, p) = tmp(FILE);
+        for (v, stored) in [
+            ("50GiB", "50G"),
+            ("20g", "20G"),
+            ("512M", "512M"),
+            ("10%", "10%"),
+            ("0", "0"),
+        ] {
+            set(&p, "trash.min_free", v).unwrap();
+            let fc: FileConfig = toml::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+            assert_eq!(fc.trash.unwrap().min_free.as_deref(), Some(stored), "{v}");
+        }
     }
 
     #[test]
@@ -604,8 +627,11 @@ warm = \"pnpm install\"
             exec: config::Exec::Auto,
             env: Default::default(),
             steps: vec![],
+            step_origins: vec![],
+            step_overlaps: vec![],
             steps_detected: true,
             nested_installs: 10,
+            nested: Default::default(),
             copy: None,
             refresh: config::RefreshPolicy {
                 auto: true,
@@ -613,6 +639,7 @@ warm = \"pnpm install\"
                 max_behind: 1,
             },
             prune: Default::default(),
+            trash: Default::default(),
             update: Default::default(),
             sources: vec![],
         };

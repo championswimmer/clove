@@ -40,6 +40,15 @@ pub enum RepoRefresh {
     Failed { repo: String, error: String },
 }
 
+/// `refresh --cancel`: one per repo. `cancelled` is the refresh asked to
+/// stop, null when none ran; `stopped` says it let go in time.
+#[derive(Serialize)]
+pub struct RefreshCancel {
+    pub repo: String,
+    pub cancelled: Option<clove_core::RefreshProgress>,
+    pub stopped: bool,
+}
+
 /// `update`: one per clone.
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -54,7 +63,20 @@ pub struct RemoveOut {
     pub removed: Vec<String>,
     /// Clones busy now, removed once these processes exit.
     pub when_free: BTreeMap<String, Vec<String>>,
+    /// Removed clones that went to the trash (`clove restore <name>`).
+    pub trashed: Vec<String>,
     pub removed_worktrees: Vec<PathBuf>,
+    /// What went wrong without stopping the removal: a failed teardown, a kept branch.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
+}
+
+/// `env`: the clone's identity and every variable its commands get.
+#[derive(Serialize)]
+pub struct EnvOut {
+    #[serde(flatten)]
+    pub identity: clove_core::Identity,
+    pub env: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -122,6 +144,19 @@ pub struct LogEntry<'a> {
     pub repo: &'a str,
     /// The command that brings the branch back.
     pub restore: Option<String>,
+    /// `clove restore <name>` while the clone is still in the trash.
+    pub restore_clone: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct TrashOut<'a> {
+    pub entries: &'a [clove_core::TrashItem],
+    pub bytes: u64,
+    /// 0: the trash is off.
+    pub keep_secs: u64,
+    pub disk_low: bool,
+    /// Free space the trash gives way to keep; 0: never.
+    pub min_free_bytes: u64,
 }
 
 #[derive(Serialize)]
@@ -163,6 +198,12 @@ pub struct SessionResume<'a> {
 }
 
 #[derive(Serialize)]
+pub struct Applied<'a> {
+    pub applied: &'a str,
+    pub path: &'a std::path::Path,
+}
+
+#[derive(Serialize)]
 pub struct PsStop {
     pub clones: BTreeMap<String, Stopped>,
     pub not_found: Vec<i32>,
@@ -190,13 +231,14 @@ pub struct DiffFile<'a> {
 }
 
 /// Each output against the same value built with `json!`, on fixture data.
-/// `prs`: one open PR of a clone.
+/// `prs`: the PR of a clone, open, merged or closed.
 #[derive(Serialize)]
 pub struct PrRow {
     pub repo: String,
     pub clone: String,
     pub branch: Option<String>,
     pub number: u32,
+    pub state: clove_core::PrState,
     pub title: String,
     pub url: String,
     pub attention: Option<clove_core::Attention>,
@@ -313,11 +355,14 @@ mod tests {
         let v = RemoveOut {
             removed: vec!["a".into()],
             when_free: when_free.clone(),
+            trashed: vec!["a".into()],
             removed_worktrees: vec![PathBuf::from("/w/plain")],
+            warnings: vec![],
         };
         let old = json!({
             "removed": ["a"],
             "when_free": when_free,
+            "trashed": ["a"],
             "removed_worktrees": [PathBuf::from("/w/plain")],
         });
         insta::assert_snapshot!(same(&v, old));
@@ -447,10 +492,12 @@ mod tests {
             removed: &e,
             repo: "app",
             restore: e.restore(),
+            restore_clone: None,
         };
         let mut old = serde_json::to_value(&e).unwrap();
         old["repo"] = "app".into();
         old["restore"] = e.restore().into();
+        old["restore_clone"] = serde_json::Value::Null;
         insta::assert_snapshot!(same(&typed, old));
     }
 

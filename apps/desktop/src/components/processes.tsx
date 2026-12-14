@@ -249,7 +249,7 @@ export function ProcessesDialog() {
   const pending = (n: string) => clones?.find((c) => c.name === n)?.removing_when_free;
   return (
     <Dialog open={!!open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-[620px] gap-4 rounded-xl sm:max-w-[620px]">
+      <DialogContent width="lg" className="gap-4">
         <DialogHeader>
           <DialogTitle className="text-[15px]">
             {open?.clone ? (

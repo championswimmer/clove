@@ -26,24 +26,50 @@ pub(crate) fn fs_used_bytes(path: &Path) -> Option<u64> {
     statfs(path).map(|st| (st.f_blocks as u64).saturating_sub(st.f_bfree as u64) * st.f_bsize as u64)
 }
 
-/// (mount point, source device) from /proc/self/mountinfo, octal escapes undone.
-fn mounts() -> Vec<(PathBuf, String)> {
-    let Ok(s) = std::fs::read_to_string("/proc/self/mountinfo") else {
-        return vec![];
-    };
+struct Mount {
+    point: PathBuf,
+    /// The directory of the filesystem shown at `point`: "/" for the whole of
+    /// it, a subdirectory for a bind mount.
+    root: String,
+    source: String,
+}
+
+/// /proc/self/mountinfo lines, octal escapes undone.
+fn parse_mounts(s: &str) -> Vec<Mount> {
     s.lines()
         .filter_map(|l| {
-            let point = l.split(' ').nth(4)?;
+            let mut fields = l.split(' ');
+            let root = fields.nth(3)?;
+            let point = fields.next()?;
             // After the " - " separator: fstype, source, super options.
             let source = l.split_once(" - ")?.1.split(' ').nth(1)?;
-            Some((PathBuf::from(unescape(point)), unescape(source)))
+            Some(Mount {
+                point: PathBuf::from(unescape(point)),
+                root: unescape(root),
+                source: unescape(source),
+            })
         })
         .collect()
 }
 
-/// Where `dev` (e.g. /dev/loop3) is mounted, if anywhere.
+fn mounts() -> Vec<Mount> {
+    std::fs::read_to_string("/proc/self/mountinfo")
+        .map(|s| parse_mounts(&s))
+        .unwrap_or_default()
+}
+
+/// Where `dev` (e.g. /dev/loop3) is mounted whole, if anywhere. Bind mounts of
+/// a folder inside it don't count: Docker Desktop on WSL keeps one for every
+/// clone a container used, after the container is gone.
 pub(crate) fn mount_point_of(dev: &str) -> Option<PathBuf> {
-    mounts().into_iter().find(|(_, s)| s == dev).map(|(p, _)| p)
+    mount_point_in(&mounts(), dev)
+}
+
+fn mount_point_in(mounts: &[Mount], dev: &str) -> Option<PathBuf> {
+    mounts
+        .iter()
+        .find(|m| m.source == dev && m.root == "/")
+        .map(|m| m.point.clone())
 }
 
 /// Device mounted at `path` (e.g. /dev/loop3).
@@ -52,8 +78,8 @@ pub(crate) fn mount_source(path: &Path) -> Option<String> {
     mounts()
         .into_iter()
         .rev()
-        .find(|(p, _)| *p == want)
-        .map(|(_, s)| s)
+        .find(|m| m.point == want)
+        .map(|m| m.source)
 }
 
 pub(crate) fn unescape(s: &str) -> String {
@@ -81,7 +107,7 @@ pub fn is_mounted(path: &Path) -> bool {
     let Ok(want) = path.canonicalize() else {
         return false;
     };
-    mounts().iter().any(|(p, _)| *p == want)
+    mounts().iter().any(|m| m.point == want)
 }
 
 /// Processes with their cwd, root or an open file under `dir`.
@@ -177,6 +203,10 @@ fn parse_tcp_line(l: &str) -> Option<(u64, u16)> {
 }
 
 /// A process from /proc: parent, owner, start time, executable, arguments.
+pub(crate) fn proc_cwd(pid: i32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
 pub(crate) fn proc_info(pid: i32) -> Option<super::ProcInfo> {
     use std::os::unix::fs::MetadataExt;
     let base = PathBuf::from(format!("/proc/{pid}"));
@@ -228,6 +258,20 @@ mod tests {
     fn unescapes_mountinfo() {
         assert_eq!(unescape(r"/a\040b"), "/a b");
         assert_eq!(unescape("/plain"), "/plain");
+    }
+
+    #[test]
+    fn finds_the_whole_mount_not_a_bind_mount_of_a_clone() {
+        let mounts = parse_mounts(
+            "2050 786 0:184 /feat-a/demo /mnt/wsl/docker-desktop-bind-mounts/Ubuntu/f633 rw,relatime shared:573 - btrfs /dev/loop3 rw\n\
+             2051 786 0:184 / /mnt/wsl/clove/my\\040repo rw,relatime shared:574 - btrfs /dev/loop3 rw\n",
+        );
+        assert_eq!(
+            mount_point_in(&mounts, "/dev/loop3"),
+            Some(PathBuf::from("/mnt/wsl/clove/my repo"))
+        );
+        assert_eq!(mount_point_in(&mounts[..1], "/dev/loop3"), None);
+        assert_eq!(mount_point_in(&mounts, "/dev/loop4"), None);
     }
 
     #[test]

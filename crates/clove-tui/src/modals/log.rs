@@ -18,6 +18,8 @@ use ratatui::widgets::Paragraph;
 #[derive(Debug, Clone, Default)]
 pub struct RemovalsView {
     pub scroll: Smooth,
+    /// The log's selected entry (the timings, which share this, have none).
+    pub cursor: usize,
 }
 
 impl RemovalsView {
@@ -37,17 +39,51 @@ impl RemovalsView {
 
 impl App {
     pub(crate) fn removals_key(&mut self, mut v: RemovalsView, k: KeyEvent) -> (Option<Modal>, Vec<Effect>) {
-        if !v.key(KEYS, k) {
-            return (None, vec![]);
+        let history = self.current().map(|d| d.history.clone()).unwrap_or_default();
+        match find(KEYS, k) {
+            Some(LogKey::Close) => return (None, vec![]),
+            Some(LogKey::Move(n)) => {
+                v.cursor = v
+                    .cursor
+                    .saturating_add_signed(n)
+                    .min(history.len().saturating_sub(1));
+            }
+            Some(LogKey::Restore) => {
+                let Some(e) = history.get(v.cursor) else {
+                    return (Some(Modal::Removals(v)), vec![]);
+                };
+                match e.trash.clone().filter(|id| self.in_trash(id)) {
+                    Some(query) => return (None, self.spawn(Task::Restore { query }, After::Nothing)),
+                    None => self.toast(ToastKind::Info, format!("{} is no longer in the trash", e.name)),
+                }
+            }
+            Some(LogKey::Trash) => {
+                self.open_trash();
+                return (None, vec![]);
+            }
+            None => {}
         }
         (Some(Modal::Removals(v)), vec![])
     }
 
+    /// Whether trash entry `id` is in the current repo's trash, as last loaded.
+    pub(crate) fn in_trash(&self, id: &str) -> bool {
+        self.current()
+            .is_some_and(|d| d.trash.iter().any(|t| t.entry.id == id))
+    }
+
     /// The wheel over the log or the timings: both scroll the same way.
     pub(crate) fn removals_wheel(&mut self, d: isize) {
-        if let Some(Modal::Removals(v) | Modal::Stats(v)) = &mut self.modal {
-            let t = v.scroll.target() as isize + d * 2;
-            v.scroll.set(t.max(0) as usize);
+        let rows = self.current().map_or(0, |x| x.trash.len());
+        match &mut self.modal {
+            Some(Modal::Removals(v) | Modal::Stats(v)) => {
+                let t = v.scroll.target() as isize + d * 2;
+                v.scroll.set(t.max(0) as usize);
+            }
+            Some(Modal::Trash(v)) => {
+                v.cursor = v.cursor.saturating_add_signed(d).min(rows.saturating_sub(1));
+            }
+            _ => {}
         }
     }
 }
@@ -62,22 +98,46 @@ pub enum Scroll {
     Page(isize),
 }
 
-/// The log's keys; the timings' are the same but for the key that opened them.
-pub const KEYS: &[Binding<Scroll>] = &[
-    bind(&[Any(Down), Any(Char('j'))], "↑↓", "scroll", Scroll::Lines(1)),
-    bind(&[Any(Up), Any(Char('k'))], "↑", "scroll", Scroll::Lines(-1)),
-    bind(&[Any(PageDown), Any(Char(' '))], "pgdn", "page", Scroll::Page(1)),
-    bind(&[Any(PageUp)], "pgup", "page", Scroll::Page(-1)),
+/// What a key does in the log.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogKey {
+    Close,
+    Move(isize),
+    /// Brings the selected clone back, while it is in the trash.
+    Restore,
+    Trash,
+}
+
+pub const KEYS: &[Binding<LogKey>] = &[
+    bind(&[Any(Down), Any(Char('j'))], "↑↓", "move", LogKey::Move(1)),
+    bind(&[Any(Up), Any(Char('k'))], "↑", "move", LogKey::Move(-1)),
+    bind(&[Any(PageDown), Any(Char(' '))], "pgdn", "page", LogKey::Move(10)),
+    bind(&[Any(PageUp)], "pgup", "page", LogKey::Move(-10)),
+    bind(&[Any(Char('r'))], "r", "restore", LogKey::Restore),
+    bind(&[Any(Char('T'))], "T", "trash", LogKey::Trash),
     bind(
         &[Any(Esc), Any(Char('q')), Any(Char('L')), Any(Enter)],
         "esc",
         "close",
-        Scroll::Close,
+        LogKey::Close,
     ),
 ];
 
-pub fn hints() -> Vec<Hint> {
-    vec![hint(KEYS, Scroll::Lines(1)), hint(KEYS, Scroll::Close)]
+pub fn hints(app: &App) -> Vec<Hint> {
+    let mut v = vec![hint(KEYS, LogKey::Move(1))];
+    let restorable = match &app.modal {
+        Some(Modal::Removals(r)) => app
+            .current()
+            .and_then(|d| d.history.get(r.cursor))
+            .and_then(|e| e.trash.as_deref())
+            .is_some_and(|id| app.in_trash(id)),
+        _ => false,
+    };
+    if restorable {
+        v.push(hint(KEYS, LogKey::Restore));
+    }
+    v.extend([hint(KEYS, LogKey::Trash), hint(KEYS, LogKey::Close)]);
+    v
 }
 
 /// `clove log` for this repo: when, by what, what, why, and how to get the
@@ -101,7 +161,13 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, v: &RemovalsV
         }
     }
     let nw = history.iter().map(|e| width(&e.name)).max().unwrap_or(4).min(28);
-    for e in &history {
+    let cursor = v.cursor.min(history.len().saturating_sub(1));
+    let mut cursor_lines = (0, 0);
+    for (i, e) in history.iter().enumerate() {
+        let on = i == cursor;
+        if on {
+            cursor_lines.0 = lines.len();
+        }
         let when = clove_core::history::ago(app.now_unix.saturating_sub(e.at));
         let what = match e.by {
             By::Hand => "removed",
@@ -118,7 +184,7 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, v: &RemovalsV
                 pad(what, 12),
                 if e.by == By::AutoPrune { fg(AMBER) } else { muted() },
             ),
-            Span::styled(pad(&name, nw), bold()),
+            Span::styled(pad(&name, nw), if on { selected() } else { bold() }),
         ];
         if e.kind == Kind::Worktree {
             s.push(Span::styled(" worktree", muted()));
@@ -134,7 +200,20 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, v: &RemovalsV
         s.push(Span::raw("  "));
         s.push(Span::styled(why, muted()));
         lines.push(Line::from(s));
-        if let Some(cmd) = e.restore() {
+        if e.trash.as_deref().is_some_and(|id| app.in_trash(id)) {
+            lines.push(Line::from(vec![
+                Span::raw(" ".repeat(21)),
+                Span::styled("in the trash ", muted()),
+                Span::styled(
+                    if on {
+                        "r restores it"
+                    } else {
+                        "select it, r restores it"
+                    },
+                    key(),
+                ),
+            ]));
+        } else if let Some(cmd) = e.restore() {
             let (c, t) = cut(&cmd, iw.saturating_sub(23));
             tips.add(lines.len(), 2, t);
             lines.push(Line::from(vec![
@@ -142,6 +221,9 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, v: &RemovalsV
                 Span::styled("branch back ", muted()),
                 Span::styled(c, key()),
             ]));
+        }
+        if on {
+            cursor_lines.1 = lines.len();
         }
     }
     let rect = tall_modal_rect(area, w, lines.len());
@@ -152,6 +234,11 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, v: &RemovalsV
     let view = inner.height as usize;
     let len = lines.len();
     let mut scroll = v.scroll;
+    if cursor_lines.0 < scroll.target() {
+        scroll.set(cursor_lines.0);
+    } else if cursor_lines.1 > scroll.target() + view {
+        scroll.set(cursor_lines.1.saturating_sub(view));
+    }
     scroll.clamp(view, len);
     let off = scroll.offset().min(len.saturating_sub(view));
     out.scrolled.modal = Some(scroll);

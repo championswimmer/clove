@@ -26,6 +26,55 @@ pub fn clones(current: &OsStr) -> Vec<CompletionCandidate> {
         .collect()
 }
 
+/// Existing groups, then suggested ones.
+pub fn groups(current: &OsStr) -> Vec<CompletionCandidate> {
+    let prefix = current.to_string_lossy();
+    let Some(g) = repo().and_then(|c| c.clone_groups().ok()) else {
+        return vec![];
+    };
+    let have = g.groups.into_iter().map(|g| {
+        let n = g.clones.len();
+        (g.name, format!("{n} clone{}", if n == 1 { "" } else { "s" }))
+    });
+    let offered = g
+        .suggestions
+        .into_iter()
+        .filter(|s| !s.existing)
+        .map(|s| (s.name, "suggested".to_string()));
+    have.chain(offered)
+        .filter(|(n, _)| n.starts_with(prefix.as_ref()))
+        .map(|(n, help)| CompletionCandidate::new(n).help(Some(help.into())))
+        .collect()
+}
+
+/// `clove group` takes clones, then a group.
+pub fn clones_and_groups(current: &OsStr) -> Vec<CompletionCandidate> {
+    let mut v = clones(current);
+    v.extend(groups(current));
+    v
+}
+
+/// Managed repos by name, in the user's order.
+pub fn repos(current: &OsStr) -> Vec<CompletionCandidate> {
+    let prefix = current.to_string_lossy();
+    clove_core::known_repos()
+        .into_iter()
+        .filter(|r| r.name.starts_with(prefix.as_ref()))
+        .map(|r| CompletionCandidate::new(r.name))
+        .collect()
+}
+
+/// Removed clones in the trash, newest first.
+pub fn trashed(current: &OsStr) -> Vec<CompletionCandidate> {
+    let prefix = current.to_string_lossy();
+    let Some(c) = repo() else { return vec![] };
+    c.trash_entries()
+        .into_iter()
+        .filter(|t| t.name.starts_with(prefix.as_ref()))
+        .map(|t| CompletionCandidate::new(t.name).help(Some(t.by.label().into())))
+        .collect()
+}
+
 /// Plain git worktrees (not clones), by folder name.
 pub fn worktrees(current: &OsStr) -> Vec<CompletionCandidate> {
     let prefix = current.to_string_lossy();

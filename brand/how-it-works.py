@@ -135,7 +135,7 @@ def render(t):
     out.append(f'<rect x="{GX}" y="{GY}" width="{GW}" height="{GH}" rx="16" fill="{t["golden"]}" '
                f'stroke="{t["golden_line"]}" stroke-opacity="0.55"/>')
     out.append(text(GX + 24, GY + 42, "golden image", 24, t["golden_ink"], SERIF, 600))
-    out.append(text(GX + 24, GY + 66, "one per repo, warmed once", 12.5, t["golden_sub"], MONO))
+    out.append(text(GX + 24, GY + 66, "one per repo, kept fresh", 12.5, t["golden_sub"], MONO))
     out.append(f'<line x1="{GX + 24}" y1="{GY + 86}" x2="{GX + GW - 24}" y2="{GY + 86}" '
                f'stroke="{t["golden_sub"]}" stroke-opacity="0.35"/>')
     for i, row in enumerate(GOLDEN_ROWS):

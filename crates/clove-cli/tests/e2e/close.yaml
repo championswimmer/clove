@@ -1,0 +1,127 @@
+about: >
+  close closes an open PR, trashes the clone, deletes its branch here and on the
+  remote while the remote one hasn't moved; leaves merged PRs alone, works with no
+  PR, refuses dirty clones without --force, and asks unless -y. GitHub is a fake
+  `gh` answering from ${tmp}/prs and logging to ${tmp}/gh.log.
+fixture: basic
+bin:
+  gh: |
+    #!/bin/sh
+    echo "$*" >> "${tmp}/gh.log"
+    if [ "$1" = pr ] && [ "$2" = close ]; then exit 0; fi
+    q=$(printf '%s\n' "$@" | sed -n 's/^query=//p')
+    printf '{"data":{"repository":{'
+    printf '%s' "$q" | grep -o 'c[0-9]*: pullRequests(headRefName: "[^"]*"' | {
+      sep=
+      while IFS= read -r m; do
+        key=${m%%:*}; b=${m#*\"}; b=${b%\"}
+        f="${tmp}/prs/$(printf %s "$b" | tr / _).json"
+        printf '%s"%s":{"nodes":[%s]}' "$sep" "$key" "$(cat "$f" 2>/dev/null)"
+        sep=,
+      done
+    }
+    printf '}}}\n'
+steps:
+  - run: clove init --yes --json
+  - sh: mkdir -p ${tmp}/prs
+
+  - name: four clones with pushed branches; PRs open, open, merged, and none
+    run: clove new feat/open --json
+    capture: { open: path }
+  - sh: >
+      echo o > o.txt && git add o.txt && git commit -qm o && git push -q origin feat/open &&
+      printf '{"number":3,"state":"OPEN","headRefOid":"%s","title":"o","url":"u3","isCrossRepository":false}'
+      "$(git rev-parse HEAD)" > ${tmp}/prs/feat_open.json
+    in: ${open}
+  - run: clove new feat/moved --json
+    capture: { moved: path }
+  - sh: >
+      echo v > v.txt && git add v.txt && git commit -qm v && git push -q origin feat/moved &&
+      printf '{"number":4,"state":"OPEN","headRefOid":"%s","title":"v","url":"u4","isCrossRepository":false}'
+      "$(git rev-parse HEAD)" > ${tmp}/prs/feat_moved.json
+    in: ${moved}
+  - name: a teammate pushes to feat/moved after the clone's commit
+    sh: git fetch -q origin feat/moved && git checkout -qb feat/moved FETCH_HEAD && echo t > t.txt && git add t.txt && git commit -qm t && git push -q origin feat/moved && git checkout -q main
+    in: ${seed}
+  - run: clove new feat/merged --json
+    capture: { merged: path }
+  - sh: >
+      echo m > m.txt && git add m.txt && git commit -qm m && git push -q origin feat/merged &&
+      printf '{"number":5,"state":"MERGED","headRefOid":"%s","title":"m","url":"u5","isCrossRepository":false}'
+      "$(git rev-parse HEAD)" > ${tmp}/prs/feat_merged.json
+    in: ${merged}
+  - run: clove new feat/none --json
+    capture: { none: path }
+  - sh: echo n > n.txt && git add n.txt && git commit -qm n && git push -q origin feat/none
+    in: ${none}
+  - run: clove new feat/dirty --json
+    capture: { dirty: path }
+  - sh: >
+      echo d >> app.txt &&
+      printf '{"number":6,"state":"OPEN","headRefOid":"%s","title":"d","url":"u6","isCrossRepository":false}'
+      "$(git rev-parse HEAD)" > ${tmp}/prs/feat_dirty.json
+    in: ${dirty}
+
+  # clove asks GitHub only for a github.com origin; pushes still go to ${origin}.
+  - sh: git fetch -q origin && git remote set-url origin https://github.com/acme/app.git && git remote set-url --push origin ${origin}
+
+  - name: without a terminal it asks for -y, and changes nothing
+    run: clove close feat-open --json
+    expect: { exit: 1, json: { error: "~pass -y" }, exist: ["${open}"] }
+  - run: clove close feat-dirty -y --json
+    expect: { exit: 1, json: { error: "~uncommitted changes" }, exist: ["${dirty}"] }
+  - run: cat ${tmp}/gh.log
+    expect: { not_stdout: [pr close] }
+
+  - name: an open PR is closed with the comment; branch gone here and on origin
+    run: clove close feat-open -y --comment superseded --json
+    expect:
+      json:
+        clone: feat-open
+        pr: { action: close, number: 3 }
+        remote: { action: delete, branch: feat/open }
+        remote_deleted: true
+        trashed: true
+      absent: ["${open}"]
+  - run: cat ${tmp}/gh.log
+    expect: { stdout: [pr close 3 --comment superseded] }
+  - run: git ls-remote --heads ${origin}
+    expect: { not_stdout: [refs/heads/feat/open] }
+  - run: git branch --list feat/open
+    expect: { not_stdout: [feat/open] }
+
+  - name: a remote branch that moved stays
+    run: clove close feat-moved -y --json
+    expect:
+      json:
+        pr: { action: close, number: 4 }
+        remote: { action: keep_moved, branch: feat/moved }
+        remote_deleted: false
+  - run: git ls-remote --heads ${origin}
+    expect: { stdout: [refs/heads/feat/moved] }
+
+  - name: a merged PR is left alone; --keep-remote keeps the remote branch
+    run: clove close feat-merged -y --keep-remote --json
+    expect:
+      json:
+        pr: { action: already_merged, number: 5 }
+        remote: { action: keep }
+        remote_deleted: false
+  - run: git ls-remote --heads ${origin}
+    expect: { stdout: [refs/heads/feat/merged] }
+
+  - name: no PR still removes the clone and the unmoved remote branch
+    run: clove close feat-none -y --json
+    expect: { json: { pr: { action: no_pr }, remote_deleted: true }, absent: ["${none}"] }
+  - run: git ls-remote --heads ${origin}
+    expect: { not_stdout: [refs/heads/feat/none] }
+
+  - name: --force takes uncommitted changes to the trash, where restore finds them
+    run: clove close feat-dirty --force -y --json
+    expect: { json: { pr: { action: close, number: 6 }, trashed: true, remote: { action: absent } } }
+  - run: clove restore feat-dirty --json
+  - run: cat app.txt
+    in: ${dirty}
+    expect: { stdout: [d] }
+  - run: clove log --json
+    expect: { json: [{ name: feat-open, reason: "~PR #3" }, { name: feat-none, reason: clove close }] }

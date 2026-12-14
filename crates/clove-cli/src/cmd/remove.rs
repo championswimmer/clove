@@ -5,11 +5,25 @@ use crate::render::*;
 use crate::shell;
 use anstream::eprintln;
 use anyhow::{Result, bail};
-use clove_core::{Clove, RemoveOptions};
+use clove_core::{Clove, Event, RemoveOptions, Reporter, Teardown};
 
 pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
     let c = ctx.repo()?;
-    let r = ctx.reporter();
+    let warnings = std::sync::Mutex::new(vec![]);
+    let forward = |e: Event| {
+        if let Event::Warn { message } = &e {
+            warnings.lock().unwrap().push(message.clone());
+        }
+        ctx.reporter().event(e);
+    };
+    let r: &dyn Reporter = &forward;
+    let teardown = if a.no_teardown {
+        Teardown::Skip
+    } else if a.strict_teardown {
+        Teardown::Strict
+    } else {
+        Teardown::Run
+    };
     // Clones first; what isn't one may be a plain git worktree.
     let mut plain = vec![];
     let names = if a.all {
@@ -71,7 +85,7 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
     // The shell's cwd keeps a volume busy. With shell integration, the
     // wrapper cds to the main checkout and then removes that clone.
     let cwd = std::env::current_dir().ok();
-    let inside = |n: &String| cwd.as_ref().is_some_and(|d| d.starts_with(c.clone_mount(n)));
+    let inside = |n: &String| cwd.as_ref().is_some_and(|d| d.starts_with(c.mount_of(n)));
     let mut removed = vec![];
     let mut when_free = std::collections::BTreeMap::new();
     for n in &names {
@@ -79,6 +93,15 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
             let mut args = vec!["rm".to_string()];
             if a.keep_branch {
                 args.push("--keep-branch".into());
+            }
+            if a.no_teardown {
+                args.push("--no-teardown".into());
+            }
+            if a.strict_teardown {
+                args.push("--strict-teardown".into());
+            }
+            if a.purge {
+                args.push("--purge".into());
             }
             // Its forks were decided above (gone already, or staying).
             args.push("--keep-forks".into());
@@ -103,6 +126,8 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
             delete_branch: !a.keep_branch,
             branch_merged: false,
             unlock: false,
+            teardown,
+            purge: a.purge,
             ..Default::default()
         };
         match c.remove_or_defer(n, &opts, r)? {
@@ -114,11 +139,16 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
             }
             clove_core::Removal::WhenFree(users) => {
                 if !ctx.json {
-                    let one = users.len() == 1;
+                    let holders = c.holders(n);
+                    let one = holders.len().max(users.len()) == 1;
+                    let who = if holders.is_empty() {
+                        format!("in use by {}", users.join(", "))
+                    } else {
+                        clove_core::busy_reason(&holders)
+                    };
                     eprintln!(
-                        "  {} in use by {}: removing it as soon as {} exit{} (--force to pull it now)",
+                        "  {} {who}: removing it as soon as {} exit{} (--force to pull it now)",
                         paint(CYAN, "↻"),
-                        users.join(", "),
                         if one { "it" } else { "they" },
                         if one { "s" } else { "" },
                     );
@@ -134,11 +164,33 @@ pub fn remove(ctx: &Ctx, a: &RemoveArgs) -> Result<()> {
     if !when_free.is_empty() {
         c.spawn_pending_waiter();
     }
+    let trashed: Vec<String> = removed
+        .iter()
+        .filter(|n| {
+            c.last_removal(n)
+                .and_then(|e| e.trash)
+                .is_some_and(|id| c.in_trash(&id))
+        })
+        .cloned()
+        .collect();
+    if !ctx.json && !trashed.is_empty() {
+        let keep = clove_core::util::human_age(c.config.trash.keep_secs);
+        let first = &trashed[0];
+        eprintln!(
+            "  {}",
+            paint(
+                DIM,
+                format!("in the trash for {keep}: `clove restore {first}` brings it back as it was")
+            )
+        );
+    }
     if ctx.json {
         return output::emit(&output::RemoveOut {
             removed,
             when_free,
+            trashed,
             removed_worktrees,
+            warnings: warnings.into_inner().unwrap(),
         });
     }
     Ok(())

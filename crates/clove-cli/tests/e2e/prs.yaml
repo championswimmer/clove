@@ -1,6 +1,8 @@
 about: >
-  prs lists open PRs of clones with what needs attention, and the Claude Code
-  hook tells an agent in the clone once. GitHub is a fake `gh` answering from ${tmp}/prs.
+  prs lists PRs of clones with what needs attention, and the Claude Code
+  hook tells an agent in the clone, or the session that made it, once; also
+  once that a PR was merged or closed, after a prune too. GitHub is a fake
+  `gh` answering from ${tmp}/prs.
 fixture: basic
 bin:
   gh: |
@@ -52,6 +54,10 @@ steps:
     expect: { stdout: ["● CI failing in rust-linux"] }
   - run: clove prs --json
     expect: { json: [{ clone: feat-red, new: false }] }
+  - name: --all, from outside any repo
+    run: clove prs --all --json
+    in: ${tmp}
+    expect: { json: [{ repo: app, clone: feat-red, number: 7 }, { repo: app, clone: feat-green }] }
 
   - name: the hook tells Claude once, in the clone
     run: clove hook attention
@@ -69,3 +75,61 @@ steps:
   - name: Pi has its own record
     run: clove hook attention --agent pi --dir ${red}
     expect: { stdout: ["clove: PR #7"] }
+
+  - name: a clone made by a Claude Code session that runs Pi
+    run: clove new feat/made --json
+    env: { CLAUDE_CODE_SESSION_ID: maker, PI_SESSION_ID: pimaker }
+    capture: { made: path }
+  - run: clove new feat/dropped --made-by pi:p1 --json
+  - sh: >
+      printf '{"number":9,"state":"MERGED","headRefOid":"%s","title":"made","url":"u9","isCrossRepository":false}'
+      "$(git -C ${made} rev-parse HEAD)" > ${tmp}/prs/feat_made.json &&
+      printf '%s' '{"number":10,"state":"CLOSED","headRefOid":"0000","title":"dropped","url":"u10","isCrossRepository":false}'
+      > ${tmp}/prs/feat_dropped.json
+  - run: clove check-prs
+  - name: prs shows merged and closed PRs too
+    run: clove prs --json
+    expect:
+      json:
+        - { clone: feat-made, number: 9, state: merged, attention: null }
+        - { clone: feat-dropped, number: 10, state: closed }
+        - { clone: feat-red, state: open }
+
+  - name: the session that made it hears it merged, from outside the clone, once
+    run: clove hook attention
+    stdin: '{"hook_event_name":"UserPromptSubmit","cwd":"${repo}","session_id":"maker"}'
+    expect:
+      json:
+        hookSpecificOutput:
+          additionalContext: "clove: PR #9 for clone feat-made was merged. Nothing left to do on it; `clove rm feat-made` removes the clone."
+  - run: clove hook attention
+    stdin: '{"hook_event_name":"PostToolUse","cwd":"${repo}","session_id":"maker"}'
+    expect: { not_stdout: ["clove:"] }
+  - name: another session in the clone hears it too
+    run: clove hook attention
+    in: ${made}
+    stdin: '{"hook_event_name":"PostToolUse","cwd":"${made}","session_id":"other"}'
+    expect: { json: { hookSpecificOutput: { additionalContext: "~PR #9 for this clone was merged" } } }
+  - name: Pi, by --session, hears its clone's PR was closed
+    run: clove hook attention --agent pi --dir ${repo} --session p1
+    expect: { stdout: ["clove: PR #10 for clone feat-dropped was closed without merging."] }
+
+  - run: clove prune --apply --json
+    expect: { json: { removed: [feat-made] } }
+  - run: clove log --json
+    expect:
+      json:
+        - { name: feat-made, pr: { number: 9, state: merged }, made_by: [{ agent: claude, id: maker }, { agent: pi, id: pimaker }] }
+  - name: after the prune, a maker not told yet still hears it once, from the log
+    run: clove hook attention --agent pi --dir ${repo} --session pimaker
+    expect: { stdout: ["clove: PR #9 for clone feat-made was merged, and the clone is gone (pruned; `clove log` lists it)."] }
+  - run: clove hook attention --agent pi --dir ${repo} --session pimaker
+    expect: { not_stdout: ["clove:"] }
+  - name: the maker told before the prune is not told again
+    run: clove hook attention
+    stdin: '{"hook_event_name":"PostToolUse","cwd":"${repo}","session_id":"maker"}'
+    expect: { not_stdout: ["clove:"] }
+  - name: a session whose folder was the clone hears it by path
+    run: clove hook attention
+    stdin: '{"hook_event_name":"PostToolUse","cwd":"${made}","session_id":"late"}'
+    expect: { json: { hookSpecificOutput: { additionalContext: "~PR #9 for this clone was merged, and the clone is gone" } } }

@@ -1,12 +1,14 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Activity, Check, ChevronDown, Copy, Loader, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
 import { ms } from "@/lib/format";
 import { dismissOp, doneTitle, forgetOp, type Op, useOps } from "@/lib/ops";
+import { cancelRefresh, WAIT_STEP } from "@/lib/refresh";
+import { toast } from "@/lib/toast";
 import type { CloneInfo } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -86,6 +88,7 @@ function useOpToasts(ops: Op[], hidden: boolean) {
         id: op.id,
         duration: op.status === "ok" ? DONE_FOR : Number.POSITIVE_INFINITY,
         onAutoClose: () => dismissOp(op.id),
+        onDismiss: () => dismissOp(op.id),
       });
     }
     for (const id of [...shown.current.keys()]) {
@@ -110,12 +113,15 @@ function LiveOpCard({ id }: { id: string }) {
 export function OpCard({ op, embedded }: { op: Op; embedded?: boolean }) {
   const running = op.status === "running";
   const now = useNow(running);
+  const qc = useQueryClient();
   const [open, setOpen] = useState(true);
   const end = op.finishedAt ?? now;
   const total = end - op.startedAt;
   const bars = barsFromSteps(op.steps, op.startedAt, end);
   const current = [...op.steps].reverse().find((s) => s.end === undefined);
-  const tail = current?.output.slice(-2) ?? [];
+  // Between steps, the last step that printed keeps the box filled, so the card doesn't jump.
+  const printed = current?.output.length ? current : [...op.steps].reverse().find((s) => s.output.length);
+  const tail = printed?.output.slice(-2) ?? [];
   const clone =
     op.status === "ok" && (op.req.kind === "new" || op.req.kind === "adopt") ? (op.result as CloneInfo | null) : null;
 
@@ -151,6 +157,16 @@ export function OpCard({ op, embedded }: { op: Op; embedded?: boolean }) {
               )}
             </div>
           </div>
+          {running && (op.req.kind === "refresh" || op.req.kind === "init") && (
+            <button
+              type="button"
+              title="Stop the build; the current golden image stays"
+              onClick={() => void cancelRefresh(qc, op.req.root, op.subject)}
+              className="rounded px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              Cancel
+            </button>
+          )}
           <span className="font-mono text-[11.5px] tabular-nums text-muted-foreground">{ms(total)}</span>
           {clone?.path && (
             <button
@@ -185,6 +201,11 @@ export function OpCard({ op, embedded }: { op: Op; embedded?: boolean }) {
       )}
       {open && (
         <div className={cn(!embedded && "border-t px-3.5 pt-2.5 pb-3")}>
+          {running && current?.name === WAIT_STEP && (
+            <div className="mb-2 text-[12px] leading-snug text-muted-foreground">
+              Another refresh of this repo is running. This one waits for it and finishes with it; Cancel stops both.
+            </div>
+          )}
           {bars.length > 0 ? (
             <div
               ref={steps}
@@ -201,9 +222,9 @@ export function OpCard({ op, embedded }: { op: Op; embedded?: boolean }) {
           )}
           {running && tail.length > 0 && (
             <div className="mt-2.5 rounded-md bg-foreground/[0.04] px-2 py-1.5 font-mono text-[11px] leading-[1.5] text-muted-foreground">
-              {tail.map((l, i) => (
-                <div key={`${i}-${l}`} className="truncate">
-                  {l}
+              {[0, 1].map((i) => (
+                <div key={i} className="truncate">
+                  {tail[i] ?? "\u00a0"}
                 </div>
               ))}
             </div>

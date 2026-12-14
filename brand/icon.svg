@@ -1,6 +1,162 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
-<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6b4c"/><stop offset="1" stop-color="#163a28"/></linearGradient>
-<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
-<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#s)"/>
-<g transform="translate(232 232) scale(5.6)"><path d="M73.04 29.26 A31 31 0 1 0 73.04 70.74" fill="none" stroke="#f3efd6" stroke-width="19" stroke-linecap="round"/><path d="M50 8 C62 28 74 52 70 76 C68 90 32 90 30 76 C26 52 38 28 50 8Z" transform="translate(53 51) rotate(16) scale(0.33) translate(-50 -49)" fill="#e3c95e"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <filter id="dblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <clipPath id="inside"><ellipse cx="518.9" cy="515.4" rx="204" ry="177"/></clipPath>
+    <mask id="outside" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="#fff"/><ellipse cx="518.9" cy="515.4" rx="204" ry="177" fill="#000"/></mask>
+    <linearGradient id="rimout" x1=".1" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#ebe6cc"/>
+      <stop offset=".45" stop-color="#c4bea2"/>
+      <stop offset="1" stop-color="#8a8468"/>
+    </linearGradient>
+    <linearGradient id="rimin" x1=".1" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#8a8468"/>
+      <stop offset=".55" stop-color="#b3ad90"/>
+      <stop offset="1" stop-color="#e4dec3"/>
+    </linearGradient>
+    <filter id="face" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    <linearGradient id="rimlight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d4cfb4"/>
+      <stop offset=".6" stop-color="#b5af93"/>
+      <stop offset="1" stop-color="#a39d80"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6b4c"/><stop offset="1" stop-color="#163a28"/></linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".1" r=".45" gradientTransform="translate(.5 .1) scale(1.3 1) translate(-.5 -.1)">
+      <stop offset="0" stop-color="#4a8a68" stop-opacity=".42"/>
+      <stop offset=".6" stop-color="#4a8a68" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#4a8a68" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx=".5" cy=".52" r=".26">
+      <stop offset="0" stop-color="#3f7a5a" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#3f7a5a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".45"/>
+      <stop offset=".3" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#7a6f4f" stop-opacity="0"/>
+      <stop offset="1" stop-color="#7a6f4f" stop-opacity=".25"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="cream" x1=".2" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#f7f2dc"/>
+      <stop offset=".55" stop-color="#ede5c4"/>
+      <stop offset="1" stop-color="#e2d8b4"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#aaa486"/>
+      <stop offset=".5" stop-color="#938d72"/>
+      <stop offset="1" stop-color="#7a745c"/>
+    </linearGradient>
+    <radialGradient id="gold" cx=".38" cy=".42" r=".78">
+      <stop offset="0" stop-color="#ffe684"/>
+      <stop offset=".45" stop-color="#f1c13c"/>
+      <stop offset=".85" stop-color="#d99a25"/>
+      <stop offset="1" stop-color="#b3721a"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".15"/>
+    </linearGradient>
+    <linearGradient id="dropfill" x1=".75" y1="0" x2=".35" y2="1">
+      <stop offset="0" stop-color="#f5df70"/>
+      <stop offset=".45" stop-color="#eac64c"/>
+      <stop offset=".82" stop-color="#d89e2e"/>
+      <stop offset="1" stop-color="#c98a20"/>
+    </linearGradient>
+    <radialGradient id="dropdeep" cx=".42" cy=".55" r=".6">
+      <stop offset=".6" stop-color="#9a5c0e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9a5c0e" stop-opacity=".55"/>
+    </radialGradient>
+    <linearGradient id="crescent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffbe0" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#fff4c0" stop-opacity=".55"/>
+    </linearGradient>
+    <filter id="cshadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#04150c" flood-opacity=".7"/>
+    </filter>
+    <filter id="dshadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#06140c" flood-opacity=".8"/>
+    </filter>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+
+  <!-- tile -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+
+  <!-- circuit traces -->
+  <g clip-path="url(#tile)" fill="none" stroke="#8fc7a8" stroke-opacity=".2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- top -->
+    <path d="M240 100 V190 L300 250"/>
+    <path d="M330 100 V160 L380 210 V250"/>
+    <path d="M440 100 V200"/>
+    <path d="M600 100 V170 L560 210"/>
+    <path d="M700 100 V180 L640 240"/>
+    <path d="M790 100 V200 L740 250"/>
+    <path d="M150 170 L330 350"/>
+    <!-- left -->
+    <path d="M100 330 H190 L230 370"/>
+    <path d="M100 420 H250"/>
+    <path d="M100 470 H180 L220 510 H270"/>
+    <path d="M100 560 H230"/>
+    <path d="M100 640 H170 L230 700"/>
+    <!-- right -->
+    <path d="M924 300 H860 L800 360"/>
+    <path d="M924 470 H730"/>
+    <path d="M924 515 H660"/>
+    <path d="M924 580 H840 L800 620"/>
+    <path d="M924 680 H860"/>
+    <path d="M880 150 L720 310"/>
+    <!-- bottom -->
+    <path d="M250 924 V840 L310 780"/>
+    <path d="M340 924 V860"/>
+    <path d="M420 924 V841 L454 807"/>
+    <path d="M560 924 V850"/>
+    <path d="M650 924 V850 L616 816"/>
+    <path d="M760 924 V820 L700 760"/>
+    <path d="M150 880 L320 710"/>
+    <path d="M880 880 L730 730"/>
+  </g>
+  <g clip-path="url(#tile)" fill="#8fc7a8" fill-opacity=".35">
+    <circle cx="730" cy="470" r="7"/>
+    <circle cx="660" cy="515" r="7"/>
+    <circle cx="270" cy="510" r="6"/>
+    <circle cx="300" cy="250" r="6"/>
+    <circle cx="560" cy="210" r="6"/>
+    <circle cx="616" cy="816" r="6"/>
+    <circle cx="454" cy="807" r="6"/>
+    <circle cx="860" cy="680" r="5"/>
+  </g>
+
+  <!-- tile rim -->
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- the c: one elliptical arc, a border stroke under a cream stroke; the group's vertical scale makes the ring thicker at top and bottom -->
+  <g filter="url(#cshadow)"><g transform="translate(518.9 515.4) scale(1 1.167) translate(-518.9 -515.4)">
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="url(#edge)" stroke-width="98" stroke-linecap="round"/>
+  </g></g>
+  <g transform="translate(518.9 515.4) scale(1 1.167) translate(-518.9 -515.4)">
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="#b3ad90" stroke-width="92" stroke-linecap="round" filter="url(#soft)"/>
+    <g mask="url(#outside)"><path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="url(#rimout)" stroke-width="92" stroke-linecap="round" filter="url(#soft)"/></g>
+    <g clip-path="url(#inside)"><path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="url(#rimin)" stroke-width="92" stroke-linecap="round" filter="url(#soft)"/></g>
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="#8a8469" stroke-width="77" stroke-linecap="round"/>
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="#d6cca6" stroke-width="72" stroke-linecap="round"/>
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="url(#cream)" stroke-width="64" filter="url(#face)" stroke-linecap="round"/>
+    <path d="M670.5 397.0 A204 177 0 1 0 660.6 642.7" fill="none" stroke="url(#bevel)" stroke-width="72" stroke-linecap="round"/>
+  </g>
+  <!-- the drop -->
+  <g filter="url(#dshadow)" transform="translate(427 421) scale(1.7 1.95)">
+  <g transform="translate(52 62) rotate(30.5) scale(1.04 0.88) rotate(-30.5) translate(-52 -62)">
+    <path d="M98 -16 C93 4 90 22 93 40 C97 60 92 86 68 95 C52 101 28 99 15 85 C4 72 6 52 18 40 C34 25 64 14 98 -16 Z" fill="url(#dropfill)"/>
+    <path d="M98 -16 C93 4 90 22 93 40 C97 60 92 86 68 95 C52 101 28 99 15 85 C4 72 6 52 18 40 C34 25 64 14 98 -16 Z" fill="url(#dropdeep)"/>
+    <path d="M98 -16 C93 4 90 22 93 40 C97 60 92 86 68 95 C52 101 28 99 15 85 C4 72 6 52 18 40 C34 25 64 14 98 -16 Z" fill="none" stroke="#8f560c" stroke-opacity=".7" stroke-width="2" filter="url(#dblur)"/>
+    <path d="M18 70 C16 52 28 38 46 29 C58 23 68 18 76 13 C62 27 48 38 41 49 C35 58 32 68 33 82 C25 79 19 75 18 70 Z" fill="url(#crescent)" filter="url(#dblur)"/>
+    <path d="M38 88 C52 93 70 88 82 74 C80 86 68 95 54 95 C46 95 41 92 38 88 Z" fill="#ffcf70" fill-opacity=".75" filter="url(#dblur)"/>
+  </g>
+  </g>
+</svg>

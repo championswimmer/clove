@@ -111,6 +111,16 @@ describe("clone actions", () => {
     expect(actionForKey(cloneActions(off, env([off]), fx()), "d", false)).toBeUndefined();
   });
 
+  it("offers close PR on a branch, opening its dialog", () => {
+    const c = clone("a");
+    const f = fx();
+    const close = pick(cloneActions(c, env([c]), f), "close");
+    expect(close?.destructive).toBe(true);
+    close?.run();
+    expect(f.setUi).toHaveBeenCalledWith({ close: { root: "/r", clone: c } });
+    expect(enabled(clone("b", { branch: null }), "close")).toBe(false);
+  });
+
   it("starts an update op for the clone", () => {
     const c = clone("a");
     const f = fx();

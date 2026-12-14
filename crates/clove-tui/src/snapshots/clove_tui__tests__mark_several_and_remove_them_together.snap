@@ -15,11 +15,11 @@ expression: s
 │                    ││ ● det│  · spike-cache  on spike/cache                             │ 3h     14M  …/detached/app │
 │                    ││      │  · app-docs  on pierre/docs  worktree                      │                            │
 │                    ││      │                                                            │                            │
-│                    ││      │  ! 1 has uncommitted changes: kept unless force            │                            │
+│                    ││      │  ! 1 clone has uncommitted changes: kept unless force      │                            │
 │                    ││      │  · branches with unpushed work not on origin/main stay     │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │    [x] also delete their branches                          │                            │
-│                    ││      │    [ ] force: discard changes, eject if busy               │                            │
+│                    ││      │    [ ] force: even with changes, eject if busy             │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │                                       remove 3    cancel   │                            │
 │                    │╰──────│                                                            │────────────────────────────╯

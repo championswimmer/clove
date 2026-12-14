@@ -8,17 +8,17 @@ expression: s
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭ repos ─────────────╮╭ clones 5 ──────────────────────────────────────────────────────────────────────────────────────╮
 │ ▌ app          5 ● ││   NAME                    BRANCH                     CHANGES       AGE    SIZE  PATH           │
-│   mono         2 ● ││ ● feat-login              feat/login                 dirty ↑2       5m     14M  …eat-login/app │
-│   web       set up ││ ● fix╭ remove feat-login ─────────────────────────────────────────╮ 3h    230M  …/fix-race/app │
-│ + add repo         ││ ○ spi│                                                            │ 3h     14M  …ike-cache/app │
-│                    ││ ● pie│  feat-login  on feat/login                                 │ 4d     14M  …ding-flow/app │
-│                    ││ ● det│  /work/app.clove/feat-login/app                            │ 3h     14M  …/detached/app │
-│                    ││      │                                                            │                            │
-│                    ││      │  ! uncommitted changes will be discarded                   │                            │
+│   mono         2 ● ││ ● fea╭ remove feat-login ─────────────────────────────────────────╮ 5m     14M  …eat-login/app │
+│   web       set up ││ ● fix│                                                            │ 3h    230M  …/fix-race/app │
+│ + add repo         ││ ○ spi│  feat-login  on feat/login                                 │ 3h     14M  …ike-cache/app │
+│                    ││ ● pie│  /work/app.clove/feat-login/app                            │ 4d     14M  …ding-flow/app │
+│                    ││ ● det│                                                            │ 3h     14M  …/detached/app │
+│                    ││      │  ! uncommitted changes: they are deleted with the clone,   │                            │
+│                    ││      │  for good                                                  │                            │
 │                    ││      │  · 2 commits not on origin/main: branch kept if unpushed   │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │    [x] also delete branch feat/login                       │                            │
-│                    ││      │    [x] force: discard changes, eject if busy               │                            │
+│                    ││      │    [x] force: even with changes, eject if busy             │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │                               discard & remove    cancel   │                            │
 │                    ││      │                                                            │                            │

@@ -3,23 +3,32 @@
 // the screenshot script, and later the landing page.
 
 import type { Command, CommandHandlers } from "@/lib/commands";
+import { needsForce, risks } from "@/lib/deinit";
 import { CloveError, toCmdError } from "@/lib/errors";
 import { repoName } from "@/lib/ops";
+import { WAIT_STEP } from "@/lib/refresh";
+import { arrange } from "@/lib/repo-order";
 import type {
   AgentsSetResult,
   AppId,
+  BusyClone,
   Check,
+  CheckProgress,
   Checkpoint,
   Cleanup,
   CloneInfo,
   CloneProcess,
+  Closed,
   CloveEvent,
+  DeinitPlan,
   Discovered,
   FieldKind,
   FieldState,
   GoldenStatus,
   InitPreview,
   Layer,
+  Machine,
+  NestedNote,
   OpRequest,
   Refs,
   Renamed,
@@ -28,10 +37,25 @@ import type {
   RepoRef,
   RepoStatus,
   RepoSummary,
+  TrashItem,
+  TrashRow,
   UpgradeState,
 } from "@/lib/types";
-import { MOCK_ATTRS, MOCK_PACKAGES, MOCK_PATCH } from "./diff";
 import {
+  buildLog,
+  buildOf,
+  cancelBuild,
+  cancelledSince,
+  clearCancelled,
+  ownBuild,
+  ownProgressOf,
+  seedBuilds,
+  seedInit,
+} from "./builds";
+import { MOCK_ATTRS, MOCK_PACKAGES, MOCK_PATCH } from "./diff";
+import { mockDiskUsage, mockInside } from "./disk";
+import {
+  BG_INIT_ROOT,
   CARGO_OUTPUT,
   type MockRepo,
   machineChecks,
@@ -40,10 +64,16 @@ import {
   seedCheckpoints,
   worktreeCheck,
 } from "./fixtures";
+import { mockGroupCommands } from "./groups";
 import { mockConversation, mockPaths, mockSessions, mockSources, mockUnwatch, mockWatch } from "./sessions";
 import { mockStats } from "./stats";
+import { mockSuggestions } from "./suggestions";
 
 const repos = seed();
+seedBuilds([...repos.keys()][0]);
+if (repos.has(BG_INIT_ROOT)) seedInit(BG_INIT_ROOT);
+/** Roots in the order `set_repo_order` saved; others follow by name. */
+let repoOrder: string[] = [];
 const checkpoints = seedCheckpoints();
 const cpKey = (root: string, name: string) => `${root}\0${name}`;
 function cpsOf(root: string, name: string): Checkpoint[] {
@@ -87,9 +117,37 @@ function mockCheckpoint(root: string, name: string, label: string | null, auto =
   return cp;
 }
 /** Processes "holding" a mock clone, so a plain rewind is refused. */
+const MONOREPO_NOTES: NestedNote[] = [
+  {
+    warn: true,
+    what: "go: 27 nested projects, more than nested_installs (25), so none get installed",
+    dirs: Array.from({ length: 27 }, (_, i) => `services/svc-${String(i).padStart(2, "0")}`),
+  },
+  {
+    warn: true,
+    what: "pnpm can't read their lockfile, so they get no install",
+    dirs: ["scripts/legacy-migration (lockfile v6, pnpm 10 reads v9)"],
+  },
+  {
+    warn: false,
+    what: "members of a parent workspace, installed with it",
+    dirs: ["packages/embed/core (root workspace)"],
+  },
+];
+
 const MOCK_BUSY: Record<string, string> = {
   "feat-onboarding-checklist": "zsh (pid 48213), node (pid 48390)",
 };
+/** Merged clones a terminal holds: cleanup keeps them until forced. */
+const MOCK_HELD: Record<string, BusyClone> = {
+  "docs-api-guide": {
+    clone: "docs-api-guide",
+    holders: [{ pid: 51207, command: "zsh", app: "Ghostty", cwd: "packages/api", idle_shell: true }],
+    reason: "a Ghostty terminal is open in it (zsh, pid 51207, in packages/api)",
+    pending: true,
+  },
+};
+const heldIn = (r: MockRepo) => Object.values(MOCK_HELD).filter((b) => r.clones.some((c) => c.name === b.clone));
 /** Who uses each mock clone (by `root\0name`), for the process lists. */
 const mockProc = (
   pid: number,
@@ -133,7 +191,7 @@ const procs = new Map<string, CloneProcess[]>([
     "/Users/ada/src/mono\0fix-cache-stampede",
     [mockProc(61022, "git fsmonitor", null, null, "git fsmonitor--daemon run --detach --ipc-threads=8", [], 38 * 60)],
   ],
-  ["/Users/ada/src/mono\0review-pr-1432", [mockProc(39117, "zsh", "Rex", null, "zsh -l", [], 21 * 60)]],
+  ["/Users/ada/src/mono\0review-pr-1432", [mockProc(39117, "zsh", "tmux", null, "zsh -l", [], 21 * 60)]],
   [
     "/Users/ada/src/mono\0feat-billing-v2",
     [
@@ -155,10 +213,12 @@ const procs = new Map<string, CloneProcess[]>([
 let serviceOn = true;
 let agentsState: "installed" | "outdated" | "missing" = "missing";
 let shellOn = false;
+let machines: Machine[] = [{ name: "homelab", ssh: "beelink", icon: "home", color: "teal" }];
 
 // A Homebrew install one release behind. `start_upgrade` "relaunches" (a
 // reload) on the new version, remembered for the browser tab's session.
 const MOCK_LATEST = "0.2.0";
+const MOCK_CURRENT = "0.1.34";
 const mockUpgraded = (() => {
   try {
     return sessionStorage.getItem("clove-mock-upgraded") === "1";
@@ -166,15 +226,16 @@ const mockUpgraded = (() => {
     return false;
   }
 })();
+/** What the title bar shows in the browser build, where Tauri has no app version. */
+export const mockAppVersion = () => (mockUpgraded ? MOCK_LATEST : MOCK_CURRENT);
 function mockUpgrade(): UpgradeState {
-  const current = mockUpgraded ? MOCK_LATEST : "0.1.22";
+  const current = mockAppVersion();
   return {
     current,
     latest: {
       version: MOCK_LATEST,
       url: `https://github.com/pierre-borckmans/clove/releases/tag/v${MOCK_LATEST}`,
-      notes:
-        "## What's Changed\n* feat: updates in the CLI, TUI and app by @ada in #15\n* perf: clove new in ~1 s on a fresh golden image by @ada in #13\n\n**Full Changelog**: v0.1.22...v0.2.0",
+      notes: `## What's Changed\n* feat: updates in the CLI, TUI and app by @ada in #15\n* perf: clove new in ~1 s on a fresh golden image by @ada in #13\n\n**Full Changelog**: v${MOCK_CURRENT}...v${MOCK_LATEST}`,
       published_at: "2026-11-27T13:57:33Z",
     },
     available: current !== MOCK_LATEST,
@@ -216,8 +277,27 @@ const FIELDS: [string, string, string, FieldKind, string | null, string][] = [
   ["refresh.max_age", "max age", "freshness", { type: "duration" }, "24h", "stale after this long, e.g. 12h, 2d"],
   ["refresh.max_behind", "max behind", "freshness", { type: "int" }, "100", "stale this many commits behind"],
   ["prune.auto", "auto prune", "cleanup", { type: "bool" }, "false", "the service removes merged, clean, idle clones"],
+  [
+    "trash.keep",
+    "keep in trash",
+    "cleanup",
+    { type: "duration" },
+    "1d",
+    "removed clones stay in the trash this long; 0 deletes them at once",
+  ],
+  [
+    "trash.min_free",
+    "keep free",
+    "cleanup",
+    { type: "min_free" },
+    "10%, up to 50G",
+    "below this much free disk the oldest trash goes early: a size (50G) or a share (10%); 0 never",
+  ],
+  ["agents.auto_update", "update agents", "agents", { type: "bool" }, "true", "refresh agent setup on upgrade"],
 ];
 const LAYER_IDS: Layer[] = ["all", "team", "you"];
+// Suggestions "added to your config" per repo, so they leave the list.
+const appliedSuggestions = new Map<string, string[]>();
 const settings = new Map<string, Record<string, string>[]>();
 
 function mockFields(r: MockRepo): FieldState[] {
@@ -253,6 +333,8 @@ function mockSet(root: string, layer: Layer, key: string, value: string | null):
     if ((kind.type === "duration" || kind.type === "seconds") && !/^\d+[smhd]?$/.test(v))
       throw new Error(`${key}: bad duration (use 30m, 12h, 2d)`);
     if (kind.type === "size" && !/^\d+[KMGTkmgt]$/.test(v)) throw new Error(`${key}: use K, M, G or T, e.g. 300G`);
+    if (kind.type === "min_free" && !/^(0|\d+[KMGTkmgt](i?B)?|\d{1,2}%|100%)$/.test(v))
+      throw new Error(`${key}: bad free space "${v}": use a size like 50G, a share like 10%, or 0`);
   }
   const set = settings.get(root) ?? [{}, {}, {}];
   settings.set(root, set);
@@ -278,10 +360,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const SLOW_MS = Number(new URLSearchParams(globalThis.location?.search).get("slow")) || 0;
 const SLOW = new Set(SLOW_MS ? ["repos", "repo_status", "clones", "worktrees"] : []);
 const now = () => Math.floor(Date.now() / 1000);
+/** `?prslow=3000`: cleanup's PR check takes that long, to see its progress. */
+const PR_SLOW_MS = Number(new URLSearchParams(globalThis.location?.search).get("prslow")) || 0;
+/** `?prsfail=1`: cleanup's GitHub lookup fails as when gh is logged out. */
+const PR_FAIL = !!new URLSearchParams(globalThis.location?.search).get("prsfail");
+/** `?duslow=2000`: disk measures take seconds, to see their loading states. */
+const DU_SLOW_MS = Number(new URLSearchParams(globalThis.location?.search).get("duslow")) || 0;
 
 /** Mirrors clove_core::repo::sanitize_name. */
 function sanitizeName(s: string): string {
   return s.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[-.]+|[-.]+$/g, "");
+}
+
+/** Clones and worktrees as a PR check sees them. */
+function listing(r: MockRepo) {
+  return {
+    checks: r.prs.filter((m) => r.clones.some((c) => c.name === m.clone)),
+    worktrees: r.worktrees.map(worktreeCheck),
+  };
 }
 
 function get(root: string): MockRepo {
@@ -290,14 +386,104 @@ function get(root: string): MockRepo {
   return r;
 }
 
+/** The other process's build for this repo; when it ends, the new image it built. */
+function building(r: MockRepo) {
+  return buildOf(r.status.root, () => {
+    const g = r.status.golden;
+    r.status.golden = g
+      ? { ...g, generation: g.generation + 1, created_at: now(), age_secs: 0, behind: 0 }
+      : {
+          generation: 1,
+          commit: "9a8b7c6d5e4f30211f0e9d8c7b6a5f4e3d2c1b0a",
+          base: r.status.base,
+          created_at: now(),
+          timings: [],
+          steps: r.status.steps.map((s) => s.name),
+          dirty: false,
+          failed_steps: [],
+          age_secs: 0,
+          behind: 0,
+          image_bytes: 1280 * 1024 * 1024,
+        };
+    r.stale = null;
+    clearCancelled(r.status.root);
+  });
+}
+
 function status(r: MockRepo): RepoStatus {
+  const refresh = building(r);
   const g = r.status.golden;
+  const held = trash.filter((t) => t.root === r.status.root);
   return {
     ...r.status,
+    refresh,
+    freshness: g
+      ? {
+          age_secs: now() - g.created_at,
+          behind: g.behind,
+          stale: !!r.stale,
+          changed_steps: r.stale ? ["pnpm"] : [],
+          reason: r.stale,
+          refreshing: refresh?.pid ?? null,
+          cancelled_at: cancelledSince(r.status.root),
+        }
+      : null,
     golden: g ? { ...g, age_secs: now() - g.created_at } : null,
     clones: r.clones.length,
     mounted: r.clones.filter((c) => c.mounted).length,
+    trash: {
+      entries: held.length,
+      bytes: held.reduce((n, t) => n + t.bytes, 0),
+      keep_secs: KEEP,
+      disk_low: false,
+      min_free_bytes: 50 * 1024 * MB,
+    },
   };
+}
+
+/** `trash.keep`: 1 day. */
+const KEEP = 86_400;
+/** Removed clones with what brings them back (`clove trash`). */
+const trash: (TrashRow & { clone: CloneInfo })[] = [];
+
+function toTrash(r: MockRepo, c: CloneInfo, by: TrashRow["by"], reason: string | null): string {
+  const at = now();
+  const id = `${c.name}-${at}`;
+  trash.unshift({
+    repo: r.status.name,
+    root: r.status.root,
+    id,
+    name: c.name,
+    path: c.path,
+    branch: c.branch,
+    head: c.head,
+    branch_deleted: false,
+    slot: null,
+    at,
+    by,
+    reason,
+    bytes: c.own_bytes ?? c.image_bytes,
+    checkpoints: c.checkpoints ?? 0,
+    expires_at: at + KEEP,
+    clone: c,
+  });
+  return id;
+}
+
+const diskUsage = (r: MockRepo) =>
+  mockDiskUsage(r, trash, (name) => cpsOf(r.status.root, name), r.status.name !== "site");
+
+const item = ({ repo: _r, root: _o, clone: _c, ...t }: TrashRow & { clone: CloneInfo }): TrashItem => t;
+
+// Two clones already in the trash, so the sidebar's badge and the trash page have something to show.
+const mono = get("/Users/ada/src/mono");
+for (const [name, branch, by, reason, ago, mb, checkpoints] of [
+  ["fix-login-redirect", "fix/login-redirect", "auto-prune", "PR #1423 merged", 3 * 3600, 38, 0],
+  ["agent-parser", "agent/parser", "claude-hook", "agent session ended", 20 * 3600, 210, 2],
+] as const) {
+  const path = `${mono.status.clone_root}/${name}/mono`;
+  toTrash(mono, { ...mono.clones[0], name, branch, path, own_bytes: mb * MB }, by, reason);
+  Object.assign(trash[0], { at: now() - ago, expires_at: now() - ago + KEEP, checkpoints, branch_deleted: true });
 }
 
 function sanitize(branch: string) {
@@ -400,6 +586,7 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
         golden_generation: r.status.golden?.generation ?? 1,
         timings: [],
         failed_steps: [],
+        ...(op.group?.trim() ? { group: op.group.trim() } : {}),
       };
       r.clones.unshift(info);
       return info;
@@ -411,16 +598,71 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
       if (c.dirty && !op.force) {
         await sleep(150);
         throw new Error(
-          `\`${op.name}\` has uncommitted changes; commit them, or \`clove rm --force ${op.name}\` to discard`,
+          `\`${op.name}\` has uncommitted changes; commit them, or \`clove rm --force ${op.name}\`: they go to the trash with the clone (restorable for 1d)`,
         );
       }
       await play(id, [
         { step: "unmount", ms: c.mounted ? 420 : 30 },
-        { step: "delete image", ms: 160 },
+        { step: "move to trash", ms: 60 },
       ]);
       r.clones = r.clones.filter((x) => x.name !== op.name);
+      if (op.force_unmount) {
+        delete MOCK_HELD[op.name];
+        if (c.branch) dropBranch(id, r, c.branch, true, r.status.base);
+        return { trash: toTrash(r, c, "prune", r.prs.find((m) => m.clone === op.name)?.reason ?? null) };
+      }
       if (op.delete_branch && c.branch) dropBranch(id, r, c.branch, !c.ahead, r.status.base);
-      return null;
+      return { trash: toTrash(r, c, "hand", null) };
+    }
+    case "close": {
+      const r = get(op.root);
+      const c = r.clones.find((x) => x.name === op.name);
+      if (!c) throw new Error(`no clone named \`${op.name}\``);
+      if (c.dirty && !op.force) {
+        await sleep(150);
+        throw new Error(
+          `\`${op.name}\` has uncommitted changes; commit them, or \`clove close --force ${op.name}\`: they go to the trash with the clone`,
+        );
+      }
+      const check = r.prs.find((m) => m.clone === c.name);
+      const pr = check?.pr ?? null;
+      const was = pr?.state;
+      const done: string[] = [];
+      const steps = [];
+      if (pr?.state === "open") steps.push({ step: "gh pr close", ms: 380 });
+      steps.push({ step: "unmount", ms: c.mounted ? 420 : 30 }, { step: "move to trash", ms: 60 });
+      if (c.branch && !op.keep_remote) steps.push({ step: "git push --delete", ms: 300 });
+      await play(id, steps);
+      if (pr?.state === "open") {
+        pr.state = "closed";
+        done.push(`closed PR #${pr.number}`);
+      }
+      r.clones = r.clones.filter((x) => x.name !== op.name);
+      toTrash(r, c, "hand", pr ? `clove close: PR #${pr.number}` : "clove close");
+      done.push(`moved ${c.name} to the trash: \`clove restore ${c.name}\` brings it back`);
+      if (c.branch) {
+        dropBranch(id, r, c.branch, true, r.status.base);
+        done.push(`deleted branch ${c.branch}`);
+        done.push(op.keep_remote ? `kept origin/${c.branch}` : `deleted origin/${c.branch}`);
+      }
+      const result: Closed = {
+        clone: c.name,
+        pr: pr
+          ? {
+              action: was === "open" ? "close" : was === "merged" ? "already_merged" : "already_closed",
+              number: pr.number,
+              url: pr.url,
+            }
+          : { action: "no_pr" },
+        remote: c.branch
+          ? { action: op.keep_remote ? "keep" : "delete", remote: "origin", branch: c.branch }
+          : { action: "absent" },
+        trashed: true,
+        when_free: [],
+        remote_deleted: !!c.branch && !op.keep_remote,
+        done,
+      };
+      return result;
     }
     case "remove_worktree": {
       const r = get(op.root);
@@ -516,20 +758,36 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
     }
     case "refresh": {
       const r = get(op.root);
+      if (building(r)) return await followBuild(id, r);
       const g = r.status.golden as GoldenStatus;
-      // About 4s, in a few visible steps. `?refreshFail=1` makes it fail after checkout.
-      await play(id, [
-        { step: "fetch", ms: 700 },
-        { step: "checkout", ms: 900 },
-      ]);
-      if (new URLSearchParams(globalThis.location?.search).get("refreshFail")) {
-        throw new Error("setup pnpm failed: ERR_PNPM_OUTDATED_LOCKFILE");
+      const own = ownBuild(op.root, ["fetch", "checkout", "setup pnpm", "index", "unmount"]);
+      const run = async (script: Script) => {
+        for (const s of script) {
+          own.step(s.step, null);
+          await play(id, [s]);
+          own.step(s.step, s.ms);
+        }
+      };
+      try {
+        // About 4s, in a few visible steps. `?refreshFail=1` makes it fail after checkout.
+        await run([
+          { step: "fetch", ms: 700 },
+          { step: "checkout", ms: 900 },
+        ]);
+        own.check(g.generation);
+        if (new URLSearchParams(globalThis.location?.search).get("refreshFail")) {
+          throw new Error("setup pnpm failed: ERR_PNPM_OUTDATED_LOCKFILE");
+        }
+        await run([{ step: "setup pnpm", ms: 1500 }]);
+        own.check(g.generation);
+        await run([
+          { step: "index", ms: 500 },
+          { step: "unmount", ms: 300 },
+        ]);
+      } finally {
+        own.done();
       }
-      await play(id, [
-        { step: "setup pnpm", ms: 1500 },
-        { step: "index", ms: 500 },
-        { step: "unmount", ms: 300 },
-      ]);
+      clearCancelled(op.root);
       emit("op-event", {
         id,
         at: Date.now(),
@@ -594,6 +852,7 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
         timings: [],
         steps: ["pnpm"],
         dirty: false,
+        failed_steps: [],
         age_secs: 0,
         behind: 0,
         image_bytes: 910 * MB,
@@ -662,7 +921,7 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
         await sleep(200);
         throw new CloveError({
           kind: "busy",
-          message: `the volume is busy: ${busy}; close it or pass --force`,
+          message: `in use by ${busy}; close it or pass --force`,
           users: busy.split(", "),
         });
       }
@@ -688,12 +947,67 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
     }
     case "deinit": {
       const r = get(op.root);
-      if (r.clones.length) throw new Error("remove the clones first (`clove ls`), or `clove rm --all`");
-      await play(id, [{ step: "delete golden", ms: 500 }]);
+      const trashed = trash.filter((t) => t.root === op.root);
+      if (!op.all) {
+        if (r.clones.length)
+          throw new Error(
+            "remove the clones first (`clove ls`), or `clove deinit --all`: removes them, empties the trash and deinits",
+          );
+        if (trashed.length) throw new Error(`the trash holds ${trashed.length} removed clones`);
+        await play(id, [{ step: "delete golden", ms: 500 }]);
+        repos.delete(op.root);
+        return null;
+      }
+      const plan = deinitPlan(r);
+      const risky = needsForce(plan);
+      if (risky.length && !op.force) {
+        await sleep(300);
+        throw new Error(
+          `${risky.length} clones would lose work or are in use:\n${risky.map((c) => `  ${c.name}: ${risks(c).join("; ")}`).join("\n")}\ncommit and push, or stop what uses them; or pass --force`,
+        );
+      }
+      await play(id, [
+        ...plan.clones.map((c) => ({ step: `remove ${c.name}`, ms: 260 })),
+        ...(trashed.length ? [{ step: "empty trash", ms: 300 }] : []),
+        { step: "delete golden", ms: 500 },
+      ]);
+      for (const t of trashed) trash.splice(trash.indexOf(t), 1);
       repos.delete(op.root);
-      return null;
+      repoOrder = repoOrder.filter((x) => x !== op.root);
+      return {
+        deinit: r.status.name,
+        removed: plan.clones.map((c) => c.name),
+        trash_emptied: trashed.length,
+        freed_bytes: plan.bytes,
+      };
     }
   }
+}
+
+/** A refresh started while another process builds: it waits, then finishes with it. */
+async function followBuild(id: string, r: MockRepo) {
+  const ev = (event: CloveEvent) => emit("op-event", { id, at: Date.now(), event });
+  const t0 = Date.now();
+  const since = now();
+  ev({ event: "start", step: WAIT_STEP });
+  let said = "";
+  for (;;) {
+    const p = building(r);
+    if (!p) break;
+    const line = `\`${p.command}\` (pid ${p.pid}) is on ${p.step}`;
+    if (!said) ev({ event: "info", message: `waiting for the other refresh to finish: ${line}` });
+    if (line !== said) ev({ event: "output", step: WAIT_STEP, line });
+    said = line;
+    await sleep(250);
+  }
+  ev({ event: "done", step: WAIT_STEP, took: Date.now() - t0 });
+  const cancelled = cancelledSince(r.status.root);
+  if (cancelled != null && cancelled >= since) {
+    throw new CloveError({ kind: "cancelled", message: "the refresh this one was waiting for was cancelled" });
+  }
+  const g = r.status.golden as GoldenStatus;
+  ev({ event: "info", message: `the other refresh built gen ${g.generation}, which is fresh: nothing left to do` });
+  return g;
 }
 
 function startOp(op: OpRequest): string {
@@ -710,30 +1024,58 @@ function startOp(op: OpRequest): string {
   return id;
 }
 
+function deinitPlan(r: MockRepo): DeinitPlan {
+  return {
+    repo: r.status.name,
+    root: r.status.root,
+    clones: r.clones.map((c) => ({
+      name: c.name,
+      branch: c.branch,
+      dirty: c.dirty,
+      // A pushed PR branch is on the remote; the rest of `ahead` is only here.
+      unpushed: r.prs.some((m) => m.clone === c.name && m.pr) ? 0 : (c.ahead ?? 0),
+      users: MOCK_BUSY[c.name]?.split(", ") ?? [],
+    })),
+    trash: trash.filter((t) => t.root === r.status.root).length,
+    bytes: diskUsage(r).total_bytes,
+  };
+}
+
 const commands: CommandHandlers = {
+  ...mockGroupCommands((root) => get(root).clones),
   repos: (): RepoSummary[] =>
-    [...repos.values()]
-      .map((r) => {
-        const s = status(r);
-        return {
-          id: s.id,
-          name: s.name,
-          root: s.root,
-          clones: s.clones,
-          mounted: s.mounted,
-          generation: s.golden?.generation ?? null,
-          behind: s.golden?.behind ?? null,
-          stale: !!r.stale,
-          refreshing: false,
-          prunable: r.prs.filter((m) => m.verdict === "prune" && r.clones.some((c) => c.name === m.clone)).length,
-          error: null,
-        };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    arrange(
+      [...repos.values()]
+        .map((r) => {
+          const s = status(r);
+          return {
+            id: s.id,
+            name: s.name,
+            root: s.root,
+            clones: s.clones,
+            mounted: s.mounted,
+            generation: s.golden?.generation ?? null,
+            behind: s.golden?.behind ?? null,
+            stale: !!r.stale,
+            refreshing: !!s.refresh,
+            prunable: r.prs.filter((m) => m.verdict === "prune" && r.clones.some((c) => c.name === m.clone)).length,
+            error: null,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      repoOrder,
+    ),
   repo_list: (): RepoRef[] =>
-    [...repos.values()]
-      .map((r) => ({ id: r.status.id, name: r.status.name, root: r.status.root }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    arrange(
+      [...repos.values()]
+        .map((r) => ({ id: r.status.id, name: r.status.name, root: r.status.root }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      repoOrder,
+    ),
+  set_repo_order: (a) => {
+    repoOrder = [...a.roots.filter((r) => repos.has(r)), ...repoOrder.filter((r) => !a.roots.includes(r))];
+    return null;
+  },
   repo_status: (a) => status(get(a.root)),
   clones: (a) => get(a.root).clones.map((c) => (c.mounted ? c : { ...c, dirty: null, ahead: null, behind: null })),
   worktrees: (a) => get(a.root).worktrees,
@@ -864,7 +1206,7 @@ const commands: CommandHandlers = {
           : []),
       ],
       steps_detected: true,
-      nested_skipped: name === "monorepo" ? ["apps/a", "apps/b", "apps/c", "packages/ui", "packages/db"] : [],
+      nested_notes: name === "monorepo" ? MONOREPO_NOTES : [],
       copy: [".env.local"],
       exec: "mise",
       image_size: "300G",
@@ -888,7 +1230,13 @@ const commands: CommandHandlers = {
         exec: "auto",
         env: {},
         steps: r.status.steps,
+        step_origins: r.status.steps.map((s) =>
+          s.name === "services" ? "added" : r.status.steps_detected ? "detected" : "configured",
+        ),
+        step_overlaps: [],
         steps_detected: r.status.steps_detected,
+        nested_installs: 25,
+        nested: { notes: r.status.name === "mono" ? MONOREPO_NOTES : [] },
         copy: null,
         refresh: { auto: true, max_age_secs: 86_400, max_behind: 100 },
         prune: { auto: false },
@@ -918,27 +1266,98 @@ const commands: CommandHandlers = {
     return null;
   },
   agents_status: () => agentsState,
+  agents_update: () => null,
   agents_set: (a) => {
     agentsState = a.install ? "installed" : "missing";
     return { state: agentsState, opencode_skipped: false, skipped_foreign: 0 } satisfies AgentsSetResult;
   },
   stats: () => [...repos.values()].map((r) => mockStats(r.status.name, r.status.root, r.clones)),
+  disk_usage: async (a) => {
+    // Bigger repos take longer, so the disk page fills in row by row.
+    await sleep(DU_SLOW_MS ? DU_SLOW_MS * (0.4 + get(a.root).clones.length / 12) : 350);
+    return diskUsage(get(a.root));
+  },
+  disk_usage_all: async () => {
+    await sleep(DU_SLOW_MS * 2 || 500);
+    const all = [...repos.values()].map(diskUsage);
+    const home = 10.4 * MB;
+    return {
+      repos: all,
+      total_bytes: all.reduce((n, u) => n + u.total_bytes, 0) + home,
+      naive_bytes: all.reduce((n, u) => n + u.naive_bytes, 0) + home,
+      home_bytes: home,
+      disk_free: 143.6 * 1024 * MB,
+      disk_total: 994.7 * 1024 * MB,
+    };
+  },
+  disk_usage_inside: async (a) => {
+    await sleep(DU_SLOW_MS * 1.5 || 700);
+    const r = get(a.root);
+    return mockInside(r, a.what, diskUsage(r));
+  },
   history: () => [
     {
       repo: "mono",
-      root: "/Users/ada/code/mono",
-      at: now() - 3 * 3600,
+      root: "/Users/ada/src/mono",
+      at: now() - 9 * 86_400,
       kind: "clone",
-      name: "fix-login-redirect",
-      path: "/Users/ada/code/mono.clove/fix-login-redirect/mono",
-      branch: "fix/login-redirect",
+      name: "chore-drop-node-20",
+      path: "/Users/ada/src/mono.clove/chore-drop-node-20/mono",
+      branch: "chore/drop-node-20",
       head: "4be2c19d0a77",
       by: "auto-prune",
-      reason: "PR #1423 merged",
+      reason: "PR #1391 merged",
       branch_deleted: true,
-      restore: "git branch fix/login-redirect 4be2c19d0a77",
+      restore: "git branch chore/drop-node-20 4be2c19d0a77",
+      in_trash: false,
     },
+    ...trash.map((t) => ({
+      repo: t.repo,
+      root: t.root,
+      at: t.at,
+      kind: "clone" as const,
+      name: t.name,
+      path: t.path,
+      branch: t.branch,
+      head: t.head,
+      by: t.by,
+      reason: t.reason,
+      branch_deleted: t.branch_deleted,
+      restore: null,
+      trash: t.id,
+      in_trash: true,
+    })),
   ],
+  trash: () => trash.map(({ clone: _c, ...t }) => t),
+  trash_restore: (a) => {
+    const t = trash.find((x) => x.root === a.root && (x.id === a.query || x.name === a.query));
+    if (!t) throw new Error(`nothing named \`${a.query}\` in the trash`);
+    const r = get(a.root);
+    const name = a.asName ?? t.name;
+    if (r.clones.some((c) => c.name === name))
+      throw new Error(
+        `can't restore \`${t.name}\` as \`${name}\`: a clone named \`${name}\` exists; \`clove restore ${t.id} --as <new-name>\` brings it back under another name`,
+      );
+    trash.splice(trash.indexOf(t), 1);
+    const clone = { ...t.clone, name, mounted: true };
+    r.clones.unshift(clone);
+    return { id: t.id, from: t.name, branch_created: false, note: null, clone };
+  },
+  trash_purge: (a) => {
+    const t = trash.find((x) => x.root === a.root && x.id === a.id);
+    if (!t) throw new Error(`nothing named \`${a.id}\` in the trash`);
+    trash.splice(trash.indexOf(t), 1);
+    return [item(t)];
+  },
+  deinit_plan: async (a) => {
+    await sleep(700);
+    return deinitPlan(get(a.root));
+  },
+  trash_empty: (a) => {
+    const old = trash.filter((t) => t.root === a.root && (a.olderThan === null || now() - t.at >= a.olderThan));
+    for (const t of old) trash.splice(trash.indexOf(t), 1);
+    return old.map(item);
+  },
   resolve_in_terminal: () => null,
   service_status: () => serviceOn,
   service_set: (a) => {
@@ -947,6 +1366,9 @@ const commands: CommandHandlers = {
   },
   prs: (a) => get(a.root).prs,
   check_prs: (a) => get(a.root).prs,
+  cancel_refresh: (a) => cancelBuild(a.root),
+  refresh_progress: (a) => building(get(a.root)) ?? ownProgressOf(a.root),
+  refresh_log: (a) => buildLog(a.root, a.lines),
   branch_candidates: (a) =>
     get(a.root)
       .refs.filter((r) => r.kind !== "tag" && !/^(main|master|HEAD)$/.test(r.name.replace(/^origin\//, "")))
@@ -961,16 +1383,50 @@ const commands: CommandHandlers = {
     shellOn = true;
     return { shell: "zsh", installed: true, rc: "/Users/ada/.zshrc", line: 'eval "$(clove shell-init zsh)"' };
   },
-  cleanup: (a): Cleanup => {
+  cleanup_cached: (a): Cleanup | null => {
     const r = get(a.root);
+    if (!r.prs.length && !r.worktrees.length) return null;
+    return {
+      ...listing(r),
+      checked_at: now() - 180,
+      leftovers: [],
+      warning: null,
+      removed: [],
+      removed_worktrees: [],
+      kept: [],
+      busy: [],
+    };
+  },
+  cleanup: async (a): Promise<Cleanup> => {
+    const r = get(a.root);
+    const { checks, worktrees } = listing(r);
+    if (PR_SLOW_MS && !a.apply) {
+      const progress = (p: CheckProgress) => emit("cleanup-progress", { root: a.root, progress: p });
+      const branches = r.clones.length + r.worktrees.length;
+      if (branches) {
+        progress({ stage: "git_hub", branches });
+        await sleep(PR_SLOW_MS * 0.6);
+      }
+      const total = checks.filter((m) => m.verdict !== "keep").length;
+      progress({ stage: "local", done: 0, total });
+      for (let done = 1; done <= total; done++) {
+        await sleep((PR_SLOW_MS * 0.4) / Math.max(total, 1));
+        progress({ stage: "local", done, total });
+      }
+    }
     const leftovers = [...r.gc];
-    const checks = r.prs.filter((m) => r.clones.some((c) => c.name === m.clone));
-    const worktrees = r.worktrees.map(worktreeCheck);
+    const kept: string[] = [];
     const removed: string[] = [];
     const removed_worktrees: string[] = [];
     if (a.apply) {
       r.gc = [];
       for (const m of checks.filter((m) => m.verdict === "prune")) {
+        if (MOCK_HELD[m.clone]) {
+          kept.push(`kept ${m.clone}: ${MOCK_HELD[m.clone].reason}`);
+          continue;
+        }
+        const c = r.clones.find((x) => x.name === m.clone);
+        if (c) toTrash(r, c, "prune", m.reason);
         r.clones = r.clones.filter((c) => c.name !== m.clone);
         removed.push(m.clone);
       }
@@ -979,10 +1435,44 @@ const commands: CommandHandlers = {
         removed_worktrees.push(m.path);
       }
     }
-    return { leftovers, checks, worktrees, warning: null, removed, removed_worktrees, kept: [] };
+    const warning = PR_FAIL
+      ? "GitHub lookup failed, so only local proofs count: `gh` is not logged in to GitHub: run `gh auth login`"
+      : null;
+    return {
+      checked_at: now(),
+      leftovers,
+      checks,
+      worktrees,
+      warning,
+      removed,
+      removed_worktrees,
+      kept,
+      busy: heldIn(r),
+    };
   },
-  installed_apps: (): AppId[] => ["terminal", "ghostty", "vscode", "cursor", "zed"],
+  installed_apps: (): AppId[] => ["terminal", "ghostty", "iterm", "rex", "vscode", "cursor", "zed", "xcode", "goland"],
+  // Screenshots can set real icons here; the app shows its glyphs without.
+  app_icon: (a) => (globalThis as { __mockAppIcons?: Record<string, string> }).__mockAppIcons?.[a.id] ?? null,
   open_in: () => null,
+  machines: () => machines,
+  machine_save: (a) => {
+    machines = [...machines.filter((m) => m.name !== (a.previous ?? a.machine.name)), a.machine];
+    return machines;
+  },
+  machine_remove: (a) => {
+    machines = machines.filter((m) => m.name !== a.name);
+    return machines;
+  },
+  machine_connect: async (a) => {
+    await sleep(400);
+    if (!machines.some((m) => m.name === a.name)) throw new Error(`no machine named ${a.name}`);
+    return { protocol: 1, version: "0.1.37", os: "linux", host: a.name, home: "/home/me" };
+  },
+  machine_install: async () => {
+    await sleep(1500);
+    return machines;
+  },
+  set_active_machine: () => null,
   open_url: (a) => {
     window.open(a.url, "_blank");
     return null;
@@ -1054,6 +1544,20 @@ const commands: CommandHandlers = {
       get(root).clones.map((c) => c.name),
     );
   },
+  setup_suggestions: (a) => {
+    const r = get(a.root);
+    const applied = appliedSuggestions.get(a.root) ?? [];
+    const all = mockSuggestions(
+      a.root,
+      repoName(a.root),
+      r.clones.map((c) => c.name),
+    );
+    return { ...all, suggestions: all.suggestions.filter((s) => !applied.includes(s.name)) };
+  },
+  apply_suggestion: (a) => {
+    appliedSuggestions.set(a.root, [...(appliedSuggestions.get(a.root) ?? []), a.name]);
+    return `/Users/ada/.config/clove/repos/${repoName(a.root)}.toml`;
+  },
   session_conversation: (a) => mockConversation(a.id, a.end, a.limit, a.start),
   session_paths: (a) => mockPaths(a.cwd, a.paths),
   session_watch: (a) => {
@@ -1104,6 +1608,20 @@ const commands: CommandHandlers = {
       // Grows as the clone drifts away from it.
       own_bytes: cp.own_bytes || Math.round(((now() - cp.created_at) / 60) * 0.4 * MB),
     }));
+  },
+  clone_env: (a) => {
+    const c = cloneOf(a.root, a.name);
+    const vars = {
+      CLOVE_BRANCH: c.branch ?? "",
+      CLOVE_CLONE: c.name,
+      CLOVE_ID: c.id ?? "",
+      CLOVE_PATH: c.path,
+      CLOVE_PORT_OFFSET: String(c.port_offset ?? 0),
+      CLOVE_REPO: get(a.root).status.name,
+    };
+    return Object.entries(vars)
+      .map(([k, v]) => `export ${k}='${v}'\n`)
+      .join("");
   },
   checkpoint_clone: (a) => mockCheckpoint(a.root, a.name, a.label),
   drop_checkpoint: (a) => {

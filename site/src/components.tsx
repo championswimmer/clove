@@ -1,6 +1,19 @@
 export const REPO = "https://github.com/pierre-borckmans/clove";
 export const INSTALL = "brew install pierre-borckmans/tap/clove";
 
+/** The other ways in, under the brew command. */
+export function InstallOptions() {
+  return (
+    <p className="font-mono text-[0.75rem] leading-[1.8] text-muted">
+      or <code className="raw text-ink-2">npm i -g @pborck/clove</code> · the desktop app, Linux
+      packages and more:{" "}
+      <a className="text-bottle" href="/docs/#install">
+        all install options
+      </a>
+    </p>
+  );
+}
+
 /** A command with a copy button. The button only appears once JS runs. */
 export function CopyCommand({
   cmd,

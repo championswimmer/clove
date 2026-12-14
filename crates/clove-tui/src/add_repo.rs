@@ -623,12 +623,8 @@ fn preview_lines<'a>(pr: &InitPreview, iw: usize, max_steps: usize) -> Vec<Line<
             )));
         }
     }
-    if !pr.nested_skipped.is_empty() {
-        let s = format!(
-            "{} projects not warmed: {}",
-            pr.nested_skipped.len(),
-            pr.nested_skipped.join(", ")
-        );
+    for n in &pr.nested_notes {
+        let s = format!("{}: {}", n.what, n.dirs.join(", "));
         lines.push(kv("nested", vec![Span::styled(trunc(&s, iw - 8), muted())]));
     }
     if !pr.copy.is_empty() {
@@ -804,7 +800,7 @@ mod tests {
                 },
             ],
             steps_detected: true,
-            nested_skipped: vec![],
+            nested_notes: vec![],
             copy: vec![".env.local".into()],
             exec: Exec::Direnv,
             image_size: "300G".into(),

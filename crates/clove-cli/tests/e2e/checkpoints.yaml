@@ -28,7 +28,7 @@ steps:
     expect: { json: [{ id: cp-1 }, { id: named }, { id: before-rewind }] }
 
   - name: before-rewind undoes it
-    run: clove rewind feat-c before-rewind --no-save --json
+    run: clove rewind feat-c before-rewind --no-save --force --json
     expect: { contains: { "${c}/work.txt": two }, absent: ["${c}/deps/cache"] }
   - run: git log -1 --format=%s
     in: ${c}
@@ -48,13 +48,22 @@ steps:
     expect: { stdout: [feat/c-x, two], contains: { wip.txt: forked, .env: SECRET=1 } }
   - run: clove fork feat-c z --detach --json
     expect: { json: [{ name: z, branch: null }] }
+  - run: clove fork x x2 --branch topic/x2 --json
+    expect: { json: [{ name: x2, branch: topic/x2 }] }
   - run: clove ls --json
-    expect: { json: [{ name: x }, { name: y }, { name: z }, { name: feat-c }] }
+    expect: { json: [{ name: x }, { name: y }, { name: z }, { name: feat-c }, { name: x2 }] }
+  - run: clove ls --flat --fast --json
+    expect: { json: [{ name: x2, dirty: null }, { name: feat-c, dirty: null }] }
+  - name: --keep-forks removes a clone and leaves its forks as clones of the image
+    run: clove rm x --force --keep-forks --json
+    expect: { json: { removed: [x] }, exist: ["${clones}/x2/app/wip.txt"] }
+  - run: clove ls --json
+    expect: { json: [{ name: x2 }], not_json: [{ name: x }] }
 
   - name: a clone with forks is refused without --with-forks or --keep-forks
     run: clove rm feat-c --force --json
     expect: { exit: 1, json: { error: "*" } }
   - run: clove rm feat-c --force --with-forks --json
-    expect: { json: { removed: [feat-c, x, y, z] } }
+    expect: { json: { removed: [feat-c, y, z] } }
   - run: clove ls --json
-    expect: { json: [] }
+    expect: { json: [{ name: x2 }], not_json: [{ name: y }] }

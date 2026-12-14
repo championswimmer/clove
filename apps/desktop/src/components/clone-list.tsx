@@ -1,19 +1,21 @@
-import { ChevronsDownUp, ChevronsUpDown, GitBranch, Plus, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { ChevronsDownUp, ChevronsUpDown, FolderInput, GitBranch, Plus, Trash2 } from "lucide-react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { forest, isFolded } from "@/components/map/lineage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHotkey } from "@/hooks/use-hotkey";
-import { treeRows } from "@/lib/fork-tree";
+import { type TreeRow, treeRows } from "@/lib/fork-tree";
+import { sections } from "@/lib/groups";
 import { FILE_MANAGER } from "@/lib/platform";
 import { APP_LABELS, usePrefs } from "@/lib/prefs";
-import { usePrCheck, useProcesses, usePrs } from "@/lib/queries";
+import { useGroupColors, useGroups, usePrCheck, useProcesses, usePrs } from "@/lib/queries";
 import type { CloneInfo } from "@/lib/types";
 import { setBulbs, setUi, useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { useCloneListKeys } from "./clone-list-keys";
 import { CloneRow, COLS } from "./clone-row";
 import { Empty } from "./empty";
+import { GroupHeader, GroupSuggestionBar } from "./group-header";
 import { Shortcut } from "./shortcut";
 
 export function CloneList({
@@ -38,12 +40,33 @@ export function CloneList({
   const closedList = closedBulbs[root];
   // Forks sit under their parent, a level in per fork of a fork; a branch is
   // never split. A filter keeps a match's ancestors (dimmed) for the path.
-  const rows = useMemo(
+  const tree = useMemo(
     () => treeRows(clones, filter, new Set(openList ?? []), new Set(closedList ?? [])),
     [clones, filter, openList, closedList],
   );
+  const treeShown = tree.some((r) => r.depth > 0 || r.forks > 0);
+  // With groups, a section each (ungrouped last); a fork stays with its top clone.
+  const grouped = clones.some((c) => c.group);
+  const groups = useGroups(root).data;
+  const colors = useGroupColors(root);
+  const foldedList = useUi().foldedGroups[root];
+  const folded = useMemo(() => new Set(foldedList ?? []), [foldedList]);
+  const secs = useMemo(() => {
+    if (!grouped) return [{ group: null, items: tree }];
+    let top: string | null = null;
+    const tagged = tree.map((r) => {
+      if (r.depth === 0) top = r.clone.group ?? null;
+      return { r, g: top };
+    });
+    return sections(tagged, (t) => t.g).map((s) => ({ group: s.group, items: s.items.map((t) => t.r) }));
+  }, [tree, grouped]);
+  // The rows the keys move over: folded sections' rows are out of reach.
+  const rows: TreeRow[] = useMemo(
+    () => secs.flatMap((s) => (s.group !== null && folded.has(s.group) ? [] : s.items)),
+    [secs, folded],
+  );
   const shown = useMemo(() => rows.map((r) => r.clone), [rows]);
-  const treeShown = rows.some((r) => r.depth > 0 || r.forks > 0);
+  const indexOf = useMemo(() => new Map(shown.map((c, i) => [c.name, i])), [shown]);
   // Every clone with forks, for expanding or collapsing them all (shared with the map's bulbs).
   const lineage = useMemo(() => forest(clones), [clones]);
   const parents = useMemo(() => clones.filter((c) => (lineage.kids.get(c.name) ?? []).length), [clones, lineage]);
@@ -110,6 +133,14 @@ export function CloneList({
             <Button variant="ghost" size="sm" className="h-7 text-[12.5px]" onClick={() => setPicked(new Set())}>
               Clear
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 text-[12.5px]"
+              onClick={() => setUi({ groupPick: { root, clones: pickedClones.map((c) => c.name) } })}
+            >
+              <FolderInput className="size-3.5" /> Group {pickedClones.length}
+            </Button>
             <Button variant="destructive" size="sm" className="h-7 gap-1.5 text-[12.5px]" onClick={removePicked}>
               <Trash2 className="size-3.5" /> Remove {pickedClones.length}
             </Button>
@@ -142,6 +173,7 @@ export function CloneList({
         </div>
       </div>
 
+      <GroupSuggestionBar root={root} suggestions={groups?.suggestions} />
       <div className="overflow-hidden rounded-xl border bg-card">
         <div
           className={cn(
@@ -165,27 +197,54 @@ export function CloneList({
           onKeyDown={list.onKeyDown}
           className="outline-none [&:focus-visible_[data-selected=true]]:ring-1 [&:focus-visible_[data-selected=true]]:ring-ring/40 [&:focus-visible_[data-selected=true]]:ring-inset"
         >
-          {shown.map((c, i) => (
-            <CloneRow
-              key={c.name}
-              clone={c}
-              root={root}
-              tree={treeShown ? rows[i] : undefined}
-              onToggle={(all) => setBulbs(root, all ? subtreeParents(c.name) : [c.name], !rows[i].open)}
-              selected={i === selected}
-              picked={picked.has(c.name)}
-              picking={picked.size > 0}
-              busy={removing.has(c.name)}
-              stale={goldenGeneration !== null && c.golden_generation < goldenGeneration}
-              check={prs?.get(c.name)}
-              procs={procs?.[c.name]}
-              onPick={(range) => (range ? list.pickRange(i) : list.togglePick(i))}
-              onSelect={(e) => {
-                list.select(i, e);
-                listRef.current?.focus();
-              }}
-            />
-          ))}
+          {secs.map((s) => {
+            const isFolded = s.group !== null && folded.has(s.group);
+            return (
+              <Fragment key={s.group ?? "\0"}>
+                {grouped && (
+                  <GroupHeader
+                    root={root}
+                    group={s.group}
+                    color={s.group ? colors.get(s.group) : undefined}
+                    count={clones.filter((c) => (c.group ?? null) === s.group).length}
+                    folded={isFolded}
+                  />
+                )}
+                {!isFolded &&
+                  s.items.map((row) => {
+                    const c = row.clone;
+                    const i = indexOf.get(c.name) ?? 0;
+                    return (
+                      <CloneRow
+                        key={c.name}
+                        clone={c}
+                        root={root}
+                        tree={treeShown ? row : undefined}
+                        onToggle={(all) => setBulbs(root, all ? subtreeParents(c.name) : [c.name], !row.open)}
+                        selected={i === selected}
+                        picked={picked.has(c.name)}
+                        picking={picked.size > 0}
+                        busy={removing.has(c.name)}
+                        stale={goldenGeneration !== null && c.golden_generation < goldenGeneration}
+                        check={prs?.get(c.name)}
+                        procs={procs?.[c.name]}
+                        onPick={(range) => (range ? list.pickRange(i) : list.togglePick(i))}
+                        onSelect={(e) => {
+                          list.select(i, e);
+                          listRef.current?.focus();
+                        }}
+                        dragNames={picked.has(c.name) ? [...picked] : [c.name]}
+                        apart={
+                          grouped && row.depth > 0 && (c.group ?? null) !== s.group
+                            ? { group: c.group ?? null, color: c.group ? colors.get(c.group) : undefined }
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+              </Fragment>
+            );
+          })}
           {shown.length === 0 && (
             <div className="px-4 py-6 text-center text-[12.5px] text-muted-foreground">
               No clone matches “{filter}”.
@@ -203,6 +262,7 @@ export function CloneList({
         <Hint keys="c" label="copy path" />
         <Hint keys="m" label="mount" />
         <Hint keys="r" label="rename" />
+        <Hint keys="g" label="group" />
         <Hint keys="space" label="select" />
         {parents.length > 0 && <Hint keys="left+right" label="forks" />}
         <Hint keys="mod+backspace" label={pickedClones.length ? `remove ${pickedClones.length}` : "remove"} />

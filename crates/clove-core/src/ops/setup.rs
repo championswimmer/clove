@@ -24,7 +24,7 @@ impl Clove {
         name: &str,
         since: Option<(&str, &str)>,
     ) -> Vec<String> {
-        let env = self.step_env(wt, name);
+        let env = self.clone_env(wt, name);
         let mut failed = vec![];
         // Before the setup steps: e.g. venvs from the golden image still name its path.
         let with_setup = self.config.steps.iter().filter(|s| s.setup.is_some());
@@ -76,6 +76,7 @@ impl Clove {
                         step,
                         env: &env,
                         log: &self.logs_dir().join(format!("{name}-{}.log", step.name)),
+                        cancel: None,
                     },
                 )
             });
@@ -89,13 +90,14 @@ impl Clove {
         failed
     }
 
-    /// Environment for step commands and `clove run`.
+    /// Environment for warm steps; clones add their identity (see [`Clove::clone_env`]).
     pub fn step_env(&self, wt: &Path, name: &str) -> BTreeMap<String, String> {
         let mut env = self.config.env.clone();
         env.insert("CLOVE".into(), "1".into());
         env.insert("CLOVE_NAME".into(), name.into());
         env.insert("CLOVE_PATH".into(), wt.to_string_lossy().into());
         env.insert("CLOVE_ROOT".into(), self.root.to_string_lossy().into());
+        env.insert("CLOVE_REPO".into(), self.name.clone());
         for t in crate::toolchains::used(&self.config.steps) {
             for (k, v) in t.env {
                 env.entry(k.to_string()).or_insert_with(|| v.to_string());
@@ -128,10 +130,10 @@ impl Clove {
     /// worktree, outside git, for the shell integration to load on `cd`.
     /// A clone is its own volume, so tools that keep a cache per disk (pnpm's
     /// store) would otherwise start an empty one there.
-    pub fn write_clone_env(&self, wt: &Path, name: &str) -> Result<()> {
-        let Some(dir) = wt.parent() else {
-            return Ok(());
-        };
+    /// It goes in the volume's root, `mount`: next to the worktree, or in it
+    /// for a clone made with `--path` (where git is told to ignore it).
+    pub fn write_clone_env(&self, mount: &Path, wt: &Path, name: &str) -> Result<()> {
+        let dir = mount;
         let valid = |k: &str| {
             k.chars()
                 .next()
@@ -139,10 +141,11 @@ impl Clove {
                 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         };
         let mut body = format!("#clove-env {}\n", crate::repo::env_token()?);
+        // The branch can change under a loaded shell: `clove env` reads it live.
         body += &self
-            .step_env(wt, name)
+            .clone_env(wt, name)
             .into_iter()
-            .filter(|(k, v)| valid(k) && !v.contains('\n'))
+            .filter(|(k, v)| valid(k) && k != "CLOVE_BRANCH" && !v.contains('\n'))
             .map(|(k, v)| format!("{k}={v}\n"))
             .collect::<String>();
         write_atomic(&dir.join(CLONE_ENV_FILE), body.as_bytes())
@@ -233,6 +236,10 @@ impl Clove {
         let since = (!all).then_some((since.as_str(), "last setup"));
         meta.failed_steps = self.setup(r, &mut timings, &wt, name, since);
         meta.setup_commit = git::head_commit(&wt).ok();
+        // Setup can take minutes: keep a group set meanwhile.
+        if let Ok(Some(now)) = self.clone_meta(name) {
+            meta.group = now.group;
+        }
         write_json(&self.clone_dir(name).join("meta.json"), &meta)?;
         self.info(name, false)
     }
@@ -246,10 +253,11 @@ const DETECT_COPY: &[&str] = &["**/.env", "**/.env.*", "**/.envrc.local", "**/.d
 
 pub(super) fn step_hash(step: &Step) -> String {
     use sha2::{Digest, Sha256};
-    // `tool` picks hooks, not what the step runs; left out so images from
-    // before it existed stay fresh.
+    // `tool` picks hooks and `teardown` runs only on removal: neither
+    // changes what the image holds, so they leave it fresh.
     let step = Step {
         tool: None,
+        teardown: None,
         ..step.clone()
     };
     let json = serde_json::to_vec(&step).unwrap_or_default();

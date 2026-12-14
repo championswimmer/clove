@@ -6,4 +6,4 @@ exit: 1
 --- stdout
 --- stderr
 − feat-a-x
-error: `feat-a-x` has uncommitted changes; commit them, or `clove rm --force feat-a-x` to discard
+error: `feat-a-x` has uncommitted changes; commit them, or `clove rm --force feat-a-x`: they go to the trash with the clone (restorable for [T])

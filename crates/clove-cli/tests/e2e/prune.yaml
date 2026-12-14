@@ -93,3 +93,24 @@ steps:
         - { name: feat-s, by: prune, branch: feat/s, branch_deleted: true }
   - run: clove log --all-repos -n 1 --json
     expect: { json: [{ repo: app }] }
+
+  - name: a merged clone something holds is kept, and prune says who and where
+    run: clove new feat/b --json
+    capture: { b: path }
+  - sh: >
+      mkdir sub && echo b > b.txt && git add b.txt && git commit -qm b &&
+      printf '{"number":5,"state":"MERGED","headRefOid":"%s","title":"b","url":"u5","isCrossRepository":false}'
+      "$(git rev-parse HEAD)" > ${tmp}/prs/feat_b.json
+    in: ${b}
+  - spawn: exec sleep 300
+    as: holder
+    in: ${b}/sub
+  - run: clove prune --apply --json
+    expect:
+      json: { removed: [] }
+      stderr: ["kept feat-b: ", "is using it (", "in sub)", "clove rm --force feat-b"]
+      not_stdout: [diskutil]
+      exist: ["${b}"]
+  - run: clove rm feat-b --force --json
+    expect: { json: { removed: [feat-b] }, absent: ["${clones}/feat-b"] }
+  - kill: holder

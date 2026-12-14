@@ -1,0 +1,1031 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "cal.com",
+  "url": "https://github.com/calcom/cal.com",
+  "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+  "why": "A yarn (Berry) monorepo whose install writes 5 GB: Prisma client, app-store CLI, platform types.",
+  "toolchains": [
+    "yarn",
+    "prisma",
+    "node"
+  ],
+  "machine": {
+    "id": "macos-gha-macos-26",
+    "target": "ci",
+    "os": "macos",
+    "arch": "arm64",
+    "cpus": 3,
+    "host": null,
+    "runner": "macos-26",
+    "cpu": "Apple M1 (Virtual)",
+    "model": "VirtualMac2,1",
+    "mem_gb": 7,
+    "os_version": "macOS 26.7.2"
+  },
+  "started_at": "2026-11-29T23:31:43+00:00",
+  "complete": false,
+  "plan": {
+    "runs": 5,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.56.1",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/Users/runner/work/_temp/bench/cal.com/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /Users/runner/work/_temp/bench/cal.com/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "git gtr version 3.1.0",
+      "config": "git config --local:\ngtr.worktrees.dir = /Users/runner/work/_temp/bench/cal.com/wt/gtr\ngtr.copy.include = .env\ngtr.copy.include = node_modules/bottleneck/.env\ngtr.copy.include = node_modules/dotenv-checker/test/.env\ngtr.copy.include = node_modules/dotenv-checker/test/.env.local\ngtr.copy.includeDirs = .turbo\ngtr.copy.includeDirs = apps/api/node_modules\ngtr.copy.includeDirs = apps/docs/node_modules\ngtr.copy.includeDirs = apps/web/node_modules\ngtr.copy.includeDirs = example-apps/credential-sync/node_modules\ngtr.copy.includeDirs = node_modules\ngtr.copy.includeDirs = packages/app-store-cli/.turbo\ngtr.copy.includeDirs = packages/coss-ui/node_modules\ngtr.copy.includeDirs = packages/lib/node_modules\ngtr.copy.includeDirs = packages/platform/atoms/node_modules\ngtr.copy.includeDirs = packages/platform/constants/.turbo\ngtr.copy.includeDirs = packages/platform/constants/dist\ngtr.copy.includeDirs = packages/platform/enums/.turbo\ngtr.copy.includeDirs = packages/platform/enums/dist\ngtr.copy.includeDirs = packages/platform/examples/base/node_modules\ngtr.copy.includeDirs = packages/platform/types/.turbo\ngtr.copy.includeDirs = packages/platform/types/dist\ngtr.copy.includeDirs = packages/platform/utils/.turbo\ngtr.copy.includeDirs = packages/platform/utils/dist\ngtr.copy.includeDirs = packages/prisma/node_modules\ngtr.copy.includeDirs = packages/trpc/node_modules\ngtr.copy.includeDirs = packages/ui/node_modules\ngtr.hook.postCreate = sh /Users/runner/work/_temp/bench/cal.com/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/Users/runner/work/_temp/bench/cal.com/wt/wtp\"\nhooks:\n  post_create:\n    - type: copy\n      from: \".env\"\n      to: \".env\"\n    - type: copy\n      from: \"node_modules/bottleneck/.env\"\n      to: \"node_modules/bottleneck/.env\"\n    - type: copy\n      from: \"node_modules/dotenv-checker/test/.env\"\n      to: \"node_modules/dotenv-checker/test/.env\"\n    - type: copy\n      from: \"node_modules/dotenv-checker/test/.env.local\"\n      to: \"node_modules/dotenv-checker/test/.env.local\"\n    - type: command\n      command: \"sh /Users/runner/work/_temp/bench/cal.com/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 2.4941528749999975,
+    "main_setup_s": 400.65490283299994,
+    "main_setup_steps": {
+      "yarn": 400.6799998283386
+    },
+    "clove_init_s": 216.97879658299996,
+    "clove_init_disk_bytes": 5659938816,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 1766.610625
+      },
+      {
+        "step": "mount",
+        "ms": 624.705125
+      },
+      {
+        "step": "checkout",
+        "ms": 3617.802583
+      },
+      {
+        "step": "copy files",
+        "ms": 2.784333
+      },
+      {
+        "step": "warm yarn",
+        "ms": 184824.492166
+      },
+      {
+        "step": "index",
+        "ms": 708.897291
+      },
+      {
+        "step": "unmount",
+        "ms": 14244.58775
+      }
+    ],
+    "rift_init_s": 0.054057167000109985
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-29T23:42:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 189.98842012500018,
+      "create_s": 3.0656807080001727,
+      "setup_s": 186.92254583299996,
+      "disk_bytes": 5571710976,
+      "du_bytes": 5312176128,
+      "status_s": 0.9048809159999109,
+      "check_ok": true,
+      "check_s": 1.5184510419999242,
+      "rm_s": 56.69817054199984,
+      "steps": {
+        "yarn": 186.76400017738342
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-29T23:47:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 4.251458832999788,
+      "create_s": 4.251431582999885,
+      "setup_s": null,
+      "disk_bytes": 8396800,
+      "du_bytes": 5258354688,
+      "status_s": 0.2512588340000548,
+      "check_ok": true,
+      "check_s": 1.7677149579999423,
+      "rm_s": 3.218933707999895,
+      "steps": {},
+      "clove": {
+        "total_ms": 4030.281791,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 4.148917
+          },
+          {
+            "step": "mount",
+            "ms": 3187.305791
+          },
+          {
+            "step": "checkout",
+            "ms": 532.342084
+          },
+          {
+            "step": "copy files",
+            "ms": 1.451042
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-0-clove/cal.com"
+    },
+    {
+      "rep": 0,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-29T23:47:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4027679580001404,
+      "create_s": 0.4027642080000078,
+      "setup_s": null,
+      "disk_bytes": 8130560,
+      "du_bytes": 5258354688,
+      "status_s": 0.19615654199992605,
+      "check_ok": true,
+      "check_s": 1.059121833999825,
+      "rm_s": 2.3935119999998733,
+      "steps": {},
+      "clove": {
+        "total_ms": 328.887791,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 1.283542
+          },
+          {
+            "step": "checkout",
+            "ms": 204.04875
+          },
+          {
+            "step": "copy files",
+            "ms": 2.5645
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-0-clove-spare/cal.com"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-29T23:48:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 107.76491929100007,
+      "create_s": 107.764861333,
+      "setup_s": null,
+      "disk_bytes": 375439360,
+      "du_bytes": 5267951616,
+      "status_s": 0.41377504100000806,
+      "check_ok": true,
+      "check_s": 1.2768224999999802,
+      "rm_s": 34.26471470799993,
+      "steps": {
+        "yarn": 29.424999952316284
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-29T23:50:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3995.1004196669996,
+      "create_s": 3995.096880333,
+      "setup_s": null,
+      "disk_bytes": 8555958272,
+      "du_bytes": 5357039616,
+      "status_s": 1.0218077500003346,
+      "check_ok": true,
+      "check_s": 1.3179673750000802,
+      "rm_s": 40.905004457999894,
+      "steps": {
+        "yarn": 53.1800000667572
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T00:58:20+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 217.97642112500034,
+      "create_s": 217.97609779199956,
+      "setup_s": null,
+      "disk_bytes": 5464190976,
+      "du_bytes": 5312290816,
+      "status_s": 1.712189541999578,
+      "check_ok": true,
+      "check_s": 1.6835036250004123,
+      "rm_s": 77.48882091700034,
+      "steps": {
+        "yarn": 214.30599999427795
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 6,
+      "warmup": true,
+      "started_at": "2026-11-30T01:03:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 77.24234958399938,
+      "create_s": 31.104296249999607,
+      "setup_s": 46.13781666700015,
+      "disk_bytes": 201138176,
+      "du_bytes": 5401260032,
+      "status_s": 5.518854583000575,
+      "check_ok": true,
+      "check_s": 1.5068277919999673,
+      "rm_s": 56.46858866599996,
+      "steps": {
+        "yarn": 46.0
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T01:06:19+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.54538704100014,
+      "create_s": 3.545362374999968,
+      "setup_s": null,
+      "disk_bytes": 8470528,
+      "du_bytes": 5258354688,
+      "status_s": 0.21726516699982312,
+      "check_ok": true,
+      "check_s": 1.1879108330003874,
+      "rm_s": 12.773741040999994,
+      "steps": {},
+      "clove": {
+        "total_ms": 3368.492416,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.351958
+          },
+          {
+            "step": "mount",
+            "ms": 2560.922375
+          },
+          {
+            "step": "checkout",
+            "ms": 600.734417
+          },
+          {
+            "step": "copy files",
+            "ms": 2.230959
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-1-clove/cal.com"
+    },
+    {
+      "rep": 1,
+      "tool": "clove-spare",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T01:06:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8297039999997651,
+      "create_s": 0.8297012080001878,
+      "setup_s": null,
+      "disk_bytes": 7725056,
+      "du_bytes": 5258354688,
+      "status_s": 0.23171754099985264,
+      "check_ok": true,
+      "check_s": 1.110477125000216,
+      "rm_s": 1.6068822080005702,
+      "steps": {},
+      "clove": {
+        "total_ms": 723.462625,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 1.5533750000000002
+          },
+          {
+            "step": "checkout",
+            "ms": 514.227209
+          },
+          {
+            "step": "copy files",
+            "ms": 2.5002090000000003
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-1-clove-spare/cal.com"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T01:07:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 97.9209094580001,
+      "create_s": 97.92085033300009,
+      "setup_s": null,
+      "disk_bytes": 472174592,
+      "du_bytes": 5267951616,
+      "status_s": 1.0454131659998893,
+      "check_ok": true,
+      "check_s": 1.1410070829997494,
+      "rm_s": 34.23251291700035,
+      "steps": {
+        "yarn": 30.813999891281128
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T01:09:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 4948.774861833,
+      "create_s": 4948.7729753329995,
+      "setup_s": null,
+      "disk_bytes": 7235547136,
+      "du_bytes": 5357039616,
+      "status_s": 0.8812957499994809,
+      "check_ok": true,
+      "check_s": 1.1669918329989741,
+      "rm_s": 43.880883416999495,
+      "steps": {
+        "yarn": 43.069000005722046
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T02:33:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 169.17604825000126,
+      "create_s": 169.17568475000007,
+      "setup_s": null,
+      "disk_bytes": 5466357760,
+      "du_bytes": 5311664128,
+      "status_s": 2.1686284999996133,
+      "check_ok": true,
+      "check_s": 1.3019392080004764,
+      "rm_s": 54.42072624999855,
+      "steps": {
+        "yarn": 166.35800004005432
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T02:37:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 60.50083229200027,
+      "create_s": 30.16066441700059,
+      "setup_s": 30.340063375000682,
+      "disk_bytes": 132325376,
+      "du_bytes": 5401260032,
+      "status_s": 4.453881375000492,
+      "check_ok": true,
+      "check_s": 1.1241135830005078,
+      "rm_s": 46.30673937499887,
+      "steps": {
+        "yarn": 30.236999988555908
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T02:39:22+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 173.58878758299943,
+      "create_s": 2.3995729580001353,
+      "setup_s": 171.18912066700068,
+      "disk_bytes": 5544693760,
+      "du_bytes": 5312212992,
+      "status_s": 0.297964833000151,
+      "check_ok": true,
+      "check_s": 1.2412270000004355,
+      "rm_s": 63.03011958299976,
+      "steps": {
+        "yarn": 171.12200021743774
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove-spare",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T02:43:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.44022399999994377,
+      "create_s": 0.44022245799897064,
+      "setup_s": null,
+      "disk_bytes": 7725056,
+      "du_bytes": 5258354688,
+      "status_s": 0.21747299999879033,
+      "check_ok": true,
+      "check_s": 1.3629752920005558,
+      "rm_s": 12.572437417000401,
+      "steps": {},
+      "clove": {
+        "total_ms": 373.694542,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.994334
+          },
+          {
+            "step": "checkout",
+            "ms": 220.585959
+          },
+          {
+            "step": "copy files",
+            "ms": 1.799833
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-2-clove-spare/cal.com"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T02:44:12+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 99.55615754199971,
+      "create_s": 99.55611808399954,
+      "setup_s": null,
+      "disk_bytes": 475308032,
+      "du_bytes": 5267951616,
+      "status_s": 0.21492387500074983,
+      "check_ok": true,
+      "check_s": 1.4952487079990533,
+      "rm_s": 53.154703083999266,
+      "steps": {
+        "yarn": 26.733999967575073
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T02:46:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 4091.4918390410003,
+      "create_s": 4091.4915139160003,
+      "setup_s": null,
+      "disk_bytes": 7263948800,
+      "du_bytes": 5357039616,
+      "status_s": 0.26921412499905273,
+      "check_ok": true,
+      "check_s": 0.8315019999990909,
+      "rm_s": 22.33106987499923,
+      "steps": {
+        "yarn": 30.32800006866455
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T03:55:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 162.74539495899808,
+      "create_s": 162.7451285419993,
+      "setup_s": null,
+      "disk_bytes": 5471641600,
+      "du_bytes": 5312176128,
+      "status_s": 1.4658399580002879,
+      "check_ok": true,
+      "check_s": 1.7592951660008112,
+      "rm_s": 95.32047908299865,
+      "steps": {
+        "yarn": 160.75999999046326
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:00:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 83.44003295900256,
+      "create_s": 37.72347620900109,
+      "setup_s": 45.716328083002736,
+      "disk_bytes": 203186176,
+      "du_bytes": 5401260032,
+      "status_s": 5.5694775829979335,
+      "check_ok": true,
+      "check_s": 1.66834716700032,
+      "rm_s": 50.34136000000217,
+      "steps": {
+        "yarn": 45.615999937057495
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:03:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 220.78923483299877,
+      "create_s": 4.942937583000457,
+      "setup_s": 215.84613900000113,
+      "disk_bytes": 5531222016,
+      "du_bytes": 5311664128,
+      "status_s": 0.566675000001851,
+      "check_ok": true,
+      "check_s": 1.5119254999990517,
+      "rm_s": 67.26590050000232,
+      "steps": {
+        "yarn": 215.72499990463257
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T04:08:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 3.1526259999991453,
+      "create_s": 3.1526243749976857,
+      "setup_s": null,
+      "disk_bytes": 8241152,
+      "du_bytes": 5258354688,
+      "status_s": 0.23701674999756506,
+      "check_ok": true,
+      "check_s": 2.0744079159994726,
+      "rm_s": 13.381305999999313,
+      "steps": {},
+      "clove": {
+        "total_ms": 3065.2190419999997,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.26495799999999997
+          },
+          {
+            "step": "mount",
+            "ms": 2475.5174580000003
+          },
+          {
+            "step": "checkout",
+            "ms": 364.423209
+          },
+          {
+            "step": "copy files",
+            "ms": 3.177375
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/cal.com.clove/bench-2-clove/cal.com"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:08:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 135.00771695799995,
+      "create_s": 135.00767041699874,
+      "setup_s": null,
+      "disk_bytes": 485081088,
+      "du_bytes": 5267951616,
+      "status_s": 1.0060334160007187,
+      "check_ok": true,
+      "check_s": 1.598332625002513,
+      "rm_s": 60.107341958999314,
+      "steps": {
+        "yarn": 43.22699999809265
+      },
+      "path": "/Users/runner/work/_temp/bench/cal.com/wt/wt-bench-3-worktrunk"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "yarn",
+      "bun-packages-embeds-embed-core"
+    ],
+    "dropped": {
+      "bun-packages-embeds-embed-core": "a member of the yarn workspace with a stray bun.lock; bun install there reruns the root postinstall, which fails"
+    },
+    "added": [],
+    "steps": [
+      {
+        "name": "yarn",
+        "warm": "yarn install --immutable",
+        "setup": "yarn install --immutable",
+        "watch": [
+          "yarn.lock",
+          ".yarnrc.yml"
+        ],
+        "tool": "yarn"
+      }
+    ],
+    "env": {},
+    "after_new": [],
+    "local_files": [
+      ".env",
+      "node_modules/bottleneck/.env",
+      "node_modules/dotenv-checker/test/.env",
+      "node_modules/dotenv-checker/test/.env.local"
+    ],
+    "dep_dirs": [
+      ".turbo",
+      "apps/api/node_modules",
+      "apps/docs/node_modules",
+      "apps/web/node_modules",
+      "example-apps/credential-sync/node_modules",
+      "node_modules",
+      "packages/app-store-cli/.turbo",
+      "packages/coss-ui/node_modules",
+      "packages/lib/node_modules",
+      "packages/platform/atoms/node_modules",
+      "packages/platform/constants/.turbo",
+      "packages/platform/constants/dist",
+      "packages/platform/enums/.turbo",
+      "packages/platform/enums/dist",
+      "packages/platform/examples/base/node_modules",
+      "packages/platform/types/.turbo",
+      "packages/platform/types/dist",
+      "packages/platform/utils/.turbo",
+      "packages/platform/utils/dist",
+      "packages/prisma/node_modules",
+      "packages/trpc/node_modules",
+      "packages/ui/node_modules"
+    ],
+    "check": "test -d node_modules/.prisma/client && yarn tsc --version",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && yarn install --immutable ) || { echo \"fail yarn\" >>\"$log\"; exit 1; }\necho \"step yarn $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 7712,
+  "fs": "apfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "7883350e513012862bda1ba21331ad03e9e4d94b",
+  "summary": {
+    "git-worktree": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 197.1890112079991,
+        "p25": 185.38889939549927,
+        "p75": 208.98912302049894,
+        "min": 173.58878758299943,
+        "max": 220.78923483299877,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 5537957888.0,
+        "p25": 5534589952.0,
+        "p75": 5541325824.0,
+        "min": 5531222016,
+        "max": 5544693760,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5311938560.0,
+        "p25": 5311801344.0,
+        "p75": 5312075776.0,
+        "min": 5311664128,
+        "max": 5312212992,
+        "n": 2
+      },
+      "status_s": {
+        "median": 0.432319916501001,
+        "p25": 0.365142374750576,
+        "p75": 0.499497458251426,
+        "min": 0.297964833000151,
+        "max": 0.566675000001851,
+        "n": 2
+      }
+    },
+    "clove": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 3.3490065204996426,
+        "p25": 3.250816260249394,
+        "p75": 3.4471967807498913,
+        "min": 3.1526259999991453,
+        "max": 3.54538704100014,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 8355840.0,
+        "p25": 8298496.0,
+        "p75": 8413184.0,
+        "min": 8241152,
+        "max": 8470528,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5258354688.0,
+        "p25": 5258354688.0,
+        "p75": 5258354688.0,
+        "min": 5258354688,
+        "max": 5258354688,
+        "n": 2
+      },
+      "status_s": {
+        "median": 0.2271409584986941,
+        "p25": 0.2222030627492586,
+        "p75": 0.23207885424812957,
+        "min": 0.21726516699982312,
+        "max": 0.23701674999756506,
+        "n": 2
+      }
+    },
+    "clove-spare": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.6349639999998544,
+        "p25": 0.5375939999998991,
+        "p75": 0.7323339999998097,
+        "min": 0.44022399999994377,
+        "max": 0.8297039999997651,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 7725056.0,
+        "p25": 7725056.0,
+        "p75": 7725056.0,
+        "min": 7725056,
+        "max": 7725056,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5258354688.0,
+        "p25": 5258354688.0,
+        "p75": 5258354688.0,
+        "min": 5258354688,
+        "max": 5258354688,
+        "n": 2
+      },
+      "status_s": {
+        "median": 0.2245952704993215,
+        "p25": 0.2210341352490559,
+        "p75": 0.22815640574958707,
+        "min": 0.21747299999879033,
+        "max": 0.23171754099985264,
+        "n": 2
+      }
+    },
+    "worktrunk": {
+      "runs": 3,
+      "failed": 0,
+      "ready_s": {
+        "median": 99.55615754199971,
+        "p25": 98.7385334999999,
+        "p75": 117.28193724999983,
+        "min": 97.9209094580001,
+        "max": 135.00771695799995,
+        "n": 3
+      },
+      "disk_bytes": {
+        "median": 475308032,
+        "p25": 473741312.0,
+        "p75": 480194560.0,
+        "min": 472174592,
+        "max": 485081088,
+        "n": 3
+      },
+      "du_bytes": {
+        "median": 5267951616,
+        "p25": 5267951616.0,
+        "p75": 5267951616.0,
+        "min": 5267951616,
+        "max": 5267951616,
+        "n": 3
+      },
+      "status_s": {
+        "median": 1.0060334160007187,
+        "p25": 0.6104786455007343,
+        "p75": 1.025723291000304,
+        "min": 0.21492387500074983,
+        "max": 1.0454131659998893,
+        "n": 3
+      }
+    },
+    "gtr": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 4520.1333504369995,
+        "p25": 4305.812594739,
+        "p75": 4734.454106134999,
+        "min": 4091.4918390410003,
+        "max": 4948.774861833,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 7249747968.0,
+        "p25": 7242647552.0,
+        "p75": 7256848384.0,
+        "min": 7235547136,
+        "max": 7263948800,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5357039616.0,
+        "p25": 5357039616.0,
+        "p75": 5357039616.0,
+        "min": 5357039616,
+        "max": 5357039616,
+        "n": 2
+      },
+      "status_s": {
+        "median": 0.5752549374992668,
+        "p25": 0.4222345312491598,
+        "p75": 0.7282753437493739,
+        "min": 0.26921412499905273,
+        "max": 0.8812957499994809,
+        "n": 2
+      }
+    },
+    "wtp": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 165.96072160449967,
+        "p25": 164.35305828174887,
+        "p75": 167.56838492725046,
+        "min": 162.74539495899808,
+        "max": 169.17604825000126,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 5468999680.0,
+        "p25": 5467678720.0,
+        "p75": 5470320640.0,
+        "min": 5466357760,
+        "max": 5471641600,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5311920128.0,
+        "p25": 5311792128.0,
+        "p75": 5312048128.0,
+        "min": 5311664128,
+        "max": 5312176128,
+        "n": 2
+      },
+      "status_s": {
+        "median": 1.8172342289999506,
+        "p25": 1.6415370935001192,
+        "p75": 1.992931364499782,
+        "min": 1.4658399580002879,
+        "max": 2.1686284999996133,
+        "n": 2
+      }
+    },
+    "rift": {
+      "runs": 2,
+      "failed": 0,
+      "ready_s": {
+        "median": 71.97043262550142,
+        "p25": 66.23563245875084,
+        "p75": 77.70523279225199,
+        "min": 60.50083229200027,
+        "max": 83.44003295900256,
+        "n": 2
+      },
+      "disk_bytes": {
+        "median": 167755776.0,
+        "p25": 150040576.0,
+        "p75": 185470976.0,
+        "min": 132325376,
+        "max": 203186176,
+        "n": 2
+      },
+      "du_bytes": {
+        "median": 5401260032.0,
+        "p25": 5401260032.0,
+        "p75": 5401260032.0,
+        "min": 5401260032,
+        "max": 5401260032,
+        "n": 2
+      },
+      "status_s": {
+        "median": 5.011679478999213,
+        "p25": 4.732780426999852,
+        "p75": 5.290578530998573,
+        "min": 4.453881375000492,
+        "max": 5.5694775829979335,
+        "n": 2
+      }
+    }
+  }
+}

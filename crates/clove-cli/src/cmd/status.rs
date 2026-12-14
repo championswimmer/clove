@@ -30,6 +30,14 @@ pub fn status(ctx: &Ctx) -> Result<()> {
                 behind,
                 clove_core::util::human_bytes(g.image_bytes)
             );
+            if !g.meta.failed_steps.is_empty() {
+                println!(
+                    "  {} built without {}: their warm failed {}",
+                    paint(YELLOW, "!"),
+                    g.meta.failed_steps.join(", "),
+                    paint(DIM, "(clove doctor)")
+                );
+            }
         }
         None => println!("  golden  {}", paint(YELLOW, "not built (clove init)")),
     }
@@ -50,6 +58,33 @@ pub fn status(ctx: &Ctx) -> Result<()> {
             (None, None) => paint(GREEN, "fresh"),
         };
         println!("  fresh   {state} {policy}");
+        if let (Some(at), None) = (f.cancelled_at, &f.refreshing) {
+            println!(
+                "          {}",
+                paint(
+                    DIM,
+                    format!(
+                        "auto refresh paused: a refresh was cancelled {} ago and the base hasn't moved since",
+                        clove_core::util::human_age(clove_core::util::now_unix().saturating_sub(at))
+                    )
+                )
+            );
+        }
+    }
+    if let Some(p) = &s.refresh {
+        let note = if p.cancelling {
+            "cancelling…"
+        } else {
+            "clove refresh --cancel stops it"
+        };
+        println!(
+            "  build   {} {}",
+            paint(CYAN, p.describe()),
+            paint(DIM, format!("({note})"))
+        );
+        for line in refresh_steps(p) {
+            println!("          {line}");
+        }
     }
     if !s.copy.is_empty() {
         println!(
@@ -80,6 +115,7 @@ pub fn status(ctx: &Ctx) -> Result<()> {
         let skipped: Vec<String> = plan
             .skipped_installs
             .iter()
+            .chain(&plan.unreadable_locks)
             .filter(|d| !covered(d))
             .cloned()
             .collect();
@@ -100,6 +136,24 @@ pub fn status(ctx: &Ctx) -> Result<()> {
         s.mounted,
         paint(DIM, tilde(&s.clone_root))
     );
+    let t = &s.trash;
+    if t.keep_secs == 0 {
+        println!("  trash   {}", paint(DIM, "off (trash.keep = 0)"));
+    } else if t.entries > 0 || t.disk_low {
+        let low = if t.disk_low {
+            paint(YELLOW, " · disk low, oldest go first")
+        } else {
+            String::new()
+        };
+        println!(
+            "  trash   {} removed clone{} · {} · kept {}{low} {}",
+            t.entries,
+            plural(t.entries),
+            clove_core::util::human_bytes(t.bytes),
+            clove_core::util::human_age(t.keep_secs),
+            paint(DIM, "(clove trash)")
+        );
+    }
     Ok(())
 }
 

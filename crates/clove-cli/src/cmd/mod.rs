@@ -1,12 +1,16 @@
 mod agents;
 mod checkpoints;
+mod close;
 mod config;
 mod diff;
 mod doctor;
+mod du;
 mod goto;
+mod groups;
 mod hook;
-mod init;
+pub(crate) mod init;
 mod list;
+mod machines;
 mod mount;
 mod new;
 mod prs;
@@ -21,6 +25,8 @@ mod sessions;
 mod shell_init;
 mod stats;
 mod status;
+mod suggest;
+mod trash;
 mod update;
 
 use crate::args::Cmd;
@@ -43,9 +49,15 @@ pub fn run(ctx: &Ctx, cmd: Option<&Cmd>) -> Result<()> {
         Cmd::List(a) => list::list(ctx, a),
         Cmd::Adopt(a) => new::adopt(ctx, a),
         Cmd::Remove(a) => remove::remove(ctx, a),
+        Cmd::Close(a) => close::close(ctx, a),
         Cmd::Rename(a) => rename::rename(ctx, a),
+        Cmd::Group(a) => groups::group(ctx, a),
+        Cmd::Groups => groups::groups(ctx),
+        Cmd::Restore(a) => trash::restore(ctx, a),
+        Cmd::Trash(a) => trash::trash(ctx, a),
         Cmd::Cd(a) => goto::cd(ctx, a),
         Cmd::Path(a) => goto::path(ctx, a),
+        Cmd::Env(a) => goto::env(ctx, a),
         Cmd::Diff(a) => diff::diff(ctx, a),
         Cmd::Run(a) => goto::run(ctx, a),
         Cmd::Refresh(a) => refresh::refresh(ctx, a),
@@ -66,19 +78,24 @@ pub fn run(ctx: &Ctx, cmd: Option<&Cmd>) -> Result<()> {
         Cmd::Prune(a) => prune::prune(ctx, a),
         Cmd::Log(a) => prune::log(ctx, a),
         Cmd::Stats(a) => stats::stats(ctx, a),
+        Cmd::Du(a) => du::du(ctx, a),
+        Cmd::Suggest(a) => suggest::suggest(ctx, a),
         Cmd::Gc(a) => prune::gc(ctx, a),
         Cmd::Config(a) => config::config(ctx, a),
         Cmd::Repos(a) => repos::repos(ctx, a),
         Cmd::CheckPrs => ctx.repo()?.merge_checks(false).map(drop),
         Cmd::RemovePending => prune::remove_pending(ctx),
         Cmd::Spare(a) => mount::spare(ctx, a),
-        Cmd::Deinit => init::deinit(ctx),
+        Cmd::Deinit(a) => init::deinit(ctx, a),
         Cmd::Service(a) => service::service(ctx, a),
         Cmd::Agents(a) => agents::agents(ctx, a),
         Cmd::Guide => agents::guide(),
         Cmd::Hook(a) => hook::hook(a),
         Cmd::ShellInit(a) => shell_init::shell_init(a),
         Cmd::Tui => tui(ctx),
+        Cmd::Machines(a) => machines::machines(ctx, a),
+        Cmd::On(a) => machines::on(ctx, a),
+        Cmd::Serve(_) => clove_api::serve::run(),
         Cmd::Upgrade(a) => service::upgrade(ctx, a),
     }
 }

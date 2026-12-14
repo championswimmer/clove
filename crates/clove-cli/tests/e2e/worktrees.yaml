@@ -1,21 +1,50 @@
-about: plain git worktrees show in ls --worktrees, adopt turns one into a clone, rm removes one with git worktree remove.
+about: plain git worktrees show in ls --worktrees; adopt turns one into a clone (commits, branch and uncommitted changes kept) and refuses a locked one; rm removes one with git worktree remove, a locked one only with --unlock.
 fixture: basic
 steps:
   - run: clove init --yes --json
-  - sh: git worktree add -q -b feat/w ../wt-a && git worktree add -q -b feat/v ../wt-b
+  - sh: git worktree add -q -b feat/w ../wt-a && git worktree add -q -b feat/v ../wt-b && git worktree add -q -b feat/u ../wt-c
   - run: clove ls --worktrees --json
-    expect: { json: [{ branch: feat/w }, { branch: feat/v }] }
+    expect: { json: [{ branch: feat/w }, { branch: feat/v }, { branch: feat/u }] }
 
+  - sh: echo w > w.txt && git add w.txt && git commit -qm w
+    in: ${tmp}/wt-a
   - run: clove adopt wt-a --json
     expect: { json: { name: feat-w, branch: feat/w, mounted: true }, absent: ["${tmp}/wt-a"], exist: ["${clones}/feat-w/app/.env"] }
+  - run: git log -1 --format=%s && cat w.txt
+    in: ${clones}/feat-w/app
+    expect: { stdout: ["w\nw"] }
   - run: clove ls --json
     expect: { json: [{ name: feat-w, branch: feat/w }] }
+
+  - name: a locked worktree is refused and left as it was
+    sh: git worktree lock --reason busy ../wt-c
+  - run: clove adopt wt-c --json
+    expect: { exit: 1, json: { error: "~locked (busy)" }, exist: ["${tmp}/wt-c/app.txt"] }
+  - sh: git worktree unlock ../wt-c
+  - name: uncommitted changes, untracked files included, move into the clone
+    sh: echo dirty >> app.txt && echo new > untracked.txt
+    in: ${tmp}/wt-c
+  - name: --name and --no-setup (the branch moved, so setup would run)
+    sh: echo v9 > lock.txt && git commit -qm v9 lock.txt
+    in: ${tmp}/wt-c
+  - run: clove adopt feat/u --name third --no-setup --no-cd --json
+    expect:
+      json: { name: third, branch: feat/u }
+      contains: { "${clones}/third/app/deps/installed": v1, "${clones}/third/app/app.txt": "hello\ndirty", "${clones}/third/app/untracked.txt": new }
+      absent: ["${clones}/third/app/deps/setup-ran", "${tmp}/wt-c"]
+  - run: git status --porcelain && git stash list
+    in: ${clones}/third/app
+    expect: { stdout: [" M app.txt", "?? untracked.txt"], not_stdout: [stash] }
 
   - sh: echo x > x.txt
     in: ${tmp}/wt-b
   - run: clove rm wt-b --json
     expect: { exit: 1, json: { error: "*" }, exist: ["${tmp}/wt-b"] }
+  - name: a locked worktree stays unless --unlock
+    sh: git worktree lock --reason testing ../wt-b
   - run: clove rm wt-b --force --json
+    expect: { exit: 1, json: { error: "~locked" }, exist: ["${tmp}/wt-b"] }
+  - run: clove rm wt-b --force --unlock --json
     expect: { json: { removed_worktrees: ["*"] }, absent: ["${tmp}/wt-b"] }
   - run: clove ls --worktrees --json
     expect: { json: [] }

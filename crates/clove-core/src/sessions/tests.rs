@@ -331,6 +331,24 @@ fn claude_conversation_pages_and_pairs_results() {
 }
 
 #[test]
+fn last_items_counts_what_shows_not_lines() {
+    let w = world();
+    let log = claude_session(&w);
+    let t = Transcript::with(&log, claude::SOURCE.conversation.unwrap()).unwrap();
+    // The last line is only the Agent call's result: the last line alone shows nothing.
+    assert!(t.page(None, 1).unwrap().items.is_empty());
+    let p = t.last_items(1).unwrap();
+    assert!(
+        matches!(&p.items[..], [Item::Tool { name, result: Some(r), .. }] if name == "Agent" && r == "all good")
+    );
+    let p = t.last_items(3).unwrap();
+    assert!(matches!(&p.items[0], Item::Assistant { .. }));
+    assert_eq!(p.items.len(), 3);
+    assert_eq!(t.last_items(99).unwrap().items.len(), 4);
+    assert!(t.last_items(0).unwrap().items.is_empty());
+}
+
+#[test]
 fn conversation_tail_after_a_line() {
     let w = world();
     let log = claude_session(&w);

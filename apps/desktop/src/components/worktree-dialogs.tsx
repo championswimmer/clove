@@ -73,7 +73,7 @@ export function RemoveWorktreeDialog() {
 
   return (
     <AlertDialog open={!!removeWorktree} onOpenChange={(o) => !o && setUi({ removeWorktree: null })}>
-      <AlertDialogContent className="max-w-[440px] gap-5 rounded-xl sm:max-w-[440px]">
+      <AlertDialogContent width="md" className="gap-5">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-[15px]">
             {many ? (
@@ -207,7 +207,7 @@ export function AdoptDialog() {
   const moving = w && !blocker && w.dirty ? (w.changes_total ?? 1) : 0;
   return (
     <AlertDialog open={!!adopt} onOpenChange={(o) => !o && setUi({ adopt: null })}>
-      <AlertDialogContent className="max-w-[460px] gap-5 rounded-xl sm:max-w-[460px]">
+      <AlertDialogContent width="md" className="gap-5">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-[15px]">
             Make <span className="font-mono">{w?.name}</span> a clone?

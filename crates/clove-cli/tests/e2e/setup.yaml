@@ -1,0 +1,37 @@
+about: setup after a clone's branch moved reruns only the steps whose inputs changed (all with --all) and copies the main checkout's local files again.
+fixture: two_steps
+steps:
+  - run: clove init --yes --json
+  - run: clove new feat/s --json
+    capture: { s: path }
+
+  - name: nothing moved, nothing reruns
+    run: clove setup feat-s --json
+    expect: { json: { name: feat-s, failed_steps: [] }, absent: ["${s}/out/deps-setup", "${s}/out/tools-setup"] }
+
+  - name: the branch moves (lock.txt changes) and the main checkout's .env changes
+    sh: echo v2 > lock.txt && git commit -qam v2
+    in: ${s}
+  - sh: echo SECRET=2 > .env
+  - name: with no clone named, the one you are in
+    run: clove setup --json
+    in: ${s}
+    expect:
+      json: { name: feat-s }
+      contains: { "${s}/.env": SECRET=2, "${s}/out/deps": v2, "${s}/out/deps-setup": run }
+      absent: ["${s}/out/tools-setup"]
+
+  - name: since the last setup nothing moved
+    run: clove setup feat-s --json && grep -c . out/deps-setup
+    in: ${s}
+    expect: { stdout: ["\n1\n"] }
+
+  - sh: echo t2 > tools.txt && git commit -qam t2
+    in: ${s}
+  - run: clove setup feat-s --json
+    expect: { contains: { "${s}/out/tools": t2, "${s}/out/tools-setup": run } }
+
+  - name: --all reruns every step
+    run: clove setup feat-s --all --json && grep -c . out/deps-setup out/tools-setup
+    in: ${s}
+    expect: { stdout: ["out/deps-setup:2", "out/tools-setup:2"] }

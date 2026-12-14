@@ -1,0 +1,94 @@
+name: bench-repos
+# The benchmark suite (scripts/bench/run) on GitHub's runners, one job per repo
+# and OS. Run by hand. Results are uploaded as artifacts; copy them into
+# scripts/bench/results/ and run `scripts/bench/run site`. See docs/benchmarks.md.
+on:
+  workflow_dispatch:
+    inputs:
+      repos:
+        description: comma-separated repos from `scripts/bench/run list`, or all
+        default: all
+      tools:
+        description: comma-separated contenders, or all
+        default: all
+      os:
+        description: macos, linux, or macos,linux
+        default: macos,linux
+      runs:
+        description: timed runs per contender (empty for each repo's default, 7)
+        default: ""
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        env:
+          REPOS: ${{ inputs.repos }}
+          OSES: ${{ inputs.os }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          sys.path.insert(0, "scripts/bench")
+          from suite.repos import REPOS
+          repos = list(REPOS) if os.environ["REPOS"] in ("", "all") else [r.strip() for r in os.environ["REPOS"].split(",")]
+          runners = {"macos": "macos-26", "linux": "ubuntu-24.04"}
+          inc = [{"repo": r, "os": o, "runner": runners[o]} for o in os.environ["OSES"].split(",") for r in repos]
+          print("matrix=" + json.dumps({"include": inc}))
+          EOF
+  bench:
+    needs: plan
+    name: ${{ matrix.repo }} (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        if: matrix.os == 'linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null
+      - name: Provision
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then scripts/bench/provision/macos.sh; else scripts/bench/provision/linux.sh; fi
+      - name: Install zed's build dependencies (its script/linux)
+        if: matrix.os == 'linux' && matrix.repo == 'zed'
+        run: |
+          sha=$(python3 -c 'import sys; sys.path.insert(0, "scripts/bench"); from suite.repos import REPOS; print(REPOS["zed"]["commit"])')
+          curl -sSf "https://raw.githubusercontent.com/zed-industries/zed/$sha/script/linux" | bash
+      - name: Build clove
+        run: |
+          [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+          cargo build --release -p clove-cli
+      - run: df -h
+      - name: Bench
+        env:
+          REPO: ${{ matrix.repo }}
+          TOOLS: ${{ inputs.tools }}
+          RUNS: ${{ inputs.runs }}
+          BENCH_DIR: ${{ runner.temp }}/bench
+          BENCH_RUNNER: ${{ matrix.runner }}
+          BENCH_TARGET: ci
+          # rust-cache and runners turn incremental builds off; developers have them on.
+          CARGO_INCREMENTAL: "1"
+        run: |
+          export PATH="$HOME/.local/bin:$GITHUB_WORKSPACE/target/release:$PATH"
+          [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+          eval "$(cd ~ && mise env -s bash)"
+          python3 scripts/bench/run bench --repos "$REPO" --tools "$TOOLS" ${RUNS:+--runs "$RUNS"} \
+            --machine "${{ matrix.os }}-gha-${{ matrix.runner }}" --out bench-results
+      - if: always()
+        run: df -h
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-repos-${{ matrix.repo }}-${{ matrix.os }}
+          path: bench-results/
+          if-no-files-found: ignore

@@ -5,4 +5,4 @@ $ clove prs
 exit: 0
 --- stdout
 --- stderr
-no open PRs on clones
+no PRs on clones

@@ -1,0 +1,47 @@
+about: new --path mounts the clone at a folder a tool picked; it is the worktree, a rerun succeeds, and rm by path leaves nothing mounted.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - sh: mkdir -p ${tmp}/tool/thread-1
+
+  - name: an empty --base means the configured one
+    os: [macos]
+    run: clove new t3/one --base "" --path ${tmp}/tool/thread-1 --json
+    expect:
+      json: { name: t3-one, branch: t3/one, placed: true, mounted: true, path: "~/tool/thread-1" }
+      exist: ["${tmp}/tool/thread-1/.git", "${tmp}/tool/thread-1/.env", "${tmp}/tool/thread-1/deps/installed"]
+  - os: [macos]
+    run: git branch --show-current && git status --porcelain && cat .git
+    in: ${tmp}/tool/thread-1
+    expect: { stdout: [t3/one, "worktrees/clove-t3-one"], not_stdout: [.fseventsd, .clove-env, "??"] }
+  - name: run again, it is the same clone
+    os: [macos]
+    run: clove new t3/one --base "" --path ${tmp}/tool/thread-1 --json
+    expect: { json: { name: t3-one, placed: true } }
+  - os: [macos]
+    run: clove new t3/two --path ${tmp}/tool --json
+    expect: { exit: 1, json: { error: "~not empty" } }
+
+  - name: renamed, it stays in its folder
+    os: [macos]
+    run: clove rename t3-one renamed --keep-branch --json
+    expect: { json: { clone: { name: renamed, placed: true, path: "~/tool/thread-1" } } }
+
+  - name: rm by path unmounts it and leaves no folder
+    os: [macos]
+    run: clove rm ${tmp}/tool/thread-1 --force --json
+    expect: { absent: ["${tmp}/tool/thread-1"] }
+  - os: [macos]
+    run: mount
+    expect: { not_stdout: [tool/thread-1] }
+  - name: restore puts it back there
+    os: [macos]
+    run: clove restore renamed --json
+    expect: { exist: ["${tmp}/tool/thread-1/.git"] }
+  - os: [macos]
+    run: clove rm renamed --purge --json
+
+  - name: Linux refuses it for now
+    os: [linux]
+    run: clove new t3/one --path ${tmp}/tool/thread-1 --json
+    expect: { exit: 1, json: { error: "~macOS only" } }

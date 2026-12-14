@@ -1,0 +1,59 @@
+about: a detected nested project whose warm fails leaves the golden image built without it, and every report says so; a configured step still fails the build; a lockfile pnpm can't read is left out of detection.
+fixture: nested_projects
+bin:
+  pnpm: |
+    #!/bin/sh
+    [ "$1" = install ] || exit 1
+    case "$PWD" in
+      */broken) echo "ERR_PNPM_NO_LOCKFILE  Cannot install with \"frozen-lockfile\"" >&2; exit 1 ;;
+    esac
+    mkdir -p node_modules && echo ok > node_modules/.installed
+steps:
+  - name: legacy's v6 lockfile is left out, and said why
+    run: clove config --json
+    expect:
+      json:
+        nested:
+          installs: [broken, web]
+          unreadable_locks: [legacy]
+          notes: [{ warn: true, dirs: ["legacy (lockfile v6, pnpm 10 reads v9)"] }]
+      not_json: { steps: [{ name: pnpm-legacy }] }
+
+  - run: clove init --yes --json
+    expect: { json: { generation: 1, failed_steps: [pnpm-broken] } }
+  - run: clove status
+    expect:
+      stdout:
+        - "built without pnpm-broken: their warm failed"
+        - "1 nested project without dependencies in clones: legacy"
+  - run: clove status --json
+    expect: { json: { golden: { generation: 1, failed_steps: [pnpm-broken] } } }
+  - run: clove doctor --json
+    expect:
+      json:
+        - { name: golden warm, level: warn, detail: "~pnpm-broken", fix: "~[[add_step]] named pnpm-broken" }
+        - { name: nested lockfiles, level: warn, detail: "~legacy" }
+
+  - name: clones get the projects that warmed
+    run: clove new x --json
+    expect: { json: { failed_steps: [] } }
+    capture: { x: path }
+  - run: "true"
+    in: ${x}
+    expect: { exist: [node_modules/.installed, web/node_modules/.installed], absent: [broken/node_modules, legacy/node_modules] }
+
+  - name: refresh tries it again and still finishes
+    run: clove refresh
+    expect: { stderr: ["ERR_PNPM_NO_LOCKFILE", "golden gen 2", "built without pnpm-broken"] }
+
+  - name: an override of the detected step is the user's own, so it fails the build
+    sh: printf '[[add_step]]\nname = "pnpm-broken"\nwarm = "cd broken && pnpm install"\n' >> .clove.toml
+  - run: clove refresh --json
+    expect: { exit: 1, json: { error: "~warm pnpm-broken failed" } }
+
+  - name: an override with no commands leaves the project out
+    sh: git checkout -q .clove.toml && printf '[[add_step]]\nname = "pnpm-broken"\n' >> .clove.toml
+  - run: clove refresh --json
+    expect: { json: { generation: 3, failed_steps: [] } }
+  - run: clove doctor --json
+    expect: { not_json: [{ name: golden warm }] }

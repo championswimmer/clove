@@ -1,0 +1,50 @@
+about: >
+  The agents' worktree hooks: Claude Code's create/remove make and remove clones
+  (a plain git worktree in a repo clove doesn't manage), OpenCode's create/list/remove
+  speak JSON; opencode and pi print their snippets.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+
+  - run: clove hook worktree-create
+    stdin: '{"name":"hooked","cwd":"${repo}"}'
+    expect: { stdout: ["${clones}/hooked/app"], exist: ["${clones}/hooked/app/.env"] }
+  - run: clove ls --json
+    expect: { json: [{ name: hooked, branch: hooked }] }
+  - run: clove hook worktree-remove
+    stdin: '{"worktree_path":"${clones}/hooked/app","cwd":"${repo}"}'
+    expect: { absent: ["${clones}/hooked"] }
+  - run: clove log --json
+    expect: { json: [{ name: hooked, by: claude-hook }] }
+
+  - name: in a repo clove doesn't manage, what Claude would have made
+    run: clove hook worktree-create
+    in: ${seed}
+    stdin: '{"name":"plain","cwd":"${seed}"}'
+    expect: { stdout: ["${seed}/.claude/worktrees/plain"] }
+  - run: git rev-parse --abbrev-ref HEAD
+    in: ${seed}/.claude/worktrees/plain
+    expect: { stdout: [worktree-plain] }
+  - run: clove hook worktree-remove
+    in: ${seed}
+    stdin: '{"worktree_path":"${seed}/.claude/worktrees/plain","cwd":"${seed}"}'
+    expect: { absent: ["${seed}/.claude/worktrees/plain"] }
+
+  - run: clove hook opencode-worktree-create
+    stdin: '{"sourceDirectory":"${repo}","directory":"${tmp}/oc/feat-oc"}'
+    expect: { json: { directory: "~/feat-oc/app" } }
+    capture: { oc: directory }
+  - run: clove hook opencode-worktree-list
+    stdin: '{"sourceDirectory":"${repo}"}'
+    expect: { json: [{ directory: "${repo}", type: root }, { directory: "${oc}", type: worktree }] }
+  - run: clove hook opencode-worktree-remove
+    stdin: '{"directory":"${oc}","projectDirectory":"${repo}","force":false}'
+    expect: { absent: ["${oc}"] }
+  - run: clove hook opencode-worktree-list
+    stdin: '{"sourceDirectory":"${repo}"}'
+    expect: { json: [{ type: root }], not_json: [{ type: worktree }] }
+
+  - run: clove hook opencode
+    expect: { stdout: ["// Managed by clove", '"opencode-worktree-create"'] }
+  - run: clove hook pi
+    expect: { stdout: ["// Managed by clove", clove_new] }

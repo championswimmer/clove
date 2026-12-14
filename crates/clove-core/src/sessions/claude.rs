@@ -370,12 +370,20 @@ fn parse(raw: &[u8]) -> Vec<Ev> {
                             }));
                         }
                     }
-                    "tool_use" => out.push(Ev::Item(conv::tool_item(
-                        b.id.as_deref().unwrap_or_default(),
-                        b.name.as_deref().unwrap_or("tool"),
-                        b.input.map(|i| i.get()).unwrap_or("{}"),
-                        at,
-                    ))),
+                    "tool_use" => {
+                        let mut it = conv::tool_item(
+                            b.id.as_deref().unwrap_or_default(),
+                            b.name.as_deref().unwrap_or("tool"),
+                            b.input.map(|i| i.get()).unwrap_or("{}"),
+                            at,
+                        );
+                        if let Item::Tool { cwd, .. } = &mut it
+                            && cwd.is_none()
+                        {
+                            *cwd = l.cwd.as_deref().map(str::to_string);
+                        }
+                        out.push(Ev::Item(it))
+                    }
                     _ => {}
                 }
             }

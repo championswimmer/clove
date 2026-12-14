@@ -57,6 +57,7 @@ exit: 0
     "copied": [
       ".env"
     ],
+    "failed_steps": [],
     "age_secs": [N],
     "behind": 0,
     "image_bytes": [N]
@@ -80,10 +81,19 @@ exit: 0
     "stale": false,
     "changed_steps": [],
     "reason": null,
-    "refreshing": null
+    "refreshing": null,
+    "cancelled_at": null
   },
+  "refresh": null,
   "copy": [
     ".env"
-  ]
+  ],
+  "trash": {
+    "entries": 0,
+    "bytes": [N],
+    "keep_secs": [N],
+    "disk_low": false,
+    "min_free_bytes": [N]
+  }
 }
 --- stderr

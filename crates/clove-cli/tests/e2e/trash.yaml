@@ -1,0 +1,104 @@
+about: rm moves a clone to the trash and restore brings it back with its uncommitted, staged and ignored files, its branch and its checkpoints; a taken name needs --as; trash empty, --purge and trash.keep = 0 delete for good.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove new feat/t --json
+    capture: { t: path }
+  - sh: echo draft > notes.txt && echo staged > staged.txt && git add staged.txt && echo mine > deps/mine
+    in: ${t}
+  - run: clove checkpoint feat-t --json
+    expect: { json: { id: cp-1 } }
+  - run: clove rm feat-t --force --json
+    expect: { json: { removed: [feat-t], trashed: [feat-t] }, absent: ["${t}", "${clones}/feat-t"] }
+  - run: git worktree list && git branch --list feat/t
+    expect: { not_stdout: [feat-t, feat/t] }
+  - run: clove trash --json
+    expect: { json: { entries: [{ name: feat-t, by: hand, branch: feat/t, branch_deleted: true, bytes: "*", checkpoints: 1 }], keep_secs: 86400 } }
+  - run: clove log --json
+    expect: { json: [{ name: feat-t, restore_clone: "clove restore feat-t" }] }
+  - run: clove status --json
+    expect: { json: { trash: { entries: 1 } } }
+
+  - name: restore puts it back as it was, on a recreated branch
+    run: clove restore feat-t --json
+    expect:
+      json: { from: feat-t, branch_created: true, clone: { name: feat-t, mounted: true, branch: feat/t } }
+      contains: { "${t}/notes.txt": draft, "${t}/deps/mine": mine, "${t}/.env": SECRET }
+  - run: git status --porcelain && git worktree list
+    in: ${t}
+    expect: { stdout: ["A  staged.txt", "?? notes.txt", "${clones}/feat-t/app"] }
+  - run: clove trash --json
+    expect: { json: { entries: [] } }
+
+  - name: its checkpoints came back with it
+    run: clove checkpoints feat-t --json
+    expect: { json: [{ id: cp-1, clone: feat-t }] }
+  - sh: echo changed > notes.txt
+    in: ${t}
+  - run: clove rewind feat-t cp-1 --no-save --json
+    expect: { json: { to: cp-1 }, contains: { "${t}/notes.txt": draft } }
+
+  - name: a name taken since needs --as
+    run: clove rm feat-t --force --json
+    expect: { json: { trashed: [feat-t] } }
+  - run: clove new feat/t --json
+  - run: clove restore feat-t --json
+    expect: { exit: 1, json: { error: "~--as <new-name>" } }
+  - run: clove restore feat-t --as feat-t-old --json
+    capture: { old: clone.path }
+    expect: { json: { clone: { name: feat-t-old, mounted: true }, note: "~detached" } }
+  - run: cat notes.txt
+    in: ${old}
+    expect: { stdout: [draft] }
+  - run: clove checkpoints feat-t-old --json
+    expect: { json: [{ id: cp-1, clone: feat-t-old }] }
+  - run: clove checkpoints feat-t --json
+    expect: { json: [] }
+  - sh: echo changed > notes.txt
+    in: ${old}
+  - run: clove rewind feat-t-old cp-1 --no-save --json
+    expect: { contains: { "${old}/notes.txt": draft } }
+
+  - name: trash empty deletes for good
+    run: clove rm feat-t-old --force --json
+  - run: clove trash empty --older-than 1d --json
+    expect: { json: [] }
+  - run: clove trash empty feat-t-old --json
+    expect: { json: [{ name: feat-t-old, checkpoints: 1 }] }
+  - run: git for-each-ref refs/clove/trash-checkpoints refs/clove/checkpoints/feat-t-old
+    expect: { not_stdout: [cp-1] }
+  - run: clove rm feat-t --json
+  - run: clove trash empty --json
+    expect: { json: [{ name: feat-t }] }
+  - run: clove trash --json
+    expect: { json: { entries: [] } }
+
+  - name: --purge and trash.keep = 0 skip the trash
+    run: clove new feat/p --json
+  - run: clove rm feat-p --purge --json
+    expect: { json: { removed: [feat-p], trashed: [] } }
+  - run: clove config set trash.keep 0 --json
+  - run: clove new feat/q --json
+  - run: clove rm feat-q --json
+    expect: { json: { removed: [feat-q], trashed: [] } }
+  - run: clove trash --json
+    expect: { json: { entries: [], keep_secs: 0 } }
+  - run: clove restore feat-q --json
+    expect: { exit: 1, json: { error: "~nothing named `feat-q` in the trash" } }
+  - run: clove gc --json
+    expect: { json: { actions: [] } }
+
+  - name: trash.min_free sets the free space the trash gives way to keep
+    run: clove config set trash.min_free 10% --json
+  - run: clove config get trash.min_free
+    expect: { stdout: ["10%"] }
+  - run: clove trash --json
+    expect: { json: { min_free_bytes: "*" } }
+  - run: clove config set trash.min_free 2GiB --json
+  - run: clove trash --json
+    expect: { json: { min_free_bytes: 2147483648 } }
+  - run: clove config set trash.min_free 0 --json
+  - run: clove trash --json
+    expect: { json: { min_free_bytes: 0 } }
+  - run: clove config set trash.min_free lots --json
+    expect: { exit: 1, json: { error: "~bad free space" } }

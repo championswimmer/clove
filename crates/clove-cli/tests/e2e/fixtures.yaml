@@ -27,3 +27,81 @@ basic:
   local:
     .env: |
       SECRET=1
+
+# Two warm steps on different inputs: refresh reruns only the changed one.
+# Each run appends a line to out/<step>-runs.
+two_steps:
+  files:
+    .clove.toml: |
+      image_size = "2G"
+      [refresh]
+      auto = false
+      max_behind = 0
+      [[step]]
+      name = "deps"
+      warm = "mkdir -p out && cp lock.txt out/deps && echo run >> out/deps-runs"
+      setup = "cp lock.txt out/deps && echo run >> out/deps-setup"
+      watch = ["lock.txt"]
+      [[step]]
+      name = "tools"
+      warm = "mkdir -p out && cp tools.txt out/tools && echo run >> out/tools-runs"
+      setup = "cp tools.txt out/tools && echo run >> out/tools-setup"
+      watch = ["tools.txt"]
+    .gitignore: |
+      out/
+      .env
+    lock.txt: |
+      v1
+    tools.txt: |
+      t1
+  local:
+    .env: |
+      SECRET=1
+
+# A warm step that takes 20s once lock.txt is no longer v1: a refresh slow
+# enough to run commands during it.
+slow_refresh:
+  files:
+    .clove.toml: |
+      image_size = "2G"
+      spare = false
+      [refresh]
+      auto = false
+      max_behind = 0
+      [[step]]
+      name = "deps"
+      warm = "mkdir -p out && cp lock.txt out/deps && if [ \"$(cat lock.txt)\" != v1 ]; then sleep 20; fi"
+      watch = ["lock.txt"]
+    .gitignore: |
+      out/
+    lock.txt: |
+      v1
+
+# Detected steps only: a root pnpm project and nested ones. A fake pnpm (from
+# the scenario's `bin`) fails in broken/; legacy/ has a pnpm 8 lockfile.
+nested_projects:
+  files:
+    .clove.toml: |
+      image_size = "2G"
+      spare = false
+      [refresh]
+      auto = false
+      max_behind = 0
+    .gitignore: |
+      node_modules/
+    package.json: |
+      {"name": "app", "packageManager": "pnpm@10.12.1"}
+    pnpm-lock.yaml: |
+      lockfileVersion: '9.0'
+    web/package.json: |
+      {"name": "web"}
+    web/pnpm-lock.yaml: |
+      lockfileVersion: '9.0'
+    broken/package.json: |
+      {"name": "broken"}
+    broken/pnpm-lock.yaml: |
+      lockfileVersion: '9.0'
+    legacy/package.json: |
+      {"name": "legacy"}
+    legacy/pnpm-lock.yaml: |
+      lockfileVersion: '6.0'

@@ -33,8 +33,8 @@ pub struct InitPreview {
     pub base_found: bool,
     pub steps: Vec<PreviewStep>,
     pub steps_detected: bool,
-    /// Projects with their own lockfile left out: too many to warm by default.
-    pub nested_skipped: Vec<String>,
+    /// Nested projects detection leaves out, and why.
+    pub nested_notes: Vec<crate::detect::NestedNote>,
     /// Local files copied into the image and clones.
     pub copy: Vec<String>,
     pub exec: Exec,
@@ -67,11 +67,6 @@ pub fn preview_of(c: &Clove, machine: Vec<Check>) -> InitPreview {
             tool: required_tool(s).map(str::to_string),
         })
         .collect();
-    let nested = if c.config.steps_detected {
-        crate::detect::plan(&c.root, c.config.nested_installs).skipped()
-    } else {
-        vec![]
-    };
     let mut missing_tools = vec![];
     if c.config.exec == Exec::None {
         for t in steps.iter().filter_map(|s| s.tool.as_deref()) {
@@ -88,7 +83,7 @@ pub fn preview_of(c: &Clove, machine: Vec<Check>) -> InitPreview {
         base: c.config.base.clone(),
         steps,
         steps_detected: c.config.steps_detected,
-        nested_skipped: nested,
+        nested_notes: c.config.nested.notes.clone(),
         copy: c.resolve_copy(),
         exec: c.config.exec,
         image_size: c.config.image_size.clone(),
@@ -157,8 +152,11 @@ mod tests {
                 exec: Exec::None,
                 env: Default::default(),
                 steps: crate::detect::steps(&r, 10),
+                step_origins: vec![],
+                step_overlaps: vec![],
                 steps_detected: true,
                 nested_installs: 10,
+                nested: Default::default(),
                 copy: None,
                 refresh: crate::config::RefreshPolicy {
                     auto: true,
@@ -166,6 +164,7 @@ mod tests {
                     max_behind: 100,
                 },
                 prune: Default::default(),
+                trash: Default::default(),
                 update: Default::default(),
                 sources: vec![],
             },
@@ -192,7 +191,7 @@ mod tests {
         assert_eq!(names, ["pnpm", "cargo-site"]);
         assert_eq!(p.steps[0].warm.as_deref(), Some("pnpm install --frozen-lockfile"));
         assert_eq!(p.steps[1].tool.as_deref(), Some("cargo"));
-        assert!(p.nested_skipped.is_empty());
+        assert!(p.nested_notes.is_empty());
         assert_eq!(p.copy, [".env"]);
         let machine: Vec<_> = p.machine.iter().map(|m| m.name.as_str()).collect();
         assert_eq!(machine, ["disk images"], "only problems");

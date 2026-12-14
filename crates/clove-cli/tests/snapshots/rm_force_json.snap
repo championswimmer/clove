@@ -9,6 +9,9 @@ exit: 0
     "feat-a-y"
   ],
   "when_free": {},
+  "trashed": [
+    "feat-a-y"
+  ],
   "removed_worktrees": []
 }
 --- stderr

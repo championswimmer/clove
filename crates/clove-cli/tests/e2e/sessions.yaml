@@ -43,6 +43,15 @@ steps:
     expect: { stdout: [add a widget, Adding the widget., cargo test, 3 passed] }
   - run: clove sessions show bbbbbbbb
     expect: { stdout: [speed it up, Done.] }
+  - name: --last counts what shows; the log ends on a tool result that shows nothing alone
+    run: clove sessions show aaaaaaaa --last 1
+    expect: { stdout: [cargo test, 3 passed], not_stdout: [add a widget, Adding the widget.] }
+  - run: clove sessions show aaaaaaaa --last 1 --json
+    expect:
+      json: { items: [{ kind: tool, input: cargo test, result: 3 passed }] }
+      not_json: { items: [{ kind: assistant }] }
+  - run: clove sessions show aaaaaaaa --full
+    expect: { stdout: [add a widget, 3 passed] }
   - run: clove sessions resume aaaaaaaa --dry-run
     expect: { stdout: [claude --resume aaaaaaaa-1111-2222-3333-444444444444] }
   - run: clove sessions resume bbbbbbbb --dry-run

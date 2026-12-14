@@ -1,0 +1,74 @@
+about: clones get CLOVE_* identity variables and a port offset; clove env prints them; CLOVE_ID survives rename and rm then restore; teardown runs before rm and a failing one warns.
+fixture: basic
+steps:
+  - write:
+      path: ${home}/.config/clove/repos/app.toml
+      content: |
+        [[add_step]]
+        name = "services"
+        setup = "echo \"up $CLOVE_CLONE $CLOVE_PORT_OFFSET $CLOVE_BRANCH clove-$CLOVE_ID\" >> ${tmp}/services.log"
+        teardown = "echo \"down $CLOVE_CLONE $CLOVE_PORT_OFFSET clove-$CLOVE_ID\" >> ${tmp}/services.log"
+        [[add_step]]
+        name = "flaky"
+        teardown = "echo flaky failed >&2; exit 2"
+  - run: clove init --yes --json
+
+  - run: clove new feat/a --json
+    expect: { json: { name: feat-a, port_offset: 10, id: "*" } }
+    capture: { a: path, a_id: id }
+  - run: clove new feat/b --json
+    expect: { json: { name: feat-b, port_offset: 20, id: "*" } }
+    capture: { b_id: id }
+  - sh: cat ${tmp}/services.log
+    expect: { stdout: ["up feat-a 10 feat/a clove-${a_id}", "up feat-b 20 feat/b clove-${b_id}"] }
+
+  - name: clove env, from inside the clone
+    run: clove env
+    in: ${a}
+    expect: { stdout: ["export CLOVE_CLONE='feat-a'", "export CLOVE_PORT_OFFSET='10'", "export CLOVE_BRANCH='feat/a'", "export CLOVE_REPO='app'", "export CLOVE_ID='${a_id}'"] }
+  - sh: eval "$(clove env feat-b)" && echo "$CLOVE_CLONE:$CLOVE_PORT_OFFSET"
+    expect: { stdout: ["feat-b:20"] }
+  - run: clove env feat-a --json
+    expect: { json: { clone: feat-a, id: "${a_id}", repo: app, branch: feat/a, slot: 1, port_offset: 10, env: { CLOVE_CLONE: feat-a, CLOVE_ID: "${a_id}", CLOVE_PORT_OFFSET: "10" } } }
+  - run: clove run feat-b -- sh -c 'echo "run:$CLOVE_CLONE:$CLOVE_PORT_OFFSET"'
+    expect: { stdout: ["run:feat-b:20"] }
+
+  - name: --strict-teardown keeps the clone when a teardown fails
+    run: clove rm feat-a --strict-teardown --json
+    expect: { exit: 1, json: { error: "~teardown flaky failed" }, exist: ["${a}"] }
+
+  - name: by default a failed teardown warns and the clone goes
+    run: clove rm feat-a --json
+    expect: { json: { removed: [feat-a], warnings: ["~teardown flaky failed"] }, absent: ["${clones}/feat-a"] }
+  - sh: cat ${tmp}/services.log
+    expect: { stdout: ["down feat-a 10 clove-${a_id}"] }
+
+  - name: the freed slot goes to the next clone
+    run: clove new feat/c --json
+    expect: { json: { name: feat-c, port_offset: 10 } }
+
+  - name: CLOVE_ID stays when the clone is renamed
+    run: clove rename feat-b renamed --json
+    expect: { json: { from: feat-b, clone: { name: renamed, id: "${b_id}" } } }
+  - run: clove env renamed --json
+    expect: { json: { clone: renamed, id: "${b_id}", env: { CLOVE_CLONE: renamed, CLOVE_ID: "${b_id}" } } }
+
+  - name: so teardown finds what setup started under the old name
+    run: clove rm renamed --json
+    expect: { json: { removed: [renamed] } }
+  - sh: cat ${tmp}/services.log
+    expect: { stdout: ["down renamed 20 clove-${b_id}"] }
+
+  - name: and it comes back from the trash
+    run: clove restore renamed --json
+    expect: { json: { clone: { name: renamed, id: "${b_id}" } } }
+  - run: clove ls --json
+    expect: { json: [{ name: renamed, id: "${b_id}" }, { name: feat-c, id: "*" }] }
+  - run: clove run renamed -- sh -c 'echo "run:$CLOVE_ID"'
+    expect: { stdout: ["run:${b_id}"] }
+
+  - run: clove rm renamed --no-teardown --json
+    expect: { json: { removed: [renamed] }, not_json: { warnings: "*" } }
+  - name: --no-teardown runs none
+    sh: grep -c "^down renamed" ${tmp}/services.log
+    expect: { stdout: ["1"] }

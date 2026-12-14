@@ -1,0 +1,89 @@
+about: a refresh another process runs shows in status with its step and every planned step's state, and --follow streams it; a second refresh waits for it and says why; --cancel or Ctrl-C stops it and leaves the image as it was; --if-stale then holds off until the base moves, and a plain refresh still works.
+fixture: slow_refresh
+steps:
+  - run: clove init --yes --json
+    expect: { json: { generation: 1 } }
+  - name: lock.txt changes on the base, so the refresh reruns the 20s step
+    sh: echo v2 > lock.txt && git commit -qam v2 && git push -q origin main
+    in: ${seed}
+
+  - spawn: clove refresh
+    as: first
+  - name: status names the refresh, its command and its step
+    run: clove status --json
+    retry: 30
+    expect: { json: { refresh: { pid: "*", command: "~clove refresh", step: warm deps, cancelling: false } } }
+  - run: clove status
+    expect: { stdout: ["is on warm deps", "clove refresh --cancel stops it", "step 5 of 7", "warm deps", "○ unmount"] }
+  - name: status --json lists every step with its state, in order
+    run: clove status --json
+    expect:
+      json:
+        refresh:
+          steps:
+            - { name: clone golden, state: done, ms: "*" }
+            - { name: warm deps, state: running, started_at: "*" }
+            - { name: index, state: pending }
+  - name: --follow attaches to it and streams its steps until it ends
+    spawn: sh -c 'clove refresh --follow 2> ${tmp}/follow.err; echo $? > ${tmp}/follow.exit'
+    as: follower
+  - run: cat ${tmp}/follow.err
+    retry: 15
+    expect: { stdout: ["following `clove refresh` (pid ", "✓ checkout"] }
+
+  - name: a second refresh waits for the first, and says on stderr which and where it is
+    spawn: sh -c 'clove refresh 2> ${tmp}/second.err; echo $? > ${tmp}/second.exit'
+    as: second
+  - run: cat ${tmp}/second.err
+    retry: 15
+    expect: { stdout: ["waiting for the other refresh to finish: `clove refresh` (pid ", "is on warm deps"] }
+
+  - name: --cancel stops it; the one waiting stops with it
+    run: clove refresh --cancel --json
+    expect: { json: { repo: app, cancelled: { step: warm deps }, stopped: true } }
+  - run: cat ${tmp}/second.exit
+    retry: 15
+    expect: { stdout: ["1"] }
+  - run: cat ${tmp}/second.err
+    expect: { stdout: ["the refresh this one was waiting for was cancelled"] }
+  - name: the follower ends with it, and says so
+    run: cat ${tmp}/follow.exit
+    retry: 15
+    expect: { stdout: ["1"] }
+  - run: cat ${tmp}/follow.err
+    expect: { stdout: ["cancelled; the golden image stays as it was"] }
+  - name: the image stays at gen 1 and nothing is left for gc
+    run: clove status --json
+    expect: { json: { golden: { generation: 1 }, refresh: null, freshness: { stale: true, cancelled_at: "*" } } }
+  - run: clove gc --json
+    expect: { json: { actions: [] } }
+  - run: clove new during --json
+    expect: { json: { golden_generation: 1 } }
+
+  - name: auto refresh doesn't start the cancelled refresh again at the same base
+    run: clove refresh --if-stale
+    expect: { stderr: ["refresh cancelled at this base commit"] }
+
+  - name: Ctrl-C stops a refresh the same way
+    spawn: clove refresh
+    as: third
+  - run: clove status --json
+    retry: 30
+    expect: { json: { refresh: { step: warm deps } } }
+  - sh: kill -INT ${third_pid}
+  - run: clove status --json
+    retry: 15
+    expect: { json: { golden: { generation: 1 }, refresh: null } }
+  - run: clove gc --json
+    expect: { json: { actions: [] } }
+
+  - name: a plain refresh still runs, and clears the hold
+    run: clove refresh --json
+    expect: { json: { generation: 2 } }
+  - run: clove status --json
+    expect: { json: { freshness: { cancelled_at: null } } }
+  - run: clove refresh --cancel --json
+    expect: { json: { repo: app, cancelled: null } }
+  - name: with nothing running, --follow says so
+    run: clove refresh --follow
+    expect: { stderr: ["no refresh running"] }

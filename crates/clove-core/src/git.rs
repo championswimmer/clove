@@ -154,6 +154,77 @@ pub(crate) fn is_dirty(dir: &Path) -> Result<bool> {
     Ok(!out(dir, &["status", "--porcelain", "--untracked-files=normal"])?.is_empty())
 }
 
+/// The same answer as [`is_dirty`], faster on a big tree: the tracked-file
+/// check and the untracked walk, split by top-level entry, run in parallel.
+/// The untracked walk opens every directory, one at a time within a git
+/// process (3 s of a 5 s status on a 36k-file, 79k-directory repo).
+pub(crate) fn holds_work(dir: &Path) -> Result<bool> {
+    use std::ffi::OsString;
+    let status = ["status", "--porcelain", "--untracked-files=no"];
+    let others = || -> Vec<OsString> {
+        [
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "--directory",
+            "--no-empty-directory",
+            "-z",
+            "--",
+        ]
+        .map(OsString::from)
+        .to_vec()
+    };
+    let mut jobs = vec![status.map(OsString::from).to_vec()];
+    let mut files = others();
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        let name = e.file_name();
+        if name == ".git" {
+            continue;
+        }
+        if e.file_type()?.is_dir() {
+            let mut job = others();
+            job.push(name);
+            jobs.push(job);
+        } else {
+            files.push(name);
+        }
+    }
+    if files.len() > others().len() {
+        jobs.push(files);
+    }
+    let found = std::sync::atomic::AtomicBool::new(false);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(2, 8)
+        .min(jobs.len());
+    std::thread::scope(|s| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                s.spawn(|| -> Result<()> {
+                    use std::sync::atomic::Ordering::Relaxed;
+                    while !found.load(Relaxed) {
+                        let Some(job) = jobs.get(next.fetch_add(1, Relaxed)) else {
+                            return Ok(());
+                        };
+                        // Names are paths, not patterns.
+                        let out = output(cmd(dir).arg("--literal-pathspecs").args(job))?;
+                        if !out.stdout.is_empty() {
+                            found.store(true, Relaxed);
+                        }
+                    }
+                    Ok(())
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .try_for_each(|h| h.join().map_err(|_| anyhow::anyhow!("dirty check panicked"))?)
+    })?;
+    Ok(found.into_inner())
+}
+
 pub(crate) fn count_commits(dir: &Path, range: &str) -> Option<u32> {
     out(dir, &["rev-list", "--count", range]).ok()?.parse().ok()
 }
@@ -212,6 +283,89 @@ mod tests {
     }
 
     #[test]
+    fn holds_work_agrees_with_git_status() {
+        let t = repo();
+        let d = t.path();
+        let agree = |what: &str| {
+            let want = is_dirty(d).unwrap();
+            assert_eq!(holds_work(d).unwrap(), want, "{what}");
+            want
+        };
+        std::fs::write(d.join(".gitignore"), "node_modules/\n*.log\n").unwrap();
+        std::fs::create_dir_all(d.join("a/sub")).unwrap();
+        std::fs::write(d.join("a/sub/.gitignore"), "local/\n").unwrap();
+        std::fs::write(d.join(":odd *[name]"), "x").unwrap();
+        run_ok(d, &["add", "-A"]).unwrap();
+        run_ok(
+            d,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-qm",
+                "three",
+            ],
+        )
+        .unwrap();
+        assert!(!agree("clean"));
+
+        let clean = |p: &str| {
+            let p = d.join(p);
+            if p.is_dir() {
+                std::fs::remove_dir_all(p).unwrap();
+            } else {
+                std::fs::remove_file(p).unwrap();
+            }
+            assert!(!agree("clean again"));
+        };
+        for ignored in ["node_modules/pkg/x.js", "a/build.log", "a/sub/local/x", "top.log"] {
+            let p = d.join(ignored);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "x").unwrap();
+            assert!(!agree(ignored), "{ignored} is ignored");
+        }
+        std::fs::create_dir_all(d.join("empty/dir")).unwrap();
+        assert!(!agree("an empty untracked dir is not work"));
+        clean("empty");
+
+        for untracked in [
+            "new.txt",
+            "a/new.txt",
+            "a/sub/deep/new.rs",
+            "fresh/x",
+            ".hidden",
+            "*",
+        ] {
+            let p = d.join(untracked);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "x").unwrap();
+            assert!(agree(untracked), "{untracked} is untracked");
+            clean(
+                untracked
+                    .split('/')
+                    .next()
+                    .filter(|f| *f != "a")
+                    .unwrap_or(untracked),
+            );
+        }
+        std::os::unix::fs::symlink("a", d.join("link")).unwrap();
+        assert!(agree("an untracked symlink"));
+        clean("link");
+
+        std::fs::write(d.join("a/x"), "changed").unwrap();
+        assert!(agree("an unstaged change"));
+        run_ok(d, &["add", "a/x"]).unwrap();
+        assert!(agree("a staged change"));
+        run_ok(d, &["reset", "-q", "--hard"]).unwrap();
+        std::fs::remove_file(d.join(":odd *[name]")).unwrap();
+        assert!(agree("a deleted file"));
+        run_ok(d, &["reset", "-q", "--hard"]).unwrap();
+        assert!(!agree("clean at the end"));
+    }
+
+    #[test]
     fn has_hook_needs_an_executable_and_follows_hooks_path() {
         use std::os::unix::fs::PermissionsExt;
         let t = repo();
@@ -224,5 +378,39 @@ mod tests {
         assert!(has_hook(d, "post-checkout"));
         run_ok(d, &["config", "core.hooksPath", "elsewhere"]).unwrap();
         assert!(!has_hook(d, "post-checkout"), "core.hooksPath moves it");
+    }
+
+    /// Outside `cmd`, git would ask a repo's fsmonitor daemon, and a hung
+    /// daemon blocks the call forever. `git --version` asks no repo.
+    #[test]
+    fn production_git_goes_through_cmd() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut bad = vec![];
+        for e in walkdir(&src) {
+            let text = std::fs::read_to_string(&e).unwrap();
+            let prod = text.split("#[cfg(test)]").next().unwrap();
+            for (i, line) in prod.lines().enumerate() {
+                let spawns = line.contains("Command::new(crate::git::bin())")
+                    || line.contains("Command::new(\"git\")");
+                let rel = e.strip_prefix(&src).unwrap();
+                if spawns && !line.contains("--version") && rel != std::path::Path::new("git.rs") {
+                    bad.push(format!("{}:{}", rel.display(), i + 1));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "use git::cmd: {bad:?}");
+    }
+
+    fn walkdir(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+        let mut out = vec![];
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(walkdir(&p));
+            } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("lifecycle_tests.rs") {
+                out.push(p);
+            }
+        }
+        out
     }
 }

@@ -70,6 +70,23 @@ impl App {
         vec![Effect::Load]
     }
 
+    /// Swaps the current repo with its neighbour; the order is saved for
+    /// every surface.
+    fn move_repo(&mut self, d: isize) -> Vec<Effect> {
+        let Some(to) = self
+            .repo_idx
+            .checked_add_signed(d)
+            .filter(|&i| i < self.repos.len())
+        else {
+            return vec![];
+        };
+        self.repos.swap(self.repo_idx, to);
+        self.repo_idx = to;
+        vec![Effect::SaveRepoOrder(
+            self.repos.iter().map(|r| r.root.clone()).collect(),
+        )]
+    }
+
     pub(crate) fn on_main_key(&mut self, k: KeyEvent) -> Vec<Effect> {
         let Some(action) = crate::keys::find(MAIN, k) else {
             return vec![];
@@ -97,6 +114,7 @@ impl App {
                 return self.switch_repo((self.repo_idx + n - 1) % n);
             }
             Main::NextRepo | Main::PrevRepo => {}
+            Main::MoveRepo(d) => return self.move_repo(d),
             Main::JumpRepo => {
                 if let KeyCode::Char(c @ '1'..='9') = k.code {
                     return self.switch_repo(c as usize - '1' as usize);
@@ -118,7 +136,9 @@ impl App {
             Main::Abort => return self.update_selected(true),
             Main::Resolve => return self.resolve_selected(),
             Main::Refresh => return self.refresh(),
+            Main::CancelRefresh => return self.cancel_refresh(),
             Main::Init => return self.init(),
+            Main::Deinit => return self.open_deinit(),
             Main::AddRepo => return self.open_add_repo(),
             Main::Cd => return self.cd_selected(),
             Main::Open => return self.open_selected(),
@@ -131,16 +151,24 @@ impl App {
             Main::Fold(open) => self.fork_key(open),
             Main::FoldAll => self.toggle_all_forks(),
             Main::Rename => self.open_rename(),
+            Main::Group => self.open_group(),
+            Main::Close => self.open_close(),
             Main::Filter => self.list.filtering = true,
             Main::Help => self.modal = Some(Modal::Help),
             Main::Diff => return self.open_diff(),
             Main::Cleanup => return self.open_gc(),
             Main::Log => self.modal = Some(Modal::Removals(RemovalsView::default())),
+            Main::Trash => self.open_trash(),
+            Main::Undo => return self.undo(),
             Main::Timings => self.open_stats(),
+            Main::Usage => return self.open_usage(),
             Main::Doctor => return self.open_doctor(),
+            Main::Machines => self.open_machines(),
+            Main::Suggest => self.open_suggest(),
             Main::Upgrade => return self.upgrade_key(),
             Main::Settings => self.open_settings(),
             Main::Resize | Main::ResetSizes => return self.resize_key(k.code),
+            Main::Watch if self.background_build().is_some() => self.modal = Some(Modal::Background),
             Main::Watch => self.open_last_job(),
         }
         vec![]
@@ -383,6 +411,20 @@ impl App {
         self.spawn(Task::Refresh, After::Nothing)
     }
 
+    /// `x`: stop the refresh running now, ours or the service's.
+    pub(crate) fn cancel_refresh(&mut self) -> Vec<Effect> {
+        let Some(d) = self.current() else {
+            return vec![];
+        };
+        if self.golden_job().is_none() && d.status.refresh.is_none() {
+            self.toast(ToastKind::Info, "no refresh running");
+            return vec![];
+        }
+        vec![Effect::CancelRefresh {
+            root: d.status.root.clone(),
+        }]
+    }
+
     pub(crate) fn init(&mut self) -> Vec<Effect> {
         if let Some(j) = self.golden_job() {
             let id = j.id;
@@ -390,6 +432,10 @@ impl App {
             return vec![];
         }
         if self.current().is_none() {
+            return vec![];
+        }
+        if self.background_build().is_some() {
+            self.modal = Some(Modal::Background);
             return vec![];
         }
         if self.has_golden() {
@@ -447,6 +493,8 @@ impl App {
 /// What a key does in the main view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Main {
+    /// `x`: stop the running golden build.
+    CancelRefresh,
     /// Esc: unmarks the marked rows, else as `Quit`.
     Back,
     /// Clears the filter, else quits.
@@ -459,6 +507,8 @@ pub enum Main {
     PrevRepo,
     /// `1`-`9`: the repo of that number.
     JumpRepo,
+    /// `(` `)`: moves the current repo up or down the list.
+    MoveRepo(isize),
     Reload,
     New,
     Remove,
@@ -470,6 +520,8 @@ pub enum Main {
     Resolve,
     Refresh,
     Init,
+    /// Stop using clove on this repo (`clove deinit --all`).
+    Deinit,
     AddRepo,
     Cd,
     Open,
@@ -483,13 +535,25 @@ pub enum Main {
     Fold(bool),
     FoldAll,
     Rename,
+    /// Files the clone (or the marked ones) under a group.
+    Group,
+    Close,
     Filter,
     Help,
     Diff,
     Cleanup,
     Log,
+    Trash,
+    /// Brings back what the newest undo toast removed.
+    Undo,
     Timings,
+    /// Where the repo's disk goes.
+    Usage,
     Doctor,
+    /// Other computers to open clove on.
+    Machines,
+    /// Setup suggestions learned from agent sessions.
+    Suggest,
     Upgrade,
     Settings,
     /// `<` `>` `{` `}`: move a panel border.
@@ -553,6 +617,12 @@ pub const MAIN: &[Binding<Main>] = &[
         "N",
         "rename (its branch may follow)",
     ),
+    bind(&[Any(Char('G'))], "G", "group", Main::Group)
+        .tip("move the clone (or the marked ones) to a group")
+        .help("clones", "G", "move to a group (marked ones too)"),
+    bind(&[Any(Char('C'))], "C", "close PR", Main::Close)
+        .tip("close its PR on GitHub, then remove it and its branches (asks first)")
+        .help("clones", "C", "close PR and remove (asks first)"),
     bind(&[Any(Char('/'))], "/", "filter", Main::Filter)
         .tip("filter clones by name or branch")
         .help("clones", "/", "filter by name or branch"),
@@ -587,10 +657,16 @@ pub const MAIN: &[Binding<Main>] = &[
     bind(&[Any(Char('r'))], "r", "refresh", Main::Refresh)
         .tip("refresh the golden image to the latest base")
         .help("golden image", "r", "refresh to latest base"),
+    bind(&[Any(Char('x'))], "x", "cancel refresh", Main::CancelRefresh)
+        .tip("stop the refresh running now, yours or the service's; the current image stays")
+        .help("golden image", "x", "cancel the running refresh"),
     bind(&[Any(Char('i'))], "i", "init", Main::Init)
         .tip("build the golden image: a checkout of the base with deps warmed")
         .help("golden image", "i", "build it (first time)"),
     bind(&[Any(Char('l'))], "l", "watch", Main::Watch).help("golden image", "l", "watch the last operation"),
+    bind(&[Any(Char('-'))], "-", "remove repo", Main::Deinit)
+        .tip("stop using clove on this repo: every clone, the trash and the golden image (asks first)")
+        .help("golden image", "-", "remove this repo from clove (asks first)"),
     bind(&[Any(Tab), Any(Char(']'))], "tab", "repo", Main::NextRepo)
         .tip("next repository (1-9 jumps, [ ] steps)")
         .help("anywhere", "tab [ ] 1-9", "switch repository"),
@@ -611,6 +687,10 @@ pub const MAIN: &[Binding<Main>] = &[
         "repo",
         Main::JumpRepo,
     ),
+    bind(&[Any(Char(')'))], ")", "repo down", Main::MoveRepo(1))
+        .tip("move this repo down the list, in the app and the CLI too")
+        .help("anywhere", "( )", "move this repo up / down the list"),
+    bind(&[Any(Char('('))], "(", "repo up", Main::MoveRepo(-1)),
     bind(&[Any(Char('A')), Any(Char('+'))], "A", "add repo", Main::AddRepo).help(
         "anywhere",
         "A",
@@ -623,9 +703,24 @@ pub const MAIN: &[Binding<Main>] = &[
         .tip("remove clones whose PR is merged, and leftovers")
         .help("anywhere", "g", "cleanup: merged clones/worktrees"),
     bind(&[Any(Char('L'))], "L", "log", Main::Log).help("anywhere", "L", "log: what clove removed, and why"),
+    bind(&[Any(Char('T'))], "T", "trash", Main::Trash)
+        .tip("removed clones that can come back")
+        .help("anywhere", "T", "trash: restore or delete removed clones"),
+    bind(&[Any(Char('z'))], "z", "undo", Main::Undo)
+        .tip("bring back what was just removed")
+        .help("anywhere", "z", "undo a removal while its toast shows"),
+    bind(&[Any(Char('B'))], "B", "disk usage", Main::Usage)
+        .tip("where the repo's disk goes, shared blocks counted once")
+        .help("anywhere", "B", "disk usage: where the bytes go"),
     bind(&[Any(Char('D'))], "D", "doctor", Main::Doctor)
         .tip("check the setup: disk images, git, steps, golden image")
         .help("anywhere", "D", "doctor"),
+    bind(&[Any(Char('M'))], "M", "machines", Main::Machines)
+        .tip("open clove on another computer over ssh")
+        .help("anywhere", "M", "machines: clove on another computer"),
+    bind(&[Any(Char('I'))], "I", "setup suggestions", Main::Suggest)
+        .tip("steps the golden image could run: what agents ran by hand in clones")
+        .help("anywhere", "I", "setup suggestions from agent sessions"),
     bind(&[Any(Char('K'))], "K", "upgrade", Main::Upgrade).help(
         "anywhere",
         "K",
@@ -687,8 +782,15 @@ pub fn hints(app: &App) -> Vec<Hint> {
     }
     let h = |a: Main| hint(MAIN, a);
     let mut v: Vec<Hint> = vec![];
+    if app.undo_offer().is_some() {
+        v.push(h(Main::Undo));
+    }
+    if app.golden_job().is_some() || app.background_build().is_some() {
+        v.push(h(Main::CancelRefresh));
+    }
     if app.current().is_some() && !app.has_golden() {
-        v.push(h(Main::Init));
+        let building = app.golden_job().is_some() || app.background_build().is_some();
+        v.push(h(if building { Main::Watch } else { Main::Init }));
     } else if !app.list.marks.is_empty() && app.rows() > 0 {
         v.extend([
             h(Main::Remove).label("remove marked"),
@@ -759,6 +861,14 @@ pub fn hints(app: &App) -> Vec<Hint> {
         h(Main::Doctor),
         h(Main::AddRepo),
     ]);
+    if app.current().is_some_and(|d| !d.trash.is_empty()) {
+        let at = v.len() - 4;
+        v.insert(at, h(Main::Trash));
+    }
+    if app.setup_report().is_some_and(|r| !r.suggestions.is_empty()) {
+        let at = v.len() - 2;
+        v.insert(at, h(Main::Suggest));
+    }
     v
 }
 

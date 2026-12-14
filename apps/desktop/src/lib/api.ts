@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "./bridge";
-import type { AppId, Layer, OpRequest, Step } from "./types";
+import type { AppId, Layer, Machine, OpRequest, Step } from "./types";
 
 /**
  * clove-core leaves a step's defaults out of its JSON (an empty `watch` or
@@ -13,6 +13,8 @@ export function normStep(s: Partial<Step> & { name: string }): Step {
 export const api = {
   repos: () => invoke("repos"),
   repoList: () => invoke("repo_list"),
+  /** Saves the order every surface lists repos in; repos left out keep theirs, after. */
+  setRepoOrder: (roots: string[]) => invoke("set_repo_order", { roots }),
   forgetCache: () => invoke("forget_cache"),
   status: (root: string) => invoke("repo_status", { root }).then((s) => ({ ...s, steps: s.steps.map(normStep) })),
   clones: (root: string, status: boolean) => invoke("clones", { root, status }),
@@ -25,10 +27,28 @@ export const api = {
   unmount: (root: string, name: string, force = false) => invoke("unmount_clone", { root, name, force }),
   rename: (root: string, name: string, newName: string, keepBranch: boolean, force: boolean) =>
     invoke("rename_clone", { root, name, newName, keepBranch, force }),
+  groups: (root: string) => invoke("clone_groups", { root }),
+  /** Files clones under `group`; null takes them out of theirs. */
+  setGroup: (root: string, clones: string[], group: string | null) => invoke("set_group", { root, clones, group }),
+  renameGroup: (root: string, name: string, newName: string) => invoke("rename_group", { root, name, newName }),
+  setGroupColor: (root: string, name: string, color: string) => invoke("set_group_color", { root, name, color }),
+  /** Dissolves a group; its clones stay. */
+  ungroup: (root: string, name: string) => invoke("ungroup", { root, name }),
   discover: (dir: string) => invoke("discover", { dir }),
   repoCandidates: () => invoke("repo_candidates"),
   initPreview: (dir: string) => invoke("init_preview", { dir }),
   installedApps: () => invoke("installed_apps"),
+  /** The app's own icon as a data URL, or null to keep the glyph. */
+  appIcon: (id: AppId) => invoke("app_icon", { id }),
+  machines: () => invoke("machines"),
+  /** Adds a machine, or saves the one named `previous` (renaming it). */
+  saveMachine: (previous: string | null, machine: Machine) => invoke("machine_save", { previous, machine }),
+  removeMachine: (name: string) => invoke("machine_remove", { name }),
+  /** Connects to a machine's clove (or reuses the connection): who answered. */
+  connectMachine: (name: string) => invoke("machine_connect", { name }),
+  /** Installs clove's latest release there over ssh. */
+  installClove: (name: string) => invoke("machine_install", { name }),
+  setActiveMachine: (machine: string | null) => invoke("set_active_machine", { machine }),
   openIn: (path: string, app: AppId) => invoke("open_in", { path, app }),
   copy: (text: string) => invoke("copy_text", { text }),
   resolveInTerminal: (root: string, name: string, terminal: AppId) =>
@@ -46,17 +66,38 @@ export const api = {
   serviceSet: (install: boolean) => invoke("service_set", { install }),
   agentsStatus: () => invoke("agents_status"),
   agentsSet: (install: boolean) => invoke("agents_set", { install }),
+  /** Refreshes an outdated agent setup after an upgrade; what changed, once. */
+  agentsUpdate: () => invoke("agents_update"),
   history: (limit: number) => invoke("history", { limit }),
+  trash: () => invoke("trash"),
+  /** `query` is a trash entry id or a clone name; `asName` restores under another name. */
+  restoreTrash: (root: string, query: string, asName: string | null = null) =>
+    invoke("trash_restore", { root, query, asName }),
+  purgeTrash: (root: string, id: string) => invoke("trash_purge", { root, id }),
+  emptyTrash: (root: string, olderThan: number | null = null) => invoke("trash_empty", { root, olderThan }),
+  /** What "Remove from clove" would delete, and which clones hold work. Mounts unmounted clones to look. */
+  deinitPlan: (root: string) => invoke("deinit_plan", { root }),
   stats: (limit: number) => invoke("stats", { limit }),
+  diskUsage: (root: string) => invoke("disk_usage", { root }),
+  diskUsageAll: () => invoke("disk_usage_all"),
+  /** `what`: a clone's name, `golden`, or `main` (the main checkout). */
+  diskUsageInside: (root: string, what: string) => invoke("disk_usage_inside", { root, what }),
   prs: (root: string) => invoke("prs", { root }),
   checkPrs: (root: string, force = false) => invoke("check_prs", { root, force }),
+  cancelRefresh: (root: string) => invoke("cancel_refresh", { root }),
+  refreshProgress: (root: string) => invoke("refresh_progress", { root }),
+  refreshLog: (root: string, lines = 200) => invoke("refresh_log", { root, lines }),
   branchCandidates: (root: string) => invoke("branch_candidates", { root }),
+  /** Emits `cleanup-progress` ({ root, progress }) while it asks GitHub and git. */
   cleanup: (root: string, apply: boolean) => invoke("cleanup", { root, apply }),
+  cleanupCached: (root: string) => invoke("cleanup_cached", { root }),
   cloneDiff: (root: string, name: string) => invoke("clone_diff", { root, name }),
   /** A file at `rev`, or as it is in the worktree when `rev` is null. */
   cloneFile: (root: string, name: string, rev: string | null, path: string) =>
     invoke("clone_file", { root, name, rev, path }),
   checkpoints: (root: string, name: string) => invoke("list_checkpoints", { root, name }),
+  /** `export` lines for every variable clove's commands get in the clone (`clove env`). */
+  cloneEnv: (root: string, name: string) => invoke("clone_env", { root, name }),
   /** Freezes a clone now; label null: cp-N. */
   checkpoint: (root: string, name: string, label: string | null = null) =>
     invoke("checkpoint_clone", { root, name, label }),
@@ -70,6 +111,10 @@ export const api = {
   sessionSources: () => invoke("session_sources"),
   /** Agent sessions linked to each clone of the repo (refreshes the index). */
   sessions: (root: string) => invoke("clone_sessions", { root }),
+  /** Setup steps learned from the agent sessions in the repo's clones (`clove suggest`). */
+  suggestions: (root: string) => invoke("setup_suggestions", { root }),
+  /** Adds one to the personal config for the repo; returns that file. */
+  applySuggestion: (root: string, name: string) => invoke("apply_suggestion", { root, name }),
   /** The `limit` lines of a conversation before `end` (the last ones when null). */
   conversation: (id: string, end: number | null, limit = 200) =>
     invoke("session_conversation", { id, end, limit, start: null }),

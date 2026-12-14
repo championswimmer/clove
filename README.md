@@ -11,6 +11,8 @@
 
 A ready git worktree in ~1s, with `node_modules`, the dev shell and every other ignored file already there.
 
+[clove.fast](https://clove.fast), with a video and the [docs](https://clove.fast/docs/).
+
 ```
 $ clove new feat/login
 + feat/login
@@ -30,35 +32,40 @@ $ clove new feat/login
 | Time to a usable checkout | ~70s | ~1s |
 | New disk per worktree | a few GB | ~6 MB |
 
+~1s is a cold clone, mount included. On macOS clove keeps one clone mounted ahead of time, so the next `clove new` skips the mount: 61 ms on the [benchmark](docs/benchmarks.md) repo.
+
+<a href="https://clove.fast"><img src="https://clove.fast/shots/app-repo.png" alt="The clove desktop app: a repo's golden image with its warm steps, and its clones with branch, changes, PR state and size" width="100%"></a>
+
+<a href="https://clove.fast"><img src="https://clove.fast/shots/tui-main.png" alt="The clove terminal UI: repos, clones with branch, changes and size, and the selected clone's details and timings" width="100%"></a>
+
+The desktop app and the terminal UI show the same things, and the CLI does it all too.
+
+<a href="https://clove.fast/#surfaces"><img src="https://clove.fast/casts/new.gif" alt="clove new feat/login in a terminal: the clone is ready in 18 ms, then npm test passes in it" width="100%"></a>
+
+<sub>Recorded on Linux (btrfs) with a small demo repo. On macOS, a cold clone of a big monorepo takes about a second.</sub>
+
+<details>
+<summary>More recordings: checkpoint and rewind, the trash, ls and ps</summary>
+
+<img src="https://clove.fast/casts/checkpoint.gif" alt="clove checkpoint, then rm -rf src in the clone, then clove rewind brings src back" width="100%">
+
+<img src="https://clove.fast/casts/trash.gif" alt="clove rm moves a clone to the trash, clove trash lists it, clove restore brings it back" width="100%">
+
+<img src="https://clove.fast/casts/ls.gif" alt="clove ls lists clones with branch, changes and size; clove ps shows the dev server running in one" width="100%">
+
+</details>
+
 ## Install
 
-The CLI and terminal UI, on macOS and Linux:
-
 ```
-brew install pierre-borckmans/tap/clove
-clove shell-init --install       # cd into new clones, completions (zsh, bash, fish)
-```
-
-The desktop app, on macOS and Linux, with a menu-bar popover (pulls in the `clove` CLI formula automatically; on Linux, the AppImage needs `libfuse2` or `APPIMAGE_EXTRACT_AND_RUN=1`, plus `btrfs-progs`):
-
-```
-brew install --cask pierre-borckmans/tap/clove-app
+brew install pierre-borckmans/tap/clove              # CLI and terminal UI, macOS and Linux
+brew install --cask pierre-borckmans/tap/clove-app   # desktop app with a menu-bar popover, macOS and Linux
+clove shell-init --install                           # cd into new clones, completions (zsh, bash, fish)
 ```
 
-Without Homebrew:
+## Quick start
 
-- **npm:** `npm i -g @pborck/clove`, or `npx @pborck/clove`. Same binaries as the releases; `clove upgrade` only handles Homebrew, so upgrade with npm.
-- **Linux desktop app (x86_64 and arm64):** a `.deb` and standalone `.AppImage` are on the [releases page](https://github.com/pierre-borckmans/clove/releases). It runs the CLI for the background service, so install the CLI separately too.
-
-  ```
-  sudo apt install ./clove-app-v<version>-x86_64.deb    # Debian, Ubuntu
-  chmod +x clove-app-v<version>-x86_64.AppImage         # anywhere else; needs libfuse2
-  ```
-
-- **Prebuilt CLI binaries** for macOS and Linux are on the [releases page](https://github.com/pierre-borckmans/clove/releases). The macOS ones are signed and notarized.
-- **From source:** `cargo install --git https://github.com/pierre-borckmans/clove clove-cli`
-
-Then, in a repository:
+In a repository:
 
 ```
 clove init                       # shows what it will set up, then builds the golden image (once)
@@ -66,6 +73,24 @@ clove new feat/login             # a ready worktree on that branch
 clove service install            # remount clones at login, keep golden images fresh
 clove agents install             # teach Claude Code, Codex, OpenCode and Pi to use clove (optional)
 ```
+
+<details>
+<summary><strong>Other ways to install</strong></summary>
+
+The desktop app on Linux (x86_64 and arm64) without Homebrew: a `.deb` and an AppImage are on the [releases page](https://github.com/pierre-borckmans/clove/releases). It runs the CLI for the background service, so install that too.
+
+```
+sudo apt install ./clove-app-v<version>-x86_64.deb    # Debian, Ubuntu
+chmod +x clove-app-v<version>-x86_64.AppImage         # anywhere else; needs libfuse2
+```
+
+Without Homebrew:
+
+- **npm:** `npm i -g @pborck/clove`, or `npx @pborck/clove`. Same binaries as the releases; `clove upgrade` only handles Homebrew, so upgrade with npm.
+- **Prebuilt binaries** for macOS and Linux are on the [releases page](https://github.com/pierre-borckmans/clove/releases). The macOS ones are signed and notarized.
+- **From source:** `cargo install --git https://github.com/pierre-borckmans/clove clove-cli`
+
+</details>
 
 <details>
 <summary><strong>Requirements</strong></summary>
@@ -78,7 +103,7 @@ clove agents install             # teach Claude Code, Codex, OpenCode and Pi to 
 
 #### Linux
 
-- `btrfs-progs` (`sudo apt install btrfs-progs`) and loop devices. The host disk can be any filesystem.
+- `btrfs-progs` (`sudo apt install btrfs-progs`, `sudo pacman -S btrfs-progs`), a kernel with btrfs and loop devices. The host disk can be any filesystem.
 - Kernel 6.7+ gives exact clone sizes (simple quotas). Older kernels use full qgroups, or report no sizes.
 - `clove init` offers to add one line to `/etc/fstab`, with sudo, once per repo:
 
@@ -90,6 +115,7 @@ clove agents install             # teach Claude Code, Codex, OpenCode and Pi to 
   - **With that fstab line:** as you, at `<repo>.clove`, from a desktop or over SSH.
   - **Without it, through udisks2** if installed: only from a desktop session, with clones under `/run/media/$USER/` (or `/media/$USER/`).
   - **`sudo -n`** as a last resort.
+- On WSL with Docker Desktop, run `clove config set clone_root '/mnt/wsl/clove/{repo}'` before `clove init`. Docker Desktop sees only mounts under `/mnt/wsl`, so elsewhere a container shows a clone as an empty folder. `/mnt/wsl` is cleared when WSL restarts, and clove makes the folder again on the next mount. `clove doctor` warns when the setting is missing.
 
 </details>
 
@@ -140,26 +166,76 @@ More in [internals](docs/internals.md).
 
 ## Features
 
-- **Any branch or PR, ready in ~1s.** `clove new feat/x`, `clove new pr:123`, or `-x claude` to start an agent in it. → [Commands](docs/commands.md)
-- **CLI, terminal UI and desktop app** (macOS and Linux), with the same features everywhere; every command takes `--json`. → [Interfaces](docs/commands.md#interfaces)
-- **Shell integration:** `cd` into new clones, completions, and each clone's environment loaded while you're in it. → [Shell integration](docs/commands.md#shell-integration)
-- **Checkpoints, rewind and fork:** freeze a clone mid-work in ~0.05s, put it back in ~1.5s, or fork it into new clones with its uncommitted state. → [Checkpoints](docs/design/checkpoints.md)
-- **Agent sessions, linked to their clone:** clove reads Claude Code, Codex, pi and Antigravity logs on your machine to show which sessions made or worked in each clone. Read one as a conversation, follow a live one, or resume it in a terminal. → [Agent sessions](docs/commands.md#agent-sessions)
-- **Sees what runs in a clone:** shells, dev servers, editors and agents, with their ports; `clove ps` lists them, and removing a clone stops them first. → [Processes](docs/commands.md#processes-using-a-clone)
-- **Renames clones:** `clove rename` moves the folder, the image and the branch when it was named after the clone. → [Renaming a clone](docs/commands.md#renaming-a-clone)
-- **Brings clones up to date:** `clove update` rebases onto the latest base and reruns only the setup steps that changed; conflicts stop cleanly, with `--continue` or `--abort`. → [Updating a clone](docs/commands.md#updating-a-clone)
-- **Works next to plain git worktrees:** lists them, removes them safely, or adopts them as clones. → [Plain git worktrees](docs/commands.md#plain-git-worktrees)
-- **Flags PRs that need attention:** failing checks, requested changes, open review threads and conflicts show on the clone in the TUI and the app, `clove prs` lists them with the agent session that owns each clone, and Claude Code and Pi are told on their next prompt or tool call. → [PRs that need attention](docs/commands.md#prs-that-need-attention)
-- **Cleans up after merged PRs,** squash merges included, by hand or automatically, with a history to get any branch back. → [Cleaning up](docs/cleanup.md)
-- **Built for coding agents:** one command teaches Claude Code, Codex, OpenCode and Pi to use clones. Claude Code and OpenCode use clones for native worktrees in repos clove manages. OpenCode and Pi also get `clove_new`, `clove_list` and `clove_remove` tools. → [Coding agents](docs/agents.md)
-- **Stays fresh on its own:** incremental refreshes, only when a step's inputs change on the base. → [Staying fresh](docs/freshness.md)
-- **Detects your toolchain:** mise, direnv + nix, pnpm, bun, yarn, npm, deno, uv, Poetry, PDM, Bundler, Composer, Go, Gradle, Maven, .NET, Dart/Flutter, Mix, SwiftPM, CocoaPods, Zig and cargo, plus your own steps and local files like `.env`. → [Configuration](docs/configuration.md)
+#### Clones
 
-Also: [limits](docs/limits.md) and [internals](docs/internals.md) (how clones are stored on macOS and Linux).
+- **Any branch or PR, ready in ~1s:** `clove new feat/x`, `clove new pr:123`, or `-x claude` to start an agent in it. → [Commands](docs/commands.md)
+- **Checkpoints, rewind and fork:** freeze a clone in ~0.05s, put it back in ~1.5s, or fork it with its uncommitted state. → [Checkpoints](docs/design/checkpoints.md)
+- **Each clone knows who it is:** `CLOVE_ID`, `CLOVE_BRANCH` and a `CLOVE_PORT_OFFSET` of its own keep dev servers and `docker compose` projects apart; `teardown` cleans up on removal. → [Clone identity](docs/configuration.md#clone-identity-and-teardown)
+- **Updates and renames:** `clove update` rebases and reruns only the changed steps; `clove rename` moves folder, image and branch. → [Updating](docs/commands.md#updating-a-clone), [renaming](docs/commands.md#renaming-a-clone)
+- **Groups:** file clones under a name (`clove group feat-a feat-b billing`, `clove new --group billing`) and the list and the map show them together. clove suggests groups from branch names, and never applies them by itself. → [Groups](docs/commands.md#groups)
+- **At a path a tool picks:** `clove new feat/x --path <dir>` makes the clone at `<dir>`, a real worktree there, and a rerun succeeds, so tools that choose each worktree's place (like T3 Code) can use clones. macOS. → [A clone at a path](docs/commands.md#a-clone-at-a-path-you-choose), [T3 Code](docs/agents.md#t3-code)
+- **Next to plain git worktrees:** lists them, removes them safely, or adopts them as clones. → [Plain git worktrees](docs/commands.md#plain-git-worktrees)
+
+#### Coding agents
+
+- **One command sets up Claude Code, Codex, OpenCode and Pi** to use clones, native worktrees included, and keeps that setup current across upgrades. → [Coding agents](docs/agents.md)
+- **Agent sessions linked to their clone:** read one as a conversation, follow a live one, or resume it. → [Agent sessions](docs/commands.md#agent-sessions)
+- **PRs that need attention:** failing checks, requested changes and conflicts show on the clone, and the agent that owns it hears about them, and about the merge. → [PRs](docs/commands.md#prs-that-need-attention)
+- **Sees what runs in a clone:** shells, dev servers, editors and agents, with their ports; removing a clone stops them first. → [Processes](docs/commands.md#processes-using-a-clone)
+
+#### Cleanup
+
+- **Cleans up after merged PRs,** squash merges included, by hand or on its own, with a history to get any branch back. → [Cleaning up](docs/cleanup.md)
+- **Closes PRs you give up on:** `clove close` closes the PR on GitHub, trashes the clone, and deletes its branch here and on the remote, unless someone pushed to it since. → [Closing a PR](docs/commands.md#closing-a-pr)
+- **Removed clones go to a trash** for a day; `clove restore` brings one back with its uncommitted files and checkpoints. → [The trash](docs/cleanup.md#the-trash)
+- **Leaving is one command:** `clove deinit --all` removes every clone, the trash and the golden image, and refuses while a clone holds unsaved or unpushed work. The checkout and its branches stay. → [Stop using clove](docs/commands.md#stop-using-clove-on-a-repo)
+- **Disk usage that counts shared blocks once:** `clove du` splits a repo's disk into the golden image, each clone's own bytes, checkpoints, the spare and the trash, says what removing each frees, and shows what a clone holds by folder. → [Disk usage](docs/disk-usage.md)
+
+#### Setup
+
+- **Detects your toolchain:** mise, direnv + nix, pnpm, bun, yarn, npm, deno, uv, Poetry, PDM, Bundler, Composer, Go, Gradle, Maven, .NET, Dart/Flutter, Mix, SwiftPM, CocoaPods, Zig and cargo, in nested projects at any depth (workspace members are left to their workspace), plus your own steps, which can replace a detected one by name, and files like `.env`. → [Configuration](docs/configuration.md)
+- **Stays fresh on its own:** refreshes only when a step's inputs change on the base; a running refresh shows its steps live everywhere (`clove refresh --follow` attaches to one) and can be cancelled. → [Staying fresh](docs/freshness.md)
+- **Learns the steps you're missing:** `clove suggest` finds the installs, builds and codegen agents kept running by hand in fresh clones, and turns them into `[[add_step]]` entries with their evidence. → [Setup suggestions](docs/suggestions.md)
+- **CLI, terminal UI and desktop app** with the same features, `--json` on every command, and a shell integration that loads each clone's environment. → [Interfaces](docs/commands.md#interfaces), [shell integration](docs/commands.md#shell-integration)
+- **Clones on another computer:** the app, `clove on lab ls` and the terminal UI drive clove on a Linux box or another Mac over ssh; `clove machines install` sets clove up there. → [Other machines](docs/machines.md)
+- **Repos in your order:** drag them in the app's sidebar, press `(` `)` in the terminal UI, or run `clove repos move web 1`. All three list them the same way. → [Interfaces](docs/commands.md#interfaces)
+
+Also: [limits](docs/limits.md), [internals](docs/internals.md), and every command, flag and setting generated from the code: [commands reference](docs/reference/commands.md), [configuration reference](docs/reference/configuration.md).
+
+## FAQ
+
+#### How do I run several Claude Code or Codex agents in parallel on one repo?
+
+> Give each agent its own clone. `clove new feat/x -x claude` makes one and starts Claude Code in it. After `clove agents install`, `claude --worktree` and Claude Code's subagent worktrees become clones on their own, and Codex, OpenCode and Pi get instructions to use clones. Clones are isolated: one agent's installs, builds and edits don't touch the others. → [Coding agents](docs/agents.md)
+
+#### Why not plain `git worktree add`?
+
+> It checks out the tracked files and nothing else, so every new worktree reinstalls `node_modules`, rebuilds its dev shell and needs its `.env` again. On a ~35k-file monorepo that is ~70s and a few GB per worktree. clove clones a golden image where that work is already done: ~1s and ~6 MB. On the [benchmark](docs/benchmarks.md) repo, `clove new` takes 926 ms, or 61 ms when a spare clone is mounted ahead of time.
+
+#### Does it work with pnpm, uv, cargo and monorepos?
+
+> Yes. clove detects pnpm, bun, yarn, npm, uv, Poetry, cargo and more in each directory, including nested projects with their own lockfile, and warms them in the golden image. Python virtualenvs and cargo's `target/` record the absolute path they were built at, so those rebuild in a clone. → [Configuration](docs/configuration.md), [limits](docs/limits.md)
+
+#### Does it run on macOS and Linux?
+
+> Both. On macOS it uses APFS disk images; on Linux, btrfs in a loop-mounted image file, so the host disk can be any filesystem. The CLI, the terminal UI and the desktop app run on both. Requirements are under [Quick start](#quick-start).
+
+#### How is it different from other worktree tools?
+
+> Most copy ignored files one by one or run a setup script per worktree, so the time grows with the repo. clove copies one disk image (macOS) or snapshots one subvolume (Linux), so a clone costs the same whatever the file count. The tools it builds on and sits next to are listed in [prior art](#prior-art).
 
 ## Prior art
 
-clove puts together ideas that already exist, and git and the file system do most of the work. Projects nearby:
+clove puts together ideas that already exist, and git and the file system do most of the work. The closest projects:
+
+- [Grove](https://github.com/chrisbanes/grove): a "golden copy" with warm build state, cloned with `cp -c -R`, and an experimental macOS backend on a sparsebundle disk image. Workspaces are full clones, not worktrees; Linux is planned.
+- [rift](https://github.com/anomalyco/rift): workspaces for agents by `clonefile`, btrfs snapshots or reflinks (XFS too). Copies your current working state, uncommitted changes included; OpenCode can use it as its worktree backend.
+- [worktrunk](https://github.com/max-sixty/worktrunk): worktrees for parallel agents, with hooks and `copy-ignored`, which reflinks ignored files one by one. Works on any file system; time grows with file count.
+
+What clove adds is the combination. The golden image is one disk image (macOS) or subvolume (Linux), so a clone costs the same whatever the file count. Every clone is a regular git worktree with dependencies already installed. The image stays fresh by rerunning only the steps whose inputs changed, and the agent tooling (worktree hooks, session links, `clove ps`, checkpoints) sits around it.
+
+<details>
+<summary><strong>Everything else nearby</strong></summary>
 
 **git**
 - [`git worktree`](https://git-scm.com/docs/git-worktree): many checkouts of one repository. Every clone is one. [`clone --reference`/`--shared`](https://git-scm.com/docs/git-clone) and [sparse checkout](https://git-scm.com/docs/git-sparse-checkout) save space too, but none of them bring ignored files.
@@ -169,14 +245,14 @@ clove puts together ideas that already exist, and git and the file system do mos
 - [ZFS clones](https://openzfs.github.io/openzfs-docs/man/master/8/zfs-clone.8.html), [overlayfs](https://docs.kernel.org/filesystems/overlayfs.html) and [Docker image layers](https://docs.docker.com/engine/storage/drivers/) share a base under a writable layer, the same idea. clove doesn't use them.
 
 **Worktree managers that copy or set up**
-- [worktrunk](https://github.com/max-sixty/worktrunk): worktrees for parallel agents, with hooks and `copy-ignored`, which reflinks ignored files one by one. Works on any file system; time grows with file count.
 - [gwq](https://github.com/d-kuro/gwq), [wtp](https://github.com/satococoa/wtp), [git-worktree-runner](https://github.com/coderabbitai/git-worktree-runner): copy or symlink listed files and run setup commands after create. Plain shell and files, nothing to mount.
 - [git-sprout](https://github.com/alltuner/git-sprout): a drop-in `git worktree add` that clones unmodified tracked files. No ignored files.
+- [git-twig](https://github.com/leostera/git-twig): also a drop-in `git worktree add` that reflinks tracked files, on APFS, XFS, btrfs and Windows ReFS, and falls back to a plain worktree where it can't. No ignored files.
+- [lane](https://github.com/lukeed/lane): reflinks ignored files into each worktree one by one, and keeps notes anchored to code that are flagged when it changes.
 
 **Copy-on-write workspaces**
-- [Grove](https://github.com/chrisbanes/grove) is the closest: a "golden copy" with warm build state, cloned with `cp -c -R`, and an experimental macOS backend on a sparsebundle disk image. Workspaces are full clones, not worktrees; Linux is planned.
-- [rift](https://github.com/anomalyco/rift): workspaces for agents by `clonefile`, btrfs snapshots or reflinks (XFS too). Copies your current working state, uncommitted changes included; OpenCode can use it as its worktree backend.
 - [cow](https://github.com/joeinnes/cow): one `clonefile(2)` of the whole repo, `node_modules` included. Nothing to keep fresh.
+- [ovnfs](https://github.com/stencil-hq/ovnfs): a daemon that serves copy-on-write views of any folder over FUSE, NFS or SMB, without root or a special file system. `node_modules` and build output are read from the original folder, and builds go through the mount.
 
 **Parallel coding agents**
 - [Claude Code `--worktree`](https://code.claude.com/docs/en/worktrees) and the [Codex app](https://learn.chatgpt.com/docs/environments/git-worktrees): a worktree per session, `.worktreeinclude` to copy ignored files, setup left to you or a script. Claude Code's `WorktreeCreate` hook is how clove plugs in.
@@ -187,26 +263,16 @@ clove puts together ideas that already exist, and git and the file system do mos
 - [nix-direnv](https://github.com/nix-community/nix-direnv), [devenv](https://devenv.sh/) and [mise](https://mise.jdx.dev/) cache shells and tools per machine; [pnpm's store](https://pnpm.io/motivation) keeps one copy of each package but still writes every `node_modules` file.
 - [Codespaces prebuilds](https://docs.github.com/en/codespaces/prebuilding-your-codespaces/about-github-codespaces-prebuilds), [prebuilt dev containers](https://containers.dev/implementors/reference/) and [CI caches](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching) warm things ahead of time, in the cloud.
 
-What clove adds is the combination. The golden image is one disk image (macOS) or subvolume (Linux), so a clone costs the same whatever the file count. Every clone is a regular git worktree with dependencies already installed. The image stays fresh by rerunning only the steps whose inputs changed, and the agent tooling (worktree hooks, session links, `clove ps`, checkpoints) sits around it.
+</details>
 
 ## Develop
 
 ```
-cargo test --workspace           # unit tests + an end-to-end run on real disk images (macOS)
-scripts/smoke.zsh                # the CLI through the zsh integration, on a throwaway repo
-cargo run --release -p clove-core --example bench_new   # time clove new + rm, step by step
-CLOVE_E2E=1 cargo test -p clove-cli --test e2e   # the CLI end to end, one test per scenario
+cargo test --workspace                           # unit tests + an end-to-end run on real disk images (macOS)
+CLOVE_E2E=1 cargo test -p clove-cli --test e2e   # the CLI end to end, one YAML scenario per test
+scripts/smoke.zsh                                # the CLI through the zsh integration, on a throwaway repo
 ```
 
-Benchmarks and today's numbers: [docs/benchmarks.md](docs/benchmarks.md).
-
-The CLI scenarios are YAML files in `crates/clove-cli/tests/e2e`. Each runs
-the real binary in its own temp HOME and unmounts what it made. CI runs them
-on macOS and on Linux with btrfs. The format is in
-[their README](crates/clove-cli/tests/e2e/README.md).
-
-Rules for changes, for people and coding agents: [AGENTS.md](AGENTS.md). Building each part, code style, and adding a toolchain, agent, app or backend: [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Releasing and signing: [RELEASING.md](RELEASING.md).
+Rules for changes, for people and coding agents: [AGENTS.md](AGENTS.md). Building each part, tests, code style, and adding a toolchain, agent, app or backend: [CONTRIBUTING.md](CONTRIBUTING.md). Benchmarks: [docs/benchmarks.md](docs/benchmarks.md), charted on [clove.fast/benchmarks](https://clove.fast/benchmarks/). Releasing: [RELEASING.md](RELEASING.md).
 
 MIT licensed.

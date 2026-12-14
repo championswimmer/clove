@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=Martian+Mono:wght@400..700&display=block"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #0d110f;
+        color: #e9eee8;
+        font-family: "IBM Plex Sans", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .bg {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(circle at 8% 0%, rgba(47, 107, 76, 0.55), transparent 55%),
+          radial-gradient(circle at 100% 100%, rgba(227, 201, 94, 0.1), transparent 45%),
+          radial-gradient(circle at 60% 30%, rgba(124, 196, 155, 0.08), transparent 40%);
+      }
+      .dots {
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(233, 238, 232, 0.07) 1px, transparent 1px);
+        background-size: 34px 34px;
+        mask-image: radial-gradient(ellipse at 40% 40%, black 30%, transparent 85%);
+      }
+      main {
+        position: relative;
+        padding: 64px 72px;
+        height: 100%;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-size: 44px;
+        letter-spacing: -0.01em;
+      }
+      .kicker {
+        margin: 44px 0 0;
+        font-family: "Martian Mono", monospace;
+        font-size: 17px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8d978f;
+      }
+      h1 {
+        margin: 18px 0 0;
+        font-weight: 400;
+        font-size: 92px;
+        line-height: 0.98;
+        letter-spacing: -0.03em;
+      }
+      h1 i {
+        color: #7cc49b;
+      }
+      .term {
+        margin-top: auto;
+        width: 1056px;
+        box-sizing: border-box;
+        background: rgba(11, 16, 13, 0.92);
+        border: 1px solid rgba(228, 234, 227, 0.12);
+        border-radius: 14px;
+        padding: 20px 26px;
+        font-family: "Martian Mono", monospace;
+        font-size: 19px;
+        line-height: 1.7;
+        color: #bcc6bf;
+      }
+      .dim {
+        color: #5f6a63;
+      }
+      .cmd {
+        color: #7cc49b;
+      }
+      .ok {
+        color: #e3c95e;
+      }
+      .top {
+        position: absolute;
+        right: 72px;
+        top: 78px;
+        font-family: "Martian Mono", monospace;
+        font-size: 20px;
+        color: #e9eee8;
+      }
+      .t {
+        float: right;
+        color: #5f6a63;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg"></div>
+    <div class="dots"></div>
+    <main>
+      <div class="brand">
+        <svg width="54" height="54" viewBox="0 0 100 100" style="overflow: visible">
+          <path d="M73.04 29.26 A31 31 0 1 0 73.04 70.74" fill="none" stroke="#e9eee8" stroke-width="19" stroke-linecap="round" />
+          <path d="M50 8 C62 28 74 52 70 76 C68 90 32 90 30 76 C26 52 38 28 50 8Z" transform="translate(53 51) rotate(16) scale(0.33) translate(-50 -49)" fill="#7cc49b" />
+        </svg>
+        clove
+      </div>
+      <p class="kicker">copy-on-write git worktrees · for parallel coding agents</p>
+      <h1>Worktrees,<br /><i>ready in a second.</i></h1>
+      <div class="term">
+        <div class="dim">$ git worktree add ../login feat/login && pnpm install<span class="t">~70s</span></div>
+        <div><span class="dim">$</span> <span class="cmd">clove new</span> feat/login<span class="t ok">~1s</span></div>
+        <div><span class="ok">●</span> ready · node_modules, dev shell and .env already there</div>
+      </div>
+      <div class="top">clove.fast</div>
+    </main>
+  </body>
+</html>

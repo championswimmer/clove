@@ -24,7 +24,7 @@ export class CloveError extends Error {
 export function toCmdError(e: unknown): CmdError {
   if (e instanceof CloveError) return { kind: e.kind, message: e.message, users: e.users };
   if (e && typeof e === "object" && "message" in e && typeof e.message === "string") {
-    const kind = "kind" in e && (e.kind === "busy" || e.kind === "in_use") ? e.kind : null;
+    const kind = "kind" in e && (e.kind === "busy" || e.kind === "in_use" || e.kind === "cancelled") ? e.kind : null;
     const users = "users" in e && Array.isArray(e.users) ? e.users.map(String) : [];
     return { kind, message: e.message, users };
   }

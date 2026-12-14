@@ -705,14 +705,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         _ if phase == Phase::App => false,
         Some(dir) => {
             crate::events::timed(r, &mut timings, "update tap", || {
-                stream(
-                    r,
-                    "update tap",
-                    Command::new(crate::git::bin())
-                        .arg("-C")
-                        .arg(dir)
-                        .args(["pull", "--ff-only"]),
-                )
+                stream(r, "update tap", crate::git::cmd(dir).args(["pull", "--ff-only"]))
             })?;
             false
         }
@@ -751,6 +744,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
             .status()
             .is_ok_and(|s| s.success());
     let mut app_ready = None;
+    let mut app_open = false;
     if cask && phase == Phase::Cli {
         app_ready = cask_update(&mut brew_cmd(&["info", "--cask", "--json=v2", CASK]));
     } else if cask {
@@ -758,6 +752,7 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
             bail!("the app didn't quit, so it wasn't upgraded: quit it and run clove upgrade");
         }
         if app_quit.is_none() && app_running() {
+            app_open = true;
             r.event(Event::Skip {
                 step: "upgrade app".into(),
                 reason: "the app is open: update it from its menu (Check for Updates…)".into(),
@@ -770,9 +765,10 @@ fn upgrade_inner(r: &dyn Reporter, app_quit: Option<bool>, phase: Phase) -> Resu
         }
     }
     // The formula lands minutes after a release, the cask only once the app
-    // artifacts are built and notarized: say so rather than claim it's up to date.
-    // A newer app already in the tap isn't pending: the app quits for it.
-    let app_pending = (cask && app_ready.is_none())
+    // artifacts are built (and, on macOS, notarized): say so rather than claim
+    // it's up to date. A newer app already in the tap isn't pending: the app
+    // quits for it, or, left open, was skipped.
+    let app_pending = (cask && app_ready.is_none() && !app_open)
         .then(|| {
             let have = crate::util::run(&mut brew_cmd(&["list", "--cask", "--versions", CASK])).ok()?;
             let have = have.split_whitespace().nth(1)?.to_string();

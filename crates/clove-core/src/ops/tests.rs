@@ -1,6 +1,7 @@
 use super::*;
 use crate::events::Silent;
 use crate::repo::{CloneMeta, Clove, write_json};
+use crate::util::FileLock;
 
 /// A repo with state in a temp dir and no golden image, so nothing mounts.
 fn scratch() -> (tempfile::TempDir, Clove) {
@@ -35,6 +36,8 @@ fn unmounted_clone(c: &Clove, name: &str, registered: bool) {
         setup_commit: None,
         forked_from: None,
         past: vec![],
+        made_by: vec![],
+        group: None,
     };
     write_json(&c.clone_dir(name).join("meta.json"), &meta).unwrap();
 }
@@ -173,4 +176,79 @@ fn abort_clone_by_request_only_rolls_back_its_own_reservation() {
         assert!(c.clone_admin(name).is_dir());
         assert!(c.clone_mount(name).is_dir());
     }
+}
+
+/// Runs `f` on another thread; panics if it takes longer than `secs`.
+fn within<T: Send + 'static>(secs: u64, f: impl FnOnce() -> T + Send + 'static) -> T {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(secs))
+        .expect("blocked on a lock")
+}
+
+#[test]
+fn gc_lists_without_the_repo_lock() {
+    let (t, c) = scratch();
+    std::fs::create_dir_all(c.state.join("clones/ghost")).unwrap();
+    let held = c.lock().unwrap();
+    let root = t.path().to_path_buf();
+    let plan = within(10, move || {
+        let mut c = Clove::open(&root).unwrap();
+        c.state = root.join("state");
+        c.config.clone_root = root.join("mounts");
+        c.gc(false).unwrap()
+    });
+    assert!(
+        plan.iter().any(|a| a == "remove half-created clone ghost"),
+        "{plan:?}"
+    );
+    drop(held);
+    assert!(c.state.join("clones/ghost").exists(), "a listing removes nothing");
+}
+
+#[test]
+fn gc_leaves_the_generation_a_refresh_is_building() {
+    let (_t, c) = scratch();
+    for g in [1, 2, 3] {
+        std::fs::create_dir_all(c.golden_gen_dir(g)).unwrap();
+    }
+    c.set_current_generation(2).unwrap();
+    let refresh = FileLock::acquire(&c.state.join("refresh.lock")).unwrap();
+    let plan = c.gc(true).unwrap();
+    assert_eq!(plan, vec!["remove old golden gen-1".to_string()]);
+    assert!(c.golden_gen_dir(3).exists(), "the refresh's build");
+    assert!(!c.golden_gen_dir(1).exists());
+    // The refresh died: its build is a leftover.
+    drop(refresh);
+    assert_eq!(c.gc(false).unwrap(), vec!["remove old golden gen-3".to_string()]);
+    c.gc(true).unwrap();
+    assert!(!c.golden_gen_dir(3).exists());
+    assert!(c.golden_gen_dir(2).exists());
+}
+
+#[test]
+fn a_lock_wait_names_the_holder() {
+    let (_t, c) = scratch();
+    let held = c.lock().unwrap();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        drop(held);
+    });
+    let s = seen.clone();
+    let r = move |e: crate::events::Event| s.lock().unwrap().push(e);
+    let _lock = c.lock_reporting(&r).unwrap();
+    release.join().unwrap();
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(is_lock_wait(&seen[0]));
+    let crate::events::Event::Info { message } = &seen[0] else {
+        unreachable!()
+    };
+    assert!(
+        message.contains(&format!("(pid {})", std::process::id())),
+        "{message}"
+    );
 }

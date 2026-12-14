@@ -70,6 +70,9 @@ export function PickBox({
   );
 }
 
+/** The drag payload of clone rows: their names, as JSON. */
+export const CLONES_MIME = "application/x-clove-clones";
+
 export function CloneRow({
   clone: c,
   root,
@@ -84,6 +87,8 @@ export function CloneRow({
   procs,
   onPick,
   onSelect,
+  dragNames,
+  apart,
 }: {
   clone: CloneInfo;
   root: string;
@@ -101,6 +106,10 @@ export function CloneRow({
   procs?: CloneProcess[];
   onPick: (range: boolean) => void;
   onSelect: (e: MouseEvent) => void;
+  /** What dragging it carries to a group's section: it, or every picked clone. */
+  dragNames?: string[];
+  /** A fork filed apart from the section it lists in (its parent's): its own group. */
+  apart?: { group: string | null; color?: string };
 }) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const actions = useCloneActions(root, c);
@@ -122,6 +131,12 @@ export function CloneRow({
         setMenuAt({ x: e.clientX, y: e.clientY });
       }}
       onDoubleClick={() => act("open-editor")?.run()}
+      draggable={!!dragNames}
+      onDragStart={(e) => {
+        if (!dragNames) return;
+        e.dataTransfer.setData(CLONES_MIME, JSON.stringify(dragNames));
+        e.dataTransfer.effectAllowed = "move";
+      }}
       className={cn(
         "group grid h-[52px] items-center gap-x-4 border-b px-4 transition-colors last:border-b-0",
         COLS,
@@ -165,6 +180,23 @@ export function CloneRow({
             {tree && tree.forks > 0 && (
               <span className="shrink-0 text-[11.5px] text-faint">
                 +{tree.forks} fork{tree.forks === 1 ? "" : "s"}
+              </span>
+            )}
+            {apart && (
+              <span
+                title={
+                  apart.group
+                    ? `Filed in ${apart.group}; listed under its parent`
+                    : "In no group; listed under its parent"
+                }
+                className="flex shrink-0 items-center gap-1 text-[11.5px] text-muted-foreground"
+              >
+                {apart.group ? (
+                  <span className="size-2 rounded-full" style={{ background: apart.color }} />
+                ) : (
+                  <span className="size-2 rounded-full border border-muted-foreground/60" />
+                )}
+                {apart.group ?? "no group"}
               </span>
             )}
             {c.operation && (

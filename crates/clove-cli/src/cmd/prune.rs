@@ -10,11 +10,14 @@ use clove_core::{Clove, Silent, Verdict};
 
 pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
     let c = ctx.repo()?;
+    let line = LiveLine::new("looking at clones");
+    let checks = c.all_merge_checks_with(true, &|p| line.set(p.describe()));
+    drop(line);
     let clove_core::Checks {
         clones: checks,
         worktrees,
         warning,
-    } = c.all_merge_checks(true)?;
+    } = checks?;
     let go: Vec<&clove_core::MergeCheck> = checks.iter().filter(|m| m.verdict == Verdict::Prune).collect();
     let go_wt: Vec<&clove_core::WorktreeCheck> =
         worktrees.iter().filter(|m| m.verdict == Verdict::Prune).collect();
@@ -34,7 +37,11 @@ pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
                 styled(BOLD, m.clone.clone()),
                 styled(MAGENTA, m.branch.clone().unwrap_or_else(|| "(detached)".into())),
                 why,
-                cell(clove_core::util::human_bytes(m.own_bytes)),
+                // Only what could go is measured.
+                match m.verdict {
+                    Verdict::Keep => cell(String::new()),
+                    _ => cell(clove_core::util::human_bytes(m.own_bytes)),
+                },
             ]);
         }
         if !checks.is_empty() {
@@ -98,10 +105,9 @@ pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
     if confirmed {
         // The shell's cwd keeps a volume busy: leave first, then prune again.
         let cwd = std::env::current_dir().ok();
-        let inside = go.iter().any(|m| {
-            cwd.as_ref()
-                .is_some_and(|d| d.starts_with(c.clone_mount(&m.clone)))
-        });
+        let inside = go
+            .iter()
+            .any(|m| cwd.as_ref().is_some_and(|d| d.starts_with(c.mount_of(&m.clone))));
         if inside {
             if shell::request_cd_then(&c.root, &["prune".to_string(), "--apply".to_string()]) {
                 eprintln!("{}", paint(DIM, "pruning after leaving this clone"));
@@ -116,7 +122,12 @@ pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
             let opts = clove_core::prune::prune_options(clove_core::history::By::Prune, &m.reason);
             match c.remove(&m.clone, &opts, ctx.reporter()) {
                 Ok(()) => removed.push(m.clone.clone()),
-                Err(e) => eprintln!("{} kept {}: {e:#}", paint(YELLOW, "!"), m.clone),
+                Err(e) => eprintln!(
+                    "{} kept {}: {}",
+                    paint(YELLOW, "!"),
+                    m.clone,
+                    kept_why(&m.clone, &e)
+                ),
             }
         }
         for m in &go_wt {
@@ -151,6 +162,19 @@ pub fn prune(ctx: &Ctx, a: &PruneArgs) -> Result<()> {
         });
     }
     Ok(())
+}
+
+/// Why a merged clone stayed: who holds it and how to remove it anyway, or the error.
+fn kept_why(clone: &str, e: &anyhow::Error) -> String {
+    match clove_core::Refusal::of(e) {
+        Some(r @ clove_core::Refusal::Busy { .. }) => {
+            format!(
+                "{}; close it, or pass --force: clove rm --force {clone}",
+                r.reason()
+            )
+        }
+        _ => clove_core::user_message(e),
+    }
 }
 
 fn verdict_cells(v: Verdict, reason: &str) -> ((String, usize), (String, usize)) {
@@ -202,6 +226,7 @@ pub fn log(ctx: &Ctx, a: &LogArgs) -> Result<()> {
                 removed: e,
                 repo,
                 restore: e.restore(),
+                restore_clone: restore_clone(&repos, repo, e),
             })
             .collect();
         return output::emit(&v);
@@ -211,7 +236,7 @@ pub fn log(ctx: &Ctx, a: &LogArgs) -> Result<()> {
         return Ok(());
     }
     let now = clove_core::util::now_unix();
-    let mut head = vec!["WHEN", "WHAT", "NAME", "BRANCH", "WHY", "BRANCH BACK"];
+    let mut head = vec!["WHEN", "WHAT", "NAME", "BRANCH", "WHY", "GET IT BACK"];
     if a.all_repos {
         head.insert(2, "REPO");
     }
@@ -231,16 +256,19 @@ pub fn log(ctx: &Ctx, a: &LogArgs) -> Result<()> {
             styled(BOLD, name),
             styled(MAGENTA, e.branch.clone().unwrap_or_else(|| "(detached)".into())),
             cell(e.reason.clone().unwrap_or_default()),
-            styled(
-                DIM,
-                e.restore().unwrap_or_else(|| {
-                    if e.branch_deleted || e.branch.is_none() {
-                        String::new()
-                    } else {
-                        "kept".into()
-                    }
-                }),
-            ),
+            match restore_clone(&repos, repo, e) {
+                Some(cmd) => styled(GREEN, cmd),
+                None => styled(
+                    DIM,
+                    e.restore().unwrap_or_else(|| {
+                        if e.branch_deleted || e.branch.is_none() {
+                            String::new()
+                        } else {
+                            "branch kept".into()
+                        }
+                    }),
+                ),
+            },
         ];
         if a.all_repos {
             row.insert(2, cell(repo.clone()));
@@ -249,6 +277,26 @@ pub fn log(ctx: &Ctx, a: &LogArgs) -> Result<()> {
     }
     t.print();
     Ok(())
+}
+
+/// `clove restore <name>` while the clone is still in the trash: by name
+/// for its newest entry, else by entry id.
+fn restore_clone(repos: &[Clove], repo: &str, e: &clove_core::history::Removed) -> Option<String> {
+    let id = e.trash.as_deref()?;
+    let c = repos.iter().find(|c| c.name == repo)?;
+    if !c.in_trash(id) {
+        return None;
+    }
+    let newest = c.find_trashed(&e.name).is_ok_and(|t| t.id == id);
+    let mut cmd = format!("clove restore {}", if newest { &e.name } else { id });
+    if repos.len() > 1 {
+        cmd = format!(
+            "clove -C {} restore {}",
+            tilde(&c.root),
+            &cmd["clove restore ".len()..]
+        );
+    }
+    Some(cmd)
 }
 
 pub fn watch_prs(ctx: &Ctx, a: &WatchPrsArgs) -> Result<()> {

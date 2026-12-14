@@ -1,0 +1,35 @@
+about: doctor names a step's tool that isn't on PATH and an unknown tool id; --json gives every check as name, level, detail, fix.
+fixture: basic
+env:
+  PATH: ${tmp}/bin:/usr/bin:/bin:/usr/sbin:/sbin
+steps:
+  - run: clove init --yes --json
+  - run: clove doctor --json
+    expect:
+      json: [{ name: git, level: ok, detail: "*" }, { name: steps, level: ok, detail: "deps (from config)" }, { name: golden, level: ok }]
+      not_json: [{ level: fail }]
+
+  - sh: |
+      cat >> .clove.toml <<'TOML'
+      [[step]]
+      name = "build"
+      tool = "zig"
+      warm = "true"
+      [[step]]
+      name = "odd"
+      tool = "nope"
+      warm = "true"
+      TOML
+  - run: clove doctor --json
+    expect:
+      json:
+        - { name: steps, detail: "deps, build, odd (from config)" }
+        - { name: tool zig, level: warn, detail: step build needs zig on PATH, fix: null }
+        - { name: step odd, level: warn, detail: "~unknown tool \"nope\"", fix: "~use one of" }
+  - name: in a terminal-less run it prints the same, and passes on warnings
+    run: clove doctor
+    expect: { stdout: [tool zig, step build needs zig on PATH] }
+
+  - sh: printf '#!/bin/sh\n' > ${tmp}/bin/zig && chmod +x ${tmp}/bin/zig
+  - run: clove doctor --json
+    expect: { not_json: [{ name: tool zig }], json: [{ name: step odd }] }

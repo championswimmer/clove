@@ -1,23 +1,30 @@
 import { Link, useParams, useRouterState } from "@tanstack/react-router";
-import { Activity, BrushCleaning, History, Loader, Plus, Settings, Settings2, Stethoscope } from "lucide-react";
-import type { ReactNode } from "react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  BrushCleaning,
+  GripVertical,
+  HardDrive,
+  History,
+  Loader,
+  Plus,
+  Settings,
+  Stethoscope,
+  Trash2,
+  Unplug,
+} from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { bytes } from "@/lib/format";
 import { useOps } from "@/lib/ops";
 import { MOD } from "@/lib/platform";
-import { APP_LABELS, EDITORS, setPrefs, TERMINALS, usePrefs } from "@/lib/prefs";
-import { useHistory, useInstalledApps, useRepoList, useRepos, useService } from "@/lib/queries";
+import { useHistory, useRepoList, useRepos, useService, useSetRepoOrder, useTrash } from "@/lib/queries";
+import { dropIndex, moveItem, shiftFor } from "@/lib/repo-order";
+import { totalBytes } from "@/lib/trash";
 import type { RepoRef, RepoSummary } from "@/lib/types";
-import { getUi, setUi } from "@/lib/ui";
+import { setUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { MachinesSection } from "./machine-switcher";
+import { PointerMenu } from "./pointer-menu";
 import { Shortcut } from "./shortcut";
+import { DropdownMenuItem } from "./ui/dropdown-menu";
 import { Skeleton } from "./ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -41,13 +48,19 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
   const running = ops.filter((o) => o.status === "running");
   const prunable = repos?.reduce((a, r) => a + r.prunable, 0) ?? 0;
   const { data: history } = useHistory();
+  const { data: trash = [] } = useTrash();
   const autoPruned = history?.filter((e) => e.by === "auto-prune" && Date.now() / 1000 - e.at < 86_400).length ?? 0;
   const { data: serviceOn } = useService();
-  const prefs = usePrefs();
+  const drag = useRepoDrag(
+    rows.map((r) => r.root),
+    compact,
+  );
+  const [menu, setMenu] = useState<{ x: number; y: number; repo: RepoRef } | null>(null);
 
   return (
     <aside className="flex h-full shrink-0 flex-col" style={{ width: SIDEBAR }}>
       <nav className="mt-2 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+        <MachinesSection compact={compact} />
         <div
           className="group/section flex items-center justify-between overflow-hidden pr-4 pl-4 transition-[height] duration-200 ease-out"
           style={{ height: compact ? 8 : 24 }}
@@ -73,51 +86,66 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
             const busy = running.some((o) => o.req.root === r.root) || r.refreshing;
             const active = params.repoId === r.id;
             return (
-              <Item
+              <div
                 key={r.id}
-                compact={compact}
-                active={active}
-                link={{ to: "/repo/$repoId", params: { repoId: r.id } }}
-                icon={<RepoMark name={r.name} active={active} />}
-                dot={
-                  busy || r.generation === undefined
-                    ? null
-                    : r.generation === null
-                      ? undefined
-                      : r.error
-                        ? "bg-destructive"
-                        : r.stale
-                          ? "bg-amber"
-                          : "bg-sage"
-                }
-                spinning={busy}
-                big
-                label={r.name}
-                tip={
-                  <>
-                    {r.name}
-                    {!!r.clones && <span className="ml-1.5 text-faint">{r.clones} clones</span>}
-                    {i < 9 && <Shortcut keys={`mod+${i + 1}`} className="ml-1.5" />}
-                  </>
-                }
-                right={
-                  <>
-                    {busy ? (
-                      <Loader className="size-3 animate-spin text-bottle [animation-duration:1.4s]" />
-                    ) : r.generation === undefined ? (
-                      <Skeleton className="h-2 w-5 group-hover:hidden" />
-                    ) : (
-                      <RepoState repo={r as RepoSummary} />
-                    )}
-                    {!busy && i < 9 && (
-                      <span className="hidden font-mono text-[11px] text-faint group-hover:inline">
-                        {MOD}
-                        {i + 1}
-                      </span>
-                    )}
-                  </>
-                }
-              />
+                {...drag.props(i)}
+                data-menu-open={menu?.repo.id === r.id ? "" : undefined}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ x: e.clientX, y: e.clientY, repo: r });
+                }}
+              >
+                <Item
+                  compact={compact}
+                  active={active}
+                  link={{ to: "/repo/$repoId", params: { repoId: r.id } }}
+                  icon={<RepoMark name={r.name} active={active} />}
+                  dot={
+                    busy || r.generation === undefined
+                      ? null
+                      : r.generation === null
+                        ? undefined
+                        : r.error
+                          ? "bg-destructive"
+                          : r.stale
+                            ? "bg-amber"
+                            : "bg-sage"
+                  }
+                  spinning={busy}
+                  big
+                  label={r.name}
+                  tip={
+                    <>
+                      {r.name}
+                      {!!r.clones && <span className="ml-1.5 text-faint">{r.clones} clones</span>}
+                      {i < 9 && <Shortcut keys={`mod+${i + 1}`} className="ml-1.5" />}
+                    </>
+                  }
+                  right={
+                    <>
+                      {busy ? (
+                        <Loader className="size-3 animate-spin text-bottle [animation-duration:1.4s]" />
+                      ) : r.generation === undefined ? (
+                        <Skeleton className="h-2 w-5 group-hover:hidden" />
+                      ) : (
+                        <RepoState repo={r as RepoSummary} />
+                      )}
+                      {!busy && i < 9 && (
+                        <span className="hidden font-mono text-[11px] text-faint group-hover:inline">
+                          {MOD}
+                          {i + 1}
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+                {!compact && rows.length > 1 && (
+                  <GripVertical
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-1.5 size-3 -translate-y-1/2 text-faint opacity-0 transition-opacity group-hover/repo:opacity-100 group-data-[dragging]/repo:opacity-100"
+                  />
+                )}
+              </div>
             );
           })}
           <Item
@@ -139,6 +167,17 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
           />
         </div>
       </nav>
+
+      {menu && (
+        <PointerMenu at={menu} onClose={() => setMenu(null)}>
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => setUi({ removeRepo: { root: menu.repo.root, name: menu.repo.name } })}
+          >
+            <Unplug /> Remove from clove…
+          </DropdownMenuItem>
+        </PointerMenu>
+      )}
 
       <div className="flex flex-col pb-3 transition-[gap] duration-200 ease-out" style={{ gap: compact ? 4 : 1 }}>
         <Item
@@ -195,27 +234,106 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
         />
         <Item
           compact={compact}
-          onClick={() => setUi({ activity: !getUi().activity })}
-          icon={<Activity />}
-          label="Activity"
-          dot={running.length > 0 ? "bg-bottle" : undefined}
-          tip={running.length ? `Activity · ${running.length} running` : "Activity"}
+          active={path === "/trash"}
+          link={{ to: "/trash" }}
+          icon={<Trash2 />}
+          count={trash.length}
+          label="Trash"
+          tip={trash.length ? `Trash · ${trash.length} · ${bytes(totalBytes(trash))}` : "Trash"}
           right={
-            running.length > 0 ? (
-              <span className="rounded-full bg-bottle-soft px-1.5 font-mono text-[10.5px] leading-[18px] text-bottle">
-                {running.length}
+            trash.length > 0 ? (
+              <span
+                title="Held by removed clones until they expire"
+                className="rounded-full bg-foreground/[0.06] px-1.5 font-mono text-[10.5px] leading-[18px] text-muted-foreground"
+              >
+                {bytes(totalBytes(trash))}
               </span>
             ) : null
           }
         />
-        <PrefsMenu compact={compact} label={`Open with ${APP_LABELS[prefs.editor]}`} />
+        <Item
+          compact={compact}
+          active={path === "/disk"}
+          link={{ to: "/disk" }}
+          icon={<HardDrive />}
+          label="Disk usage"
+        />
       </div>
     </aside>
   );
 }
 
+/**
+ * Drag a repo row to reorder the repos, or ⌥↑ / ⌥↓ on a focused one. The
+ * order is clove-core's, so the CLI and the TUI list them the same way.
+ */
+function useRepoDrag(roots: string[], compact: boolean) {
+  const setOrder = useSetRepoOrder();
+  const [drag, setDrag] = useState<{ from: number; y: number; dy: number; id: number } | null>(null);
+  // A drag ends with a click on the row it started from; that click must not navigate.
+  const dragged = useRef(false);
+  const pitch = compact ? RAIL_ITEM + 4 : 33;
+  const over = drag ? dropIndex(drag.from, drag.dy, pitch, roots.length) : null;
+  const move = (from: number, to: number) => {
+    if (to !== from && to >= 0 && to < roots.length) setOrder.mutate(moveItem(roots, from, to));
+  };
+
+  const props = (i: number) => ({
+    onPointerDown: (e: PointerEvent) => {
+      dragged.current = false;
+      if (e.button === 0) setDrag({ from: i, y: e.clientY, dy: Number.NaN, id: e.pointerId });
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dy = e.clientY - drag.y;
+      if (Number.isNaN(drag.dy)) {
+        if (Math.abs(dy) < 4) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      const max = (roots.length - 1 - drag.from) * pitch;
+      setDrag({ ...drag, dy: Math.max(-drag.from * pitch, Math.min(max, dy)) });
+    },
+    onPointerUp: () => {
+      if (drag && !Number.isNaN(drag.dy) && over !== null) {
+        dragged.current = true;
+        move(drag.from, over);
+      }
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+    onClickCapture: (e: { preventDefault(): void; stopPropagation(): void }) => {
+      if (!dragged.current) return;
+      dragged.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    // Links are natively draggable; that would cancel the pointer events.
+    onDragStart: (e: { preventDefault(): void }) => e.preventDefault(),
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "Escape" && drag) setDrag(null);
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      move(i, i + (e.key === "ArrowUp" ? -1 : 1));
+    },
+    "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
+    "data-dragging": drag && !Number.isNaN(drag.dy) && drag.from === i ? "" : undefined,
+    className:
+      // A right-clicked row keeps a hover tint plus a ring while its menu is open,
+      // so it reads as the menu's row without looking like the active repo.
+      "group/repo relative data-[dragging]:z-10 data-[dragging]:cursor-grabbing data-[dragging]:[&>:first-child]:bg-foreground/[0.07] data-[dragging]:[&>:first-child]:shadow-md data-[menu-open]:[&>:first-child]:bg-foreground/[0.045] data-[menu-open]:[&>:first-child]:text-foreground data-[menu-open]:[&>:first-child]:ring-1 data-[menu-open]:[&>:first-child]:ring-foreground/25 data-[menu-open]:[&>:first-child]:ring-inset",
+    style:
+      drag && !Number.isNaN(drag.dy) && over !== null
+        ? {
+            transform: `translateY(${i === drag.from ? drag.dy : shiftFor(i, drag.from, over, pitch)}px)`,
+            transition: i === drag.from ? "none" : "transform 150ms ease-out",
+          }
+        : undefined,
+  });
+  return { props };
+}
+
 /** Text that fades out as the sidebar collapses; its space stays so nothing shifts. */
-function Fade({ compact, className, children }: { compact: boolean; className?: string; children: ReactNode }) {
+export function Fade({ compact, className, children }: { compact: boolean; className?: string; children: ReactNode }) {
   return (
     <span
       aria-hidden={compact || undefined}
@@ -234,14 +352,14 @@ const ITEM =
 
 type LinkTarget =
   | { to: "/repo/$repoId"; params: { repoId: string } }
-  | { to: "/doctor" | "/cleanup" | "/history" }
+  | { to: "/doctor" | "/cleanup" | "/history" | "/trash" | "/disk" }
   | { to: "/settings"; search: { repo?: string } };
 
 /**
  * A sidebar row: icon slot, label, and whatever sits on the right. Its width
  * shrinks to the icon slot with the sidebar; the tooltip only shows then.
  */
-function Item({
+export function Item({
   compact,
   active = false,
   muted = false,
@@ -251,10 +369,10 @@ function Item({
   label,
   right,
   dot,
+  count = 0,
   spinning = false,
   big = false,
   tip,
-  trigger,
 }: {
   compact: boolean;
   active?: boolean;
@@ -266,12 +384,12 @@ function Item({
   right?: ReactNode;
   /** A status dot on the icon, shown only when collapsed. */
   dot?: string | null;
+  /** A number on the icon's corner, open or collapsed. */
+  count?: number;
   spinning?: boolean;
   /** Repo tiles grow more than line icons. */
   big?: boolean;
   tip?: ReactNode;
-  /** Wraps the row, e.g. as a menu trigger. */
-  trigger?: (row: ReactNode) => ReactNode;
 }) {
   const className = cn(
     ITEM,
@@ -306,6 +424,11 @@ function Item({
                 compact ? "opacity-100" : "opacity-0",
               )}
             />
+          )}
+          {count > 0 && (
+            <span className="absolute -top-1.5 -right-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-muted-foreground px-[3px] font-mono text-[9px] leading-none font-medium text-sidebar ring-[1.5px] ring-sidebar">
+              {count > 99 ? "99+" : count}
+            </span>
           )}
           {dot && (
             <span
@@ -350,7 +473,7 @@ function Item({
   // The tooltip stays mounted either way, so collapsing never remounts the row.
   return (
     <Tooltip open={compact ? undefined : false}>
-      <TooltipTrigger asChild>{trigger ? trigger(row) : row}</TooltipTrigger>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
       <TooltipContent side="right">{tip ?? label}</TooltipContent>
     </Tooltip>
   );
@@ -382,43 +505,6 @@ function ServiceState() {
       <span className={cn("size-1.5 rounded-full", on ? "bg-sage" : "border border-faint")} />
       {on ? "on" : "off"}
     </span>
-  );
-}
-
-function PrefsMenu({ compact, label }: { compact: boolean; label: string }) {
-  const prefs = usePrefs();
-  const { data: installed } = useInstalledApps();
-  const has = (id: string) => !installed || installed.includes(id as never);
-  return (
-    <DropdownMenu>
-      <Item
-        compact={compact}
-        icon={<Settings2 />}
-        label="Open with"
-        tip={label}
-        right={<span className="text-[11.5px] text-muted-foreground">{APP_LABELS[prefs.editor]}</span>}
-        trigger={(row) => <DropdownMenuTrigger asChild>{row}</DropdownMenuTrigger>}
-      />
-      <DropdownMenuContent side={compact ? "right" : "top"} align={compact ? "end" : "start"} className="w-52">
-        <DropdownMenuLabel className="text-[11.5px] font-medium text-muted-foreground">Editor</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={prefs.editor} onValueChange={(v) => setPrefs({ editor: v as never })}>
-          {EDITORS.filter(has).map((a) => (
-            <DropdownMenuRadioItem key={a} value={a}>
-              {APP_LABELS[a]}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-[11.5px] font-medium text-muted-foreground">Terminal</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={prefs.terminal} onValueChange={(v) => setPrefs({ terminal: v as never })}>
-          {TERMINALS.filter(has).map((a) => (
-            <DropdownMenuRadioItem key={a} value={a}>
-              {APP_LABELS[a]}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

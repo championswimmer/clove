@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/clove-core", "crates/clove-cli", "crates/clove-tui"]
+members = ["crates/clove-core", "crates/clove-api", "crates/clove-cli", "crates/clove-tui"]
 
 [workspace.package]
 version = "0.1.22"
@@ -11,6 +11,7 @@ rust-version = "1.88"
 
 [workspace.dependencies]
 clove-core = { path = "crates/clove-core" }
+clove-api = { path = "crates/clove-api" }
 clove-tui = { path = "crates/clove-tui" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

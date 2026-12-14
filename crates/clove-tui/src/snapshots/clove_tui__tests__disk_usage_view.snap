@@ -1,0 +1,34 @@
+---
+source: crates/clove-tui/src/tests.rs
+expression: s
+---
+╭ clove ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ app  /work/app                                                                        5 clones · 4 mounted │
+│ golden  ● gen 3 · a1b2c3d4e5 · 2h old · ↓4 behind origin/main · 1.3G                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ repos ─────────────╮╭ clones 5 ────────────────────────────────────────────────────────────────────────────╮
+│ ▌ a╭ disk usage · clove du ───────────────────────────────────────────────────────────────────────────╮    │
+│   m│                                                                                                  │    │
+│   w│  app  22G on disk  ·  measured just now                                                          │    │
+│ + a│  files add up to 99G: 77G shared, counted once                                                   │    │
+│    │                                                                                                  │    │
+│    │                            KIND     ON DISK                    SHARES GOLDEN  FREED IF REMOVED   │    │
+│    │  ▸ golden image (gen-3)    golden       15G  ██████████▊·····                 527M by a refresh  │    │
+│    │    feat-login              clone       3.7G  ██▋·············  12G            3.7G               │    │
+│    │      checkpoint cp-1                                                          120M               │    │
+│    │    fix-race                clone       2.0G  █▌··············  8.0G           2.0G               │    │
+│    │    spare                   spare       284M  ▎···············  14G            284M               │    │
+│    │    old-spike               trash       1.1G  ▊···············  11G            1.1G               │    │
+│    │    shared by clones, not…  shared      194M  ▏···············                 -                  │    │
+│    │    records and git state   state       632K  ▏···············                 -                  │    │
+│    │                                                                                                  │    │
+│    │  measured from each image file's physical blocks on the APFS volume (F_LOG2PHYS_EXT), merged so  │    │
+│    │  a block shared by clones counts once                                                            │    │
+│    │  d moves a clone to the trash: its bytes come back once the entry goes (T)                       │    │
+│ ───│                                                                                                  │    │
+│ s s╰──────────────────────────────────────────────────────────────────────────────────────────────────╯    │
+│ g cleanup          ││                                                                                      │
+│ D doctor           ││                                                                                      │
+│ S service          ││                                                                                      │
+╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ move  ⏎ look inside  esc close

@@ -26,6 +26,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 use unicode_width::UnicodeWidthStr;
 
+mod shots;
+
 const NOW: u64 = 1_800_000_000;
 
 fn t(step: &str, ms: f64) -> Timing {
@@ -63,6 +65,10 @@ fn clone(name: &str, branch: Option<&str>, mounted: bool) -> CloneInfo {
         status_pending: false,
         forked_from: None,
         checkpoints: 0,
+        port_offset: None,
+        id: None,
+        group: None,
+        placed: false,
     }
 }
 
@@ -106,6 +112,7 @@ fn status(golden: bool, n: usize) -> RepoStatus {
                 dirty: false,
                 step_hashes: Default::default(),
                 copied: vec![],
+                failed_steps: vec![],
             },
             age_secs: 7200,
             behind: Some(4),
@@ -116,7 +123,9 @@ fn status(golden: bool, n: usize) -> RepoStatus {
         steps: vec![],
         steps_detected: true,
         freshness: None,
+        refresh: None,
         copy: vec![],
+        trash: Default::default(),
     }
 }
 
@@ -163,8 +172,11 @@ fn config() -> Config {
             watch: vec!["pnpm-lock.yaml".into()],
             ..Default::default()
         }],
+        step_origins: vec![clove_core::config::StepOrigin::Detected],
+        step_overlaps: vec![],
         steps_detected: true,
         nested_installs: 10,
+        nested: Default::default(),
         copy: None,
         refresh: RefreshPolicy {
             auto: true,
@@ -172,6 +184,7 @@ fn config() -> Config {
             max_behind: 100,
         },
         prune: Default::default(),
+        trash: Default::default(),
         update: Default::default(),
         sources: vec![],
     }
@@ -194,8 +207,10 @@ fn data(root: impl Into<PathBuf>, status: RepoStatus, clones: Vec<CloneInfo>) ->
         summary,
         watch: vec![],
         history: vec![],
+        trash: vec![],
         created: vec![],
         golden_builds: vec![],
+        group_colors: Default::default(),
     }
 }
 
@@ -499,6 +514,111 @@ fn cleanup_view() {
 }
 
 #[test]
+fn cleanup_says_who_holds_a_busy_clone_and_forces_it() {
+    use clove_core::{BusyClone, Holder, MergeCheck, Verdict};
+    let holder = Holder {
+        pid: 4120,
+        command: "zsh".into(),
+        app: Some("Ghostty".into()),
+        cwd: Some("packages/api".into()),
+        idle_shell: true,
+    };
+    let mut app = app();
+    app.modal = Some(Modal::Gc(GcView {
+        applied: true,
+        result: Some(Cleanup {
+            checks: vec![MergeCheck {
+                clone: "my-feature".into(),
+                branch: Some("my-feature".into()),
+                head: None,
+                pr: None,
+                verdict: Verdict::Prune,
+                reason: "PR #12 merged".into(),
+                own_bytes: 0,
+            }],
+            kept: vec![format!("kept my-feature: {}", holder.sentence())],
+            busy: vec![BusyClone {
+                clone: "my-feature".into(),
+                reason: holder.sentence(),
+                holders: vec![holder],
+                pending: true,
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }));
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("busy: Ghostty · zsh 4120"), "{s}");
+    assert!(s.contains("a Ghostty terminal is open in it"), "{s}");
+    assert_eq!(s.matches("my-feature").count(), 1, "one row per clone: {s}");
+    assert_hints_bound(&app, "cleanup with a busy clone");
+    let fx = key(&mut app, KeyCode::Char('f'));
+    assert!(matches!(&fx[..], [Effect::Spawn { .. }]), "{fx:?}");
+    assert!(matches!(&app.jobs.last().unwrap().task, Task::ForceRemove { name } if name == "my-feature"));
+}
+
+#[test]
+fn deinit_checks_the_clones_then_needs_force_for_work() {
+    use clove_core::{DeinitClone, DeinitPlan};
+    let mut app = app();
+    let fx = key(&mut app, KeyCode::Char('-'));
+    let Some(Effect::Spawn { id, .. }) = fx.first() else {
+        panic!("{fx:?}")
+    };
+    let id = *id;
+    assert!(matches!(app.jobs.last().unwrap().task, Task::DeinitPlan));
+    assert_hints_bound(&app, "deinit checking");
+    let (s, _) = render(&mut app, 120, 32);
+    assert!(s.contains("checking the clones"), "{s}");
+    // Not before the plan is in.
+    assert!(key(&mut app, KeyCode::Enter).is_empty());
+
+    let c = |name: &str, dirty, unpushed, users: &[&str]| DeinitClone {
+        name: name.into(),
+        branch: Some(name.into()),
+        dirty: Some(dirty),
+        unpushed: Some(unpushed),
+        users: users.iter().map(|u| u.to_string()).collect(),
+    };
+    app.on_msg(Msg::Done(
+        id,
+        Ok(Outcome::DeinitPlan(Box::new(DeinitPlan {
+            repo: "app".into(),
+            root: "/work/app".into(),
+            clones: vec![
+                c("feat-login", true, 0, &[]),
+                c("fix-race", false, 2, &["zsh (pid 4)"]),
+                c("spike", false, 0, &[]),
+            ],
+            trash: 1,
+            bytes: 3 << 30,
+        }))),
+    ));
+    assert_hints_bound(&app, "deinit planned");
+    let (s, _) = render(&mut app, 120, 32);
+    for want in [
+        "remove from clove: app",
+        "Deletes 3 clones, 1 in the trash, the golden image, freeing",
+        "feat-login  uncommitted changes",
+        "fix-race    2 unpushed commits; in use by zsh (pid 4)",
+        "[ ] force",
+    ] {
+        assert!(s.contains(want), "{want:?} missing:\n{s}");
+    }
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(fx.is_empty(), "{fx:?}");
+    assert!(app.toasts.last().unwrap().text.contains("tick force"));
+    key(&mut app, KeyCode::Char(' '));
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(matches!(fx.first(), Some(Effect::Spawn { .. })), "{fx:?}");
+    assert!(matches!(
+        app.jobs.last().unwrap().task,
+        Task::Deinit { force: true }
+    ));
+    assert!(app.modal.is_none());
+}
+
+#[test]
 fn narrow_screen() {
     let mut app = app();
     let (s, _) = render(&mut app, 80, 20);
@@ -515,12 +635,64 @@ fn stacked_detail() {
 }
 
 #[test]
+fn close_dialog_lists_what_it_does_and_needs_force_when_dirty() {
+    let mut app = app();
+    key(&mut app, KeyCode::Char('C'));
+    assert!(matches!(app.modal, Some(Modal::Close(_))));
+    assert_hints_bound(&app, "close");
+    let (s, _) = render(&mut app, 120, 32);
+    for want in [
+        "close feat-login",
+        "1. close its PR on GitHub, if it has one open",
+        "2. move feat-login to the trash",
+        "3. delete branch feat/login, and origin/feat/login",
+        "[ ] keep the remote branch",
+        "[ ] force: even with uncommitted changes",
+        "close PR & remove",
+    ] {
+        assert!(s.contains(want), "{want:?} missing:\n{s}");
+    }
+    // Dirty and not forced: it refuses and stays open.
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(fx.is_empty(), "{fx:?}");
+    assert!(matches!(app.modal, Some(Modal::Close(_))));
+    assert!(app.toasts.last().unwrap().text.contains("uncommitted changes"));
+    key(&mut app, KeyCode::Up);
+    key(&mut app, KeyCode::Char(' '));
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(matches!(fx.first(), Some(Effect::Spawn { .. })), "{fx:?}");
+    assert!(app.modal.is_none());
+}
+
+#[test]
 fn remove_dialog() {
     let mut app = app();
     key(&mut app, KeyCode::Char('d'));
     // "also delete branch" is ticked from the start.
     let (s, _) = render(&mut app, 120, 28);
     insta::assert_snapshot!(s);
+}
+
+#[test]
+fn forcing_a_dirty_clone_sends_its_changes_to_the_trash() {
+    let mut app = self::app();
+    for d in app.data.values_mut() {
+        d.config.trash.keep_secs = 2 * 86_400;
+    }
+    key(&mut app, KeyCode::Char('d'));
+    let (s, _) = render(&mut app, 120, 28);
+    assert!(s.contains("they go to the trash with the"), "{s}");
+    assert!(s.contains("(restorable for 2d)"), "{s}");
+    assert!(!s.contains("discard"), "{s}");
+    // Off, the trash keeps nothing: the dialog says they're gone for good.
+    let mut app = self::app();
+    key(&mut app, KeyCode::Char('d'));
+    let (s, _) = render(&mut app, 120, 28);
+    assert!(
+        s.contains("deleted with the clone,") && s.contains("for good"),
+        "{s}"
+    );
+    assert!(s.contains("discard & remove"), "{s}");
 }
 
 #[test]
@@ -584,6 +756,140 @@ fn refresh_progress() {
 }
 
 #[test]
+fn a_background_refresh_shows_in_the_header_and_x_cancels_it() {
+    let mut app = app();
+    let fx = key(&mut app, KeyCode::Char('x'));
+    assert!(fx.is_empty());
+    assert!(app.toasts.iter().any(|t| t.text == "no refresh running"));
+
+    app.now_unix = NOW;
+    for d in app.data.values_mut() {
+        d.status.refresh = Some(background(vec![]));
+    }
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(
+        s.contains("refreshing in the background · warm generate · 42s · l to watch · x cancels"),
+        "{s}"
+    );
+    assert!(s.contains("cancel refresh"), "the footer offers it: {s}");
+    let fx = key(&mut app, KeyCode::Char('x'));
+    assert!(
+        matches!(fx.as_slice(), [Effect::CancelRefresh { root }] if root == &PathBuf::from("/work/app")),
+        "{fx:?}"
+    );
+}
+
+fn background(steps: Vec<clove_core::RefreshStep>) -> clove_core::RefreshProgress {
+    clove_core::RefreshProgress {
+        pid: 4821,
+        command: "clove refresh --all-repos --if-stale --prs".into(),
+        since: Some(NOW - 74),
+        step: Some("warm generate".into()),
+        step_since: Some(NOW - 42),
+        cancelling: false,
+        steps,
+    }
+}
+
+fn bg_step(
+    name: &str,
+    state: clove_core::RefreshStepState,
+    f: impl FnOnce(&mut clove_core::RefreshStep),
+) -> clove_core::RefreshStep {
+    let mut s = clove_core::RefreshStep {
+        name: name.into(),
+        state,
+        started_at: None,
+        ms: None,
+        since_gen: None,
+        detail: None,
+    };
+    f(&mut s);
+    s
+}
+
+#[test]
+fn a_background_refresh_shows_its_steps_live() {
+    use clove_core::RefreshStepState as S;
+    let mut app = app();
+    app.now_unix = NOW;
+    let steps = vec![
+        bg_step("clone golden", S::Done, |s| s.ms = Some(1200.0)),
+        bg_step("mount", S::Done, |s| s.ms = Some(90.0)),
+        bg_step("fetch", S::Done, |s| s.ms = Some(2100.0)),
+        bg_step("checkout", S::Done, |s| s.ms = Some(800.0)),
+        bg_step("warm pnpm", S::Unchanged, |s| s.since_gen = Some(41)),
+        bg_step("warm generate", S::Running, |s| s.started_at = Some(NOW - 42)),
+        bg_step("index", S::Pending, |_| {}),
+        bg_step("unmount", S::Pending, |_| {}),
+    ];
+    for d in app.data.values_mut() {
+        d.status.refresh = Some(background(steps.clone()));
+    }
+    app.refresh_log = vec![
+        "app: `clove refresh --all-repos --if-stale --prs` (pid 4821)".into(),
+        "  ✓ checkout                    800ms".into(),
+        "  · warm pnpm                 unchanged since gen 41".into(),
+        "    │ generating client".into(),
+        "    │ wrote 412 files".into(),
+    ];
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(
+        s.contains("refreshing in the background · 6/8 · warm generate · 42s"),
+        "{s}"
+    );
+    assert!(app.needs_refresh_poll(), "polls while a background refresh runs");
+
+    key(&mut app, KeyCode::Char('l'));
+    assert!(matches!(app.modal, Some(Modal::Background)));
+    let (s, _) = render(&mut app, 120, 30);
+    insta::assert_snapshot!(s);
+    let fx = key(&mut app, KeyCode::Char('x'));
+    assert!(
+        matches!(fx.as_slice(), [Effect::CancelRefresh { root }] if root == &PathBuf::from("/work/app")),
+        "{fx:?}"
+    );
+
+    // It ends: the view closes, a reload follows, and a toast says how.
+    app.poll.loaded_ms = Some(app.now_ms);
+    let root = PathBuf::from("/work/app");
+    let ended = clove_core::RefreshRun {
+        pid: 4821,
+        since: NOW - 74,
+        steps: vec![],
+        outcome: Some(clove_core::RefreshOutcome::Done),
+        ended_at: Some(NOW),
+        error: None,
+    };
+    app.on_msg(Msg::Refresh {
+        root,
+        progress: None,
+        log: vec![],
+        ended: Some(ended),
+    });
+    assert!(app.modal.is_none());
+    assert_eq!(app.poll.loaded_ms, None);
+    assert!(
+        app.toasts
+            .iter()
+            .any(|t| t.text == "the background refresh finished")
+    );
+    assert!(!app.needs_refresh_poll());
+}
+
+#[test]
+fn x_in_a_refresh_job_cancels_it() {
+    let mut app = app();
+    let id = refresh_job(&mut app);
+    app.modal = Some(Modal::Job(id));
+    let fx = key(&mut app, KeyCode::Char('x'));
+    assert!(
+        matches!(fx.as_slice(), [Effect::CancelRefresh { root }] if root == &PathBuf::from("/work/app")),
+        "{fx:?}"
+    );
+}
+
+#[test]
 fn refresh_finished() {
     let mut app = app();
     let id = refresh_job(&mut app);
@@ -599,10 +905,39 @@ fn refresh_finished() {
             dirty: false,
             step_hashes: Default::default(),
             copied: vec![],
+            failed_steps: vec![],
         })),
     ));
     let (s, _) = render(&mut app, 100, 26);
     insta::assert_snapshot!(s);
+}
+
+#[test]
+fn a_golden_built_without_a_nested_project_says_so() {
+    let mut app = app();
+    let id = refresh_job(&mut app);
+    let failed = GoldenMeta {
+        generation: 4,
+        commit: "0badc0ffee1234".into(),
+        base: "origin/main".into(),
+        created_at: NOW,
+        timings: vec![],
+        steps: vec![],
+        dirty: false,
+        step_hashes: Default::default(),
+        copied: vec![],
+        failed_steps: vec!["pnpm-web".into()],
+    };
+    app.on_msg(Msg::Done(id, Ok(Outcome::Golden(failed.clone()))));
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("built without pnpm-web"), "{s}");
+
+    let mut st = status(true, 0);
+    st.golden.as_mut().unwrap().meta = failed;
+    let mut fresh = self::app();
+    fresh.apply_data(data("/work/app", st, vec![]));
+    let (s, _) = render(&mut fresh, 120, 30);
+    assert!(s.contains("1 warm failed"), "{s}");
 }
 
 #[test]
@@ -707,6 +1042,36 @@ fn writes(fx: &[Effect]) -> Vec<(String, Layer, Option<String>)> {
             _ => None,
         })
         .collect()
+}
+
+#[test]
+fn settings_show_where_steps_come_from_and_what_was_left_out() {
+    use clove_core::config::StepOrigin;
+    use clove_core::detect::NestedNote;
+    let mut app = app();
+    for d in app.data.values_mut() {
+        d.config.step_origins = vec![StepOrigin::Overrides];
+        d.config.step_overlaps = vec![clove_core::config::StepOverlap {
+            step: "web".into(),
+            detected: "pnpm-web".into(),
+            dir: "web".into(),
+        }];
+        d.config.nested.notes = vec![NestedNote {
+            warn: true,
+            what: "go: 3 nested projects, more than nested_installs (2), so none get installed".into(),
+            dirs: vec!["svc/a".into(), "svc/b".into(), "svc/c".into()],
+        }];
+    }
+    key(&mut app, KeyCode::Char('s'));
+    let (s, _) = render(&mut app, 120, 80);
+    for want in [
+        "deps  overrides",
+        "! web runs in web like the detected pnpm-web",
+        "! go: 3 nested projects",
+        "svc/c",
+    ] {
+        assert!(s.contains(want), "{want:?} missing:\n{s}");
+    }
 }
 
 #[test]
@@ -921,6 +1286,31 @@ fn no_golden() {
 }
 
 #[test]
+fn no_golden_while_another_process_builds_it() {
+    use clove_core::RefreshStepState as S;
+    let mut app = app_with(false, vec![]);
+    let mut p = background(vec![
+        bg_step("create image", S::Done, |s| s.ms = Some(700.0)),
+        bg_step("fetch", S::Done, |s| s.ms = Some(2100.0)),
+        bg_step("checkout", S::Done, |s| s.ms = Some(800.0)),
+        bg_step("warm generate", S::Running, |s| s.started_at = Some(NOW - 42)),
+        bg_step("index", S::Pending, |_| {}),
+        bg_step("unmount", S::Pending, |_| {}),
+    ]);
+    p.command = "clove init".into();
+    let mut d = app.data.values().next().unwrap().clone();
+    d.status.refresh = Some(p);
+    d.summary.refreshing = true;
+    app.apply_data(d);
+    let (s, _) = render(&mut app, 100, 20);
+    insta::assert_snapshot!(s);
+    assert!(!s.contains("press i"), "{s}");
+
+    key(&mut app, KeyCode::Char('i'));
+    assert!(matches!(app.modal, Some(Modal::Background)));
+}
+
+#[test]
 fn doctor_view() {
     let mut app = app();
     key(&mut app, KeyCode::Char('D'));
@@ -1052,6 +1442,45 @@ fn new_refuses_existing_clone_name() {
     assert!(fx.is_empty());
     assert!(matches!(app.modal, Some(Modal::New(_))));
     assert!(app.toasts.iter().any(|t| t.text.contains("already exists")));
+}
+
+#[test]
+fn teardown_shows_in_details_and_can_be_skipped_on_remove() {
+    let mut cs = clones();
+    cs[0].port_offset = Some(30);
+    cs[0].id = Some("3fa2c91b".into());
+    let mut st = status(true, cs.len());
+    st.steps = vec![Step {
+        name: "services".into(),
+        teardown: Some("docker compose down -v".into()),
+        ..Default::default()
+    }];
+    let mut app = App::new(repos(), 0);
+    app.now_unix = NOW;
+    app.now_ms = 10_000;
+    app.poll.loaded_ms = Some(10_000);
+    app.apply_data(data("/work/app", st, cs));
+    let (s, _) = render(&mut app, 160, 30);
+    assert!(s.contains("ports   +30 · CLOVE_PORT_OFFSET"), "{s}");
+    assert!(s.contains("id      3fa2c91b · CLOVE_ID"), "{s}");
+
+    key(&mut app, KeyCode::Char('d'));
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("run teardown first: services"), "{s}");
+    let Some(Modal::Remove(f)) = &mut app.modal else {
+        panic!()
+    };
+    assert!(f.run_teardown);
+    f.focus = f.items().iter().position(|i| *i == RemoveItem::Teardown).unwrap();
+    key(&mut app, KeyCode::Char(' '));
+    let fx = key(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(matches!(
+        &app.job(id).unwrap().task,
+        Task::Remove { opts, .. } if opts.teardown == clove_core::Teardown::Skip
+    ));
 }
 
 #[test]
@@ -1440,6 +1869,35 @@ fn switching_repo_mid_load_reloads_at_once() {
 }
 
 #[test]
+fn parens_move_the_repo_and_loads_follow_the_saved_order() {
+    let mut app = app();
+    let names = |app: &App| app.repos.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+    assert!(key(&mut app, KeyCode::Char('(')).is_empty(), "already first");
+    let fx = key(&mut app, KeyCode::Char(')'));
+    assert_eq!(names(&app), ["mono", "app", "web"]);
+    assert_eq!(app.repo().unwrap().name, "app");
+    let want: Vec<PathBuf> = ["/work/mono", "/work/app", "/work/web"]
+        .map(PathBuf::from)
+        .to_vec();
+    assert_eq!(fx, vec![Effect::SaveRepoOrder(want)]);
+
+    // Another surface moved web first: the list follows, still on app.
+    let mut order = repos();
+    order.rotate_right(1);
+    order[1].summary = None;
+    app.on_msg(Msg::Loaded {
+        root: "/work/app".into(),
+        data: Err("x".into()),
+        repos: order,
+        service: false,
+        agents: None,
+    });
+    assert_eq!(names(&app), ["web", "app", "mono"]);
+    assert_eq!(app.repo().unwrap().name, "app");
+    assert!(app.repos[1].summary.is_some(), "kept the summary it had");
+}
+
+#[test]
 fn reload_requested_mid_load_runs_after_it() {
     let mut app = app();
     app.poll.loading = true;
@@ -1569,7 +2027,7 @@ fn a_key_or_click_hides_the_tooltip() {
     moved(&mut app, x + 3, y);
     app.now_ms += crate::tooltip::DELAY_MS;
     assert!(render(&mut app, 120, 24).0.contains(LONG));
-    key(&mut app, KeyCode::Char('x'));
+    key(&mut app, KeyCode::Char('w'));
     assert!(!render(&mut app, 120, 24).0.contains(LONG), "a key hides it");
     // Coming back shows it again after the delay.
     moved(&mut app, x + 4, y);
@@ -2024,7 +2482,7 @@ fn the_worktrees_panel_resizes_and_falls_back_inline_when_short() {
 
 #[test]
 fn any_cut_text_gets_its_full_text_as_a_tooltip() {
-    const WHY: &str = "vmc-runner deploy checkout, held while railway link runs against the staging cluster";
+    const WHY: &str = "release checkout, held while the deploy script runs its migrations against staging";
     let mut app = app_with_worktrees();
     let root = PathBuf::from("/work/app");
     let mut d = app.data.get(&root).unwrap().clone();
@@ -2035,12 +2493,12 @@ fn any_cut_text_gets_its_full_text_as_a_tooltip() {
     key(&mut app, KeyCode::Up);
     let (s, _) = render(&mut app, 140, 30);
     assert!(!s.contains(WHY), "{s}");
-    let (x, y) = find(&s, "vmc-runner deploy");
+    let (x, y) = find(&s, "release checkout");
     moved(&mut app, x + 2, y);
     app.now_ms += crate::tooltip::DELAY_MS;
     let (s, _) = render(&mut app, 140, 30);
-    assert!(s.contains("held while railway"), "{s}");
-    assert!(s.contains("staging cluster"), "{s}");
+    assert!(s.contains("held while the deploy"), "{s}");
+    assert!(s.contains("against staging"), "{s}");
 }
 
 #[test]
@@ -2087,7 +2545,7 @@ fn a_locked_worktree_can_be_unlocked_and_removed() {
     let mut app = app();
     let mut w = worktree("vmc-deploy", None);
     w.locked = true;
-    w.lock_reason = Some("vmc-runner deploy checkout".into());
+    w.lock_reason = Some("release checkout".into());
     w.missing = true;
     w.dirty = None;
     w.detached_commits = None;
@@ -2101,7 +2559,7 @@ fn a_locked_worktree_can_be_unlocked_and_removed() {
     key(&mut app, KeyCode::End);
     key(&mut app, KeyCode::Char('d'));
     let (s, _) = render(&mut app, 120, 30);
-    assert!(s.contains("! locked: vmc-runner deploy checkout"), "{s}");
+    assert!(s.contains("! locked: release checkout"), "{s}");
     assert!(s.contains("its folder is gone"), "{s}");
     assert!(s.contains("[ ] unlock it"), "{s}");
     assert!(!s.contains("discard these changes"), "nothing to discard: {s}");
@@ -2176,6 +2634,9 @@ fn an_auto_prune_while_open_shows_a_toast_once() {
         by,
         reason: Some("PR #4 merged".into()),
         branch_deleted: true,
+        trash: None,
+        pr: None,
+        made_by: vec![],
     };
     // What happened before the TUI opened is in `clove log`, not a toast.
     let mut d = data("/work/app", status(true, 0), vec![]);
@@ -2283,6 +2744,20 @@ fn agents_install_warns_about_skips_without_claiming_removal() {
 }
 
 #[test]
+fn an_agent_setup_refresh_shows_a_toast_and_reloads() {
+    let mut app = app();
+    app.poll.loaded_ms = Some(1);
+    app.on_msg(Msg::AgentsUpdated(clove_core::agent_update::Updated {
+        version: "0.2.0".into(),
+        what: vec!["Claude Code hooks".into()],
+    }));
+    assert!(app.toasts.iter().any(|t| t.kind == ToastKind::Info
+        && t.text
+            == "updated the agent setup for clove 0.2.0 (Claude Code hooks); restart running agent sessions to pick it up"));
+    assert_eq!(app.poll.loaded_ms, None);
+}
+
+#[test]
 fn l_lists_what_clove_removed_and_how_to_get_it_back() {
     use clove_core::history::{By, Kind, Removed};
     let mut app = app_with(true, vec![]);
@@ -2301,6 +2776,9 @@ fn l_lists_what_clove_removed_and_how_to_get_it_back() {
         by: By::AutoPrune,
         reason: Some("PR #42 merged".into()),
         branch_deleted: true,
+        trash: None,
+        pr: None,
+        made_by: vec![],
     }];
     app.apply_data(d);
     key(&mut app, KeyCode::Char('L'));
@@ -3082,6 +3560,7 @@ fn b_picks_a_checkpoint_and_offers_force_when_in_use() {
     };
     let busy = clove_core::Refusal::Busy {
         users: vec![user("zsh", 4120), user("node", 4188)],
+        holders: vec![],
     };
     app.on_msg(Msg::Done(
         id,
@@ -3691,6 +4170,79 @@ fn j_lists_sessions_and_joins_one() {
     assert!(app.modal.is_none());
 }
 
+fn suggestions_report() -> clove_core::suggest::Report {
+    use clove_core::suggest::*;
+    let step = clove_core::Step {
+        name: "prisma-generate-packages-api".into(),
+        warm: Some("cd packages/api && npx prisma generate".into()),
+        setup: Some("cd packages/api && npx prisma generate".into()),
+        watch: vec!["packages/api/prisma".into()],
+        ..Default::default()
+    };
+    Report {
+        repo: "app".into(),
+        sessions: 5,
+        clones: 3,
+        suggestions: vec![Suggestion {
+            name: step.name.clone(),
+            kind: classify::Kind::Codegen,
+            dir: "packages/api".into(),
+            toml: step_toml(&step),
+            step,
+            confidence: Confidence::High,
+            score: 9,
+            scope: Scope::Team,
+            evidence: Evidence {
+                clones: vec!["feat-a".into(), "feat-b".into()],
+                sessions: vec![],
+                runs: 3,
+                early: 1,
+                fixes: 2,
+                confirmed: 1,
+                commands: vec![Counted {
+                    text: "npx prisma generate".into(),
+                    count: 3,
+                }],
+                errors: vec![Counted {
+                    text: "Error: Cannot find module '.prisma/client/default'".into(),
+                    count: 2,
+                }],
+            },
+        }],
+        covered: vec![],
+        partial: false,
+    }
+}
+
+#[test]
+fn setup_suggestions_list_with_evidence_and_ask_before_adding() {
+    let mut app = app();
+    assert!(app.needs_suggestions(), "read once at start");
+    app.poll.suggest_ms = Some(app.now_ms);
+    key(&mut app, KeyCode::Char('I'));
+    assert!(matches!(app.modal, Some(Modal::Suggest(_))));
+    assert!(app.needs_suggestions(), "opening reads them again");
+    app.poll.suggest_loading = true;
+    app.on_msg(Msg::Suggestions {
+        root: "/work/app".into(),
+        result: Ok(suggestions_report()),
+    });
+    assert!(!app.poll.suggest_loading);
+    let (s, _) = render(&mut app, 110, 30);
+    assert!(s.contains("prisma-generate-packages-api"), "{s}");
+    assert!(s.contains("after ×2 Error: Cannot find module"), "{s}");
+    assert!(s.contains("[[add_step]]"), "{s}");
+    key(&mut app, KeyCode::Char('a'));
+    let (s, _) = render(&mut app, 110, 30);
+    assert!(s.contains("add prisma-generate-packages-api to"), "{s}");
+    key(&mut app, KeyCode::Char('n'));
+    assert!(matches!(&app.modal, Some(Modal::Suggest(v)) if !v.confirm));
+    key(&mut app, KeyCode::Esc);
+    assert!(app.modal.is_none());
+    let (s, _) = render(&mut app, 140, 30);
+    assert!(s.contains("1 suggestion"), "the sidebar shows the count: {s}");
+}
+
 #[test]
 fn sessions_relink_slowly_and_only_while_focused() {
     let mut app = app();
@@ -3711,8 +4263,8 @@ fn sessions_relink_slowly_and_only_while_focused() {
 fn bound(app: &App, k: KeyEvent) -> bool {
     use crate::keys::{ASK, find};
     use crate::modals::{
-        doctor, fork, gc, help, job, log, new, procs, remove, rename, resolve, rewind, sessions, settings,
-        stats,
+        close, doctor, fork, gc, help, job, log, new, procs, remove, rename, resolve, rewind, sessions,
+        settings, stats, trash,
     };
     match &app.modal {
         None if app.list.filtering => find(crate::list::FILTER, k).is_some(),
@@ -3721,6 +4273,8 @@ fn bound(app: &App, k: KeyEvent) -> bool {
         Some(Modal::New(_)) => find(new::KEYS, k).is_some(),
         Some(Modal::Remove(_)) => find(remove::KEYS, k).is_some(),
         Some(Modal::Rename(_)) => find(rename::KEYS, k).is_some(),
+        Some(Modal::Close(_)) => find(close::KEYS, k).is_some(),
+        Some(Modal::Deinit(_)) => find(crate::modals::deinit::KEYS, k).is_some(),
         Some(Modal::Adopt(_)) => find(ASK, k).is_some(),
         Some(Modal::Fork(_)) => find(fork::KEYS, k).is_some(),
         Some(Modal::Rewind(v)) if v.busy.is_some() => find(ASK, k).is_some(),
@@ -3730,13 +4284,22 @@ fn bound(app: &App, k: KeyEvent) -> bool {
         Some(Modal::Sessions(_)) => find(sessions::KEYS, k).is_some(),
         Some(Modal::Gc(_)) => find(gc::KEYS, k).is_some(),
         Some(Modal::Doctor(_)) => find(doctor::KEYS, k).is_some(),
+        Some(Modal::Machines(_)) => find(crate::modals::machines::KEYS, k).is_some(),
+        Some(Modal::Group(_)) => find(crate::modals::group::KEYS, k).is_some(),
+        Some(Modal::Suggest(v)) if v.confirm => find(crate::modals::suggest::CONFIRM, k).is_some(),
+        Some(Modal::Suggest(_)) => find(crate::modals::suggest::KEYS, k).is_some(),
         Some(Modal::Removals(_)) => find(log::KEYS, k).is_some(),
+        Some(Modal::Trash(v)) if v.confirm.is_some() => find(trash::CONFIRM, k).is_some(),
+        Some(Modal::Trash(_)) => find(trash::KEYS, k).is_some(),
         Some(Modal::Stats(_)) => find(stats::KEYS, k).is_some(),
+        Some(Modal::Usage(v)) if v.inside.is_some() => find(crate::modals::usage::INSIDE, k).is_some(),
+        Some(Modal::Usage(_)) => find(crate::modals::usage::KEYS, k).is_some(),
         Some(Modal::ResolveOffer(_)) => find(resolve::KEYS, k).is_some(),
         Some(Modal::Settings(v)) if v.editing.is_some() => find(settings::EDIT, k).is_some(),
         Some(Modal::Settings(_)) => find(settings::KEYS, k).is_some(),
         Some(Modal::Diff(_)) => find(crate::diffview::KEYS, k).is_some(),
         Some(Modal::Job(_)) => find(job::KEYS, k).is_some(),
+        Some(Modal::Background) => find(crate::modals::background::KEYS, k).is_some(),
         Some(Modal::AddRepo(v)) if v.preview.is_some() => find(crate::add_repo::PREVIEW, k).is_some(),
         Some(Modal::AddRepo(_)) => find(crate::add_repo::PICK, k).is_some(),
     }
@@ -3799,6 +4362,7 @@ fn every_footer_hint_is_a_bound_key() {
         ('f', "fork"),
         ('?', "help"),
         ('L', "log"),
+        ('T', "trash"),
         ('t', "timings"),
         ('D', "doctor"),
         ('g', "cleanup, scanning"),
@@ -3897,5 +4461,480 @@ fn every_footer_hint_is_a_bound_key() {
     typed(&mut a, "/tmp/x");
     key(&mut a, KeyCode::Enter);
     check(&a, "add repo, previewing");
+    let mut a = app();
+    key(&mut a, KeyCode::Char('B'));
+    check(&a, "disk usage, loading");
+    a.on_msg(Msg::Usage {
+        root: "/work/app".into(),
+        result: Ok(Box::new(sample_usage(a.now_unix))),
+    });
+    check(&a, "disk usage");
+    key(&mut a, KeyCode::Down);
+    check(&a, "disk usage, a clone");
+    key(&mut a, KeyCode::Enter);
+    check(&a, "disk usage, inside a clone");
     assert!(seen > 40, "only {seen} states checked");
+}
+
+fn trashed(name: &str, at: u64, bytes: u64) -> clove_core::TrashItem {
+    clove_core::TrashItem {
+        entry: clove_core::TrashEntry {
+            id: format!("{name}-{at}"),
+            name: name.into(),
+            path: format!("/work/app.clove/{name}/app").into(),
+            branch: Some(name.replace('-', "/")),
+            head: Some("0123456789abcdef".into()),
+            branch_deleted: true,
+            slot: Some(1),
+            at,
+            by: clove_core::history::By::Hand,
+            reason: None,
+            restoring: None,
+            placed: None,
+        },
+        bytes,
+        checkpoints: 0,
+        expires_at: at + 7 * 86_400,
+    }
+}
+
+fn app_with_trash(items: Vec<clove_core::TrashItem>) -> App {
+    let mut app = app_with(true, vec![]);
+    let mut d = data("/work/app", status(true, 0), vec![]);
+    d.config.trash.keep_secs = 7 * 86_400;
+    d.trash = items;
+    app.apply_data(d);
+    app
+}
+
+#[test]
+fn a_removal_to_the_trash_offers_undo() {
+    let mut app = app();
+    for d in app.data.values_mut() {
+        d.config.trash.keep_secs = 7 * 86_400;
+    }
+    let task = Task::Remove {
+        name: "feat-login".into(),
+        opts: clove_core::RemoveOptions::default(),
+    };
+    let Some(Effect::Spawn { id, .. }) = app.spawn(task, After::Nothing).first().cloned() else {
+        panic!()
+    };
+    app.on_msg(Msg::Done(id, Ok(Outcome::Removed)));
+    let t = app
+        .toasts
+        .iter()
+        .find(|t| t.undo.is_some())
+        .expect("an undo toast");
+    assert_eq!(t.text, "moved feat-login to the trash");
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("z undo"), "{s}");
+    let fx = key(&mut app, KeyCode::Char('z'));
+    let Some(Effect::Spawn { id, root }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert_eq!(root, Some(PathBuf::from("/work/app")));
+    assert!(matches!(&app.job(id).unwrap().task, Task::Restore { query } if query == "feat-login"));
+    assert!(app.undo_offer().is_none(), "one undo per toast");
+    assert!(key(&mut app, KeyCode::Char('z')).is_empty());
+
+    // A purge, or the trash off, keeps the old words and offers nothing.
+    let task = Task::Remove {
+        name: "feat-login".into(),
+        opts: clove_core::RemoveOptions {
+            purge: true,
+            ..Default::default()
+        },
+    };
+    let Some(Effect::Spawn { id, .. }) = app.spawn(task, After::Nothing).first().cloned() else {
+        panic!()
+    };
+    app.on_msg(Msg::Done(id, Ok(Outcome::Removed)));
+    assert!(
+        app.toasts
+            .iter()
+            .any(|t| t.text == "removed feat-login" && t.undo.is_none())
+    );
+}
+
+#[test]
+fn t_lists_the_trash_and_restores_or_deletes() {
+    let mut app = app_with_trash(vec![
+        trashed("feat-login", NOW - 7200, 48 << 20),
+        clove_core::TrashItem {
+            checkpoints: 2,
+            ..trashed("old-spike", NOW - 3 * 86_400, 1 << 30)
+        },
+    ]);
+    key(&mut app, KeyCode::Char('T'));
+    assert!(matches!(app.modal, Some(Modal::Trash(_))));
+    let (s, _) = render(&mut app, 110, 20);
+    insta::assert_snapshot!("trash", s);
+    for want in [
+        "feat-login",
+        "48M",
+        "2h ago",
+        "old-spike",
+        "3d ago",
+        "removed",
+        "feat/login",
+        "2 checkpoints",
+    ] {
+        assert!(s.contains(want), "{want}:\n{s}");
+    }
+    assert_hints_bound(&app, "trash");
+
+    key(&mut app, KeyCode::Down);
+    key(&mut app, KeyCode::Char('d'));
+    assert_hints_bound(&app, "trash, asking");
+    let (s, _) = render(&mut app, 110, 20);
+    assert!(s.contains("delete old-spike for good?"), "{s}");
+    key(&mut app, KeyCode::Esc);
+    assert!(
+        matches!(&app.modal, Some(Modal::Trash(v)) if v.confirm.is_none()),
+        "esc keeps it"
+    );
+    key(&mut app, KeyCode::Char('d'));
+    let fx = key(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(
+        matches!(&app.job(id).unwrap().task, Task::PurgeTrash { ids } if ids == &[format!("old-spike-{}", NOW - 3 * 86_400)])
+    );
+
+    key(&mut app, KeyCode::Char('E'));
+    let fx = key(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(matches!(&app.job(id).unwrap().task, Task::PurgeTrash { ids } if ids.is_empty()));
+
+    key(&mut app, KeyCode::Up);
+    let fx = key(&mut app, KeyCode::Char('r'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(
+        matches!(&app.job(id).unwrap().task, Task::Restore { query } if query == &format!("feat-login-{}", NOW - 7200))
+    );
+    assert!(app.modal.is_none());
+
+    // A taken name: the core's refusal shows, with the way out.
+    app.on_msg(Msg::Done(
+        id,
+        Err(TaskError {
+            message: "can't restore `feat-login` as `feat-login`: a clone named `feat-login` exists; `clove restore feat-login-1 --as <new-name>` brings it back under another name".into(),
+            refusal: None,
+        }),
+    ));
+    assert!(
+        app.toasts
+            .iter()
+            .any(|t| t.kind == ToastKind::Err && t.text.contains("--as <new-name>"))
+    );
+}
+
+#[test]
+fn the_log_marks_clones_still_in_the_trash_and_r_restores_them() {
+    use clove_core::history::{By, Kind, Removed};
+    let item = trashed("feat-login", NOW - 7200, 1 << 20);
+    let mut app = app_with_trash(vec![item.clone()]);
+    let mut d = app.current().unwrap().clone();
+    let gone = |name: &str, trash: Option<String>| Removed {
+        at: NOW - 7200,
+        kind: Kind::Clone,
+        name: name.into(),
+        path: "/x".into(),
+        branch: Some("feat/x".into()),
+        head: Some("0123456789abcdef".into()),
+        by: By::Hand,
+        reason: None,
+        branch_deleted: true,
+        trash,
+        pr: None,
+        made_by: vec![],
+    };
+    d.history = vec![
+        gone("feat-gone", Some("feat-gone-1".into())),
+        gone("feat-login", Some(item.entry.id.clone())),
+    ];
+    app.apply_data(d);
+    key(&mut app, KeyCode::Char('L'));
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("in the trash"), "{s}");
+    assert!(
+        s.contains("branch back git branch feat/x"),
+        "purged since: the branch command\n{s}"
+    );
+    let fx = key(&mut app, KeyCode::Char('r'));
+    assert!(fx.is_empty(), "the first one is gone from the trash");
+    key(&mut app, KeyCode::Down);
+    assert_hints_bound(&app, "log on a restorable entry");
+    let fx = key(&mut app, KeyCode::Char('r'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(matches!(&app.job(id).unwrap().task, Task::Restore { query } if query == &item.entry.id));
+}
+
+fn sample_usage(now: u64) -> clove_core::RepoUsage {
+    use clove_core::usage::{CheckpointUsage, Split, UsageItem, UsageKind};
+    const G: u64 = 1 << 30;
+    const M: u64 = 1 << 20;
+    let item = |kind, name: &str, bytes, shared, freed| UsageItem {
+        kind,
+        name: name.into(),
+        bytes,
+        referenced_bytes: bytes + shared,
+        shared_with_golden: shared,
+        freed_bytes: freed,
+        path: matches!(kind, UsageKind::Clone).then(|| format!("/work/app.clove/{name}/app").into()),
+        id: None,
+        checkpoints: vec![],
+    };
+    let mut login = item(
+        UsageKind::Clone,
+        "feat-login",
+        3 * G + 700 * M,
+        12 * G,
+        Some(3 * G + 700 * M),
+    );
+    login.checkpoints = vec![CheckpointUsage {
+        id: "cp-1".into(),
+        own_bytes: 120 * M,
+    }];
+    let items = vec![
+        item(
+            UsageKind::Golden,
+            "golden image (gen-3)",
+            15 * G,
+            0,
+            Some(527 * M),
+        ),
+        login,
+        item(UsageKind::Clone, "fix-race", 2 * G, 8 * G, Some(2 * G)),
+        item(UsageKind::Spare, "spare", 284 * M, 14 * G, Some(284 * M)),
+        item(UsageKind::Trash, "old-spike", 1100 * M, 11 * G, Some(1100 * M)),
+        item(
+            UsageKind::Shared,
+            "shared by clones, not in the golden image",
+            194 * M,
+            0,
+            None,
+        ),
+        item(UsageKind::State, "records and git state", 632 << 10, 0, None),
+    ];
+    clove_core::RepoUsage {
+        repo: "app".into(),
+        root: "/work/app".into(),
+        backend: None,
+        total_bytes: items.iter().map(|i| i.bytes).sum(),
+        naive_bytes: 99 * G,
+        split: Split::Exact,
+        method: "each image file's physical blocks on the APFS volume (F_LOG2PHYS_EXT), merged so a block shared by clones counts once".into(),
+        items,
+        state: "/home/me/.clove/repos/app".into(),
+        measured_at: now - 30,
+        took_ms: 120.0,
+        key: String::new(),
+    }
+}
+
+#[test]
+fn disk_usage_view() {
+    let mut app = app();
+    let fx = key(&mut app, KeyCode::Char('B'));
+    assert!(matches!(&fx[..], [Effect::LoadUsage { .. }]), "{fx:?}");
+    assert!(app.needs_usage());
+    app.on_msg(Msg::Usage {
+        root: "/work/app".into(),
+        result: Ok(Box::new(sample_usage(app.now_unix))),
+    });
+    let (s, _) = render(&mut app, 110, 30);
+    insta::assert_snapshot!(s);
+
+    // Enter on a clone looks inside it, Esc comes back.
+    key(&mut app, KeyCode::Down);
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(
+        matches!(&fx[..], [Effect::LoadUsageInside { what, .. }] if what == "feat-login"),
+        "{fx:?}"
+    );
+    let e = |name: &str, bytes: u64, files| clove_core::InsideEntry {
+        name: name.into(),
+        bytes,
+        files,
+    };
+    app.on_msg(Msg::UsageInside {
+        root: "/work/app".into(),
+        what: "feat-login".into(),
+        result: Ok(Box::new(clove_core::Inside {
+            what: "feat-login".into(),
+            path: "/work/app.clove/feat-login/app".into(),
+            bytes: 4 << 30,
+            files: 182_000,
+            volume_used: Some(5 << 30),
+            entries: vec![e("node_modules", 3 << 30, 150_000), e("src", 600 << 20, 30_000)],
+            kinds: vec![e("dependencies", 3 << 30, 150_000), e("source", 1 << 30, 32_000)],
+            note: None,
+            took_ms: 800.0,
+        })),
+    });
+    let (s, _) = render(&mut app, 110, 30);
+    insta::assert_snapshot!("disk_usage_inside", s);
+    key(&mut app, KeyCode::Esc);
+    assert!(matches!(&app.modal, Some(Modal::Usage(v)) if v.inside.is_none()));
+    key(&mut app, KeyCode::Esc);
+    assert!(app.modal.is_none());
+}
+
+// ---- groups ------------------------------------------------------------
+
+fn grouped() -> App {
+    let mut cl = clones();
+    cl[0].group = Some("auth".into());
+    cl[3].group = Some("auth".into());
+    cl[1].group = Some("perf".into());
+    let mut kid = clone("fix-race-a", Some("fix/race-a"), true);
+    kid.forked_from = Some("fix-race".into());
+    kid.group = Some("auth".into());
+    cl.push(kid);
+    cl.push(clone("feat-billing-retry", Some("feat/billing-retry"), true));
+    cl.push(clone("fix-billing-rounding", Some("fix/billing-rounding"), true));
+    let mut app = app_with(true, cl);
+    let root = app.current().unwrap().root.clone();
+    let d = app.data.get_mut(&root).unwrap();
+    d.group_colors.insert("auth".into(), "blue".into());
+    app
+}
+
+#[test]
+fn grouped_list() {
+    let mut app = grouped();
+    let (s, _) = render(&mut app, 120, 24);
+    insta::assert_snapshot!(s);
+    assert!(
+        s.contains("fix-race-a in auth"),
+        "a fork filed apart says where: {s}"
+    );
+    let order: Vec<&str> = app.visible().iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(
+        order,
+        [
+            "feat-login",
+            "pierre-onboarding-flow",
+            "fix-race",
+            "fix-race-a",
+            "spike-cache",
+            "detached",
+            "feat-billing-retry",
+            "fix-billing-rounding"
+        ],
+        "groups by name, forks under their parent, the ungrouped last"
+    );
+}
+
+#[test]
+fn g_moves_a_clone_to_a_group() {
+    use crate::modals::group::Choice;
+    let mut app = grouped();
+    let i = app
+        .visible()
+        .iter()
+        .position(|c| c.name == "feat-billing-retry")
+        .unwrap();
+    app.list.selected = i;
+    key(&mut app, KeyCode::Char('G'));
+    let Some(Modal::Group(p)) = &app.modal else {
+        panic!("G opens the picker")
+    };
+    let choices = p.choices();
+    assert_eq!(
+        choices[0],
+        Choice::Group("billing".into()),
+        "the suggestion first"
+    );
+    assert!(
+        matches!(&choices[1], Choice::All(g, all) if g == "billing" && all.len() == 2),
+        "{choices:?}"
+    );
+    assert!(choices.contains(&Choice::Group("auth".into())));
+    assert!(!choices.contains(&Choice::Clear), "it is in no group");
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("group these 2 clones as billing"), "{s}");
+    assert_hints_bound(&app, "group picker");
+
+    typed(&mut app, "docs");
+    let Some(Modal::Group(p)) = &app.modal else {
+        panic!()
+    };
+    assert_eq!(p.choices(), vec![Choice::New("docs".into())]);
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(app.modal.is_none());
+    assert_eq!(
+        fx,
+        vec![Effect::SetGroup {
+            root: "/work/app".into(),
+            clones: vec!["feat-billing-retry".into()],
+            group: Some("docs".into()),
+        }]
+    );
+
+    app.list.selected = 0;
+    key(&mut app, KeyCode::Char('G'));
+    let Some(Modal::Group(p)) = &app.modal else {
+        panic!()
+    };
+    assert_eq!(p.current.as_deref(), Some("auth"));
+    assert_eq!(p.choices().last(), Some(&Choice::Clear));
+    key(&mut app, KeyCode::Up);
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(
+        matches!(&fx[..], [Effect::SetGroup { group: None, .. }]),
+        "{fx:?}"
+    );
+
+    // A clone with forks: they move with it unless tab says not to.
+    let i = app.visible().iter().position(|c| c.name == "fix-race").unwrap();
+    app.list.selected = i;
+    key(&mut app, KeyCode::Char('G'));
+    let Some(Modal::Group(p)) = &app.modal else {
+        panic!()
+    };
+    assert_eq!(p.forks, ["fix-race-a"]);
+    assert!(p.with_forks);
+    let (s, _) = render(&mut app, 120, 30);
+    assert!(s.contains("also move its 1 fork"), "{s}");
+    assert_hints_bound(&app, "group picker with forks");
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(
+        matches!(&fx[..], [Effect::SetGroup { clones, .. }] if clones == &["fix-race", "fix-race-a"]),
+        "{fx:?}"
+    );
+    key(&mut app, KeyCode::Char('G'));
+    key(&mut app, KeyCode::Tab);
+    let fx = key(&mut app, KeyCode::Enter);
+    assert!(
+        matches!(&fx[..], [Effect::SetGroup { clones, .. }] if clones == &["fix-race"]),
+        "{fx:?}"
+    );
+}
+
+#[test]
+fn a_clone_made_with_a_path_stays_there_on_rename() {
+    let mut app = app();
+    let mut list = clones();
+    list[0].path = "/work/threads/t-1".into();
+    list[0].placed = true;
+    app.apply_data(data("/work/app", status(true, list.len()), list));
+    key(&mut app, KeyCode::Char('N'));
+    let Some(Modal::Rename(f)) = &mut app.modal else {
+        panic!()
+    };
+    f.input.set("other");
+    let Some(Modal::Rename(f)) = &app.modal else {
+        panic!()
+    };
+    assert_eq!(app.rename_preview(f).0[0], "stays at /work/threads/t-1");
 }

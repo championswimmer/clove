@@ -1,0 +1,1943 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "mockito",
+  "url": "https://github.com/mockito/mockito",
+  "commit": "32938e6e79f1a650fff2ffe099a10b2c5cd7aee8",
+  "why": "Java on Gradle, with its build cache on: a library most JVM projects test with.",
+  "toolchains": [
+    "gradle",
+    "java"
+  ],
+  "machine": {
+    "id": "macos-tart",
+    "target": "tart",
+    "os": "macos",
+    "arch": "arm64",
+    "cpus": 10,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": "Apple M4 Max (Virtual)",
+    "model": "VirtualMac2,1",
+    "mem_gb": 32,
+    "os_version": "macOS 26.6.2"
+  },
+  "started_at": "2026-11-30T05:50:32+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.56.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`; then ./gradlew --no-daemon --quiet assemble",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`; then ./gradlew --no-daemon --quiet assemble",
+      "supported": true,
+      "reason": null
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/Users/admin/clove-bench/mockito/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /Users/admin/clove-bench/mockito/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "fatal: gitfile does not point to a valid repository: /Users/admin/clove-bench-src/.git",
+      "config": "git config --local:\ngtr.worktrees.dir = /Users/admin/clove-bench/mockito/wt/gtr\ngtr.copy.includeDirs = .gradle\ngtr.copy.includeDirs = build-logic/.gradle\ngtr.copy.includeDirs = build-logic/conventions/build\ngtr.copy.includeDirs = build\ngtr.copy.includeDirs = mockito-core/build\ngtr.copy.includeDirs = mockito-extensions/mockito-errorprone/build\ngtr.copy.includeDirs = mockito-extensions/mockito-junit-jupiter/build\ngtr.copy.includeDirs = mockito-extensions/mockito-proxy/build\ngtr.copy.includeDirs = mockito-extensions/mockito-subclass/build\ngtr.copy.includeDirs = mockito-integration-tests/extensions-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/graalvm-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/groovy-inline-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/groovy-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/inline-mocks-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/java-21-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/junit-jupiter-extension-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/junit-jupiter-inline-mock-maker-extension-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/junit-jupiter-parallel-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/kotlin-release-coroutines-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/kotlin-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/memory-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/module-named-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/module-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/osgi-tests/build\ngtr.copy.includeDirs = mockito-integration-tests/programmatic-tests/build\ngtr.hook.postCreate = sh /Users/admin/clove-bench/mockito/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/Users/admin/clove-bench/mockito/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /Users/admin/clove-bench/mockito/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 1.0557909159997507,
+    "main_setup_s": 115.70835295800134,
+    "main_setup_steps": {
+      "gradle": 100.7260000705719,
+      "assemble": 14.944999933242798
+    },
+    "clove_init_s": 30.121550916999695,
+    "clove_init_disk_bytes": 88637440,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 501.02774999999997
+      },
+      {
+        "step": "mount",
+        "ms": 177.600291
+      },
+      {
+        "step": "checkout",
+        "ms": 91.073667
+      },
+      {
+        "step": "warm gradle",
+        "ms": 16266.446208000001
+      },
+      {
+        "step": "warm assemble",
+        "ms": 12524.067708
+      },
+      {
+        "step": "index",
+        "ms": 57.459792
+      },
+      {
+        "step": "unmount",
+        "ms": 285.692208
+      }
+    ],
+    "rift_init_s": 0.004543791999822133
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T05:53:00+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.800623791999897,
+      "create_s": 0.10256229199876543,
+      "setup_s": 17.69804820799982,
+      "disk_bytes": 75616256,
+      "du_bytes": 63750144,
+      "status_s": 0.05037104199982423,
+      "check_ok": true,
+      "check_s": 0.005046083000706858,
+      "rm_s": 0.16119120900111739,
+      "steps": {
+        "gradle": 8.561000108718872,
+        "assemble": 9.093999862670898
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T05:53:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.770326083000327,
+      "create_s": 9.770319041999755,
+      "setup_s": null,
+      "disk_bytes": 74809344,
+      "du_bytes": 64286720,
+      "status_s": 0.021946041999399313,
+      "check_ok": true,
+      "check_s": 0.004316208000091137,
+      "rm_s": 0.2749188750003668,
+      "steps": {},
+      "clove": {
+        "total_ms": 383.935083,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.059583
+          },
+          {
+            "step": "mount",
+            "ms": 248.084708
+          },
+          {
+            "step": "checkout",
+            "ms": 33.978083999999996
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-0-clove/mockito"
+    },
+    {
+      "rep": 0,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T05:53:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.375694374999512,
+      "create_s": 9.37568233300044,
+      "setup_s": null,
+      "disk_bytes": 74395648,
+      "du_bytes": 64286720,
+      "status_s": 0.019535875000656233,
+      "check_ok": true,
+      "check_s": 0.0048627920004946645,
+      "rm_s": 0.26288600000043516,
+      "steps": {},
+      "clove": {
+        "total_ms": 104.39825,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.289792
+          },
+          {
+            "step": "checkout",
+            "ms": 39.674833
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-0-clove-spare/mockito"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T05:53:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.98611416699896,
+      "create_s": 16.98611012499896,
+      "setup_s": null,
+      "disk_bytes": 75792384,
+      "du_bytes": 66125824,
+      "status_s": 0.045764582999254344,
+      "check_ok": true,
+      "check_s": 0.004188874998362735,
+      "rm_s": 0.28838249999898835,
+      "steps": {
+        "gradle": 7.707000017166138,
+        "assemble": 8.797000169754028
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T05:54:06+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.075151708000703,
+      "create_s": 18.07514466700013,
+      "setup_s": null,
+      "disk_bytes": 75829248,
+      "du_bytes": 66093056,
+      "status_s": 0.046929666999858455,
+      "check_ok": true,
+      "check_s": 0.004673749999710708,
+      "rm_s": 1.0397694169987517,
+      "steps": {
+        "gradle": 7.740000009536743,
+        "assemble": 8.726999998092651
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T05:54:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.933541791999232,
+      "create_s": 16.93353691700031,
+      "setup_s": null,
+      "disk_bytes": 75558912,
+      "du_bytes": 63684608,
+      "status_s": 0.04626191699935589,
+      "check_ok": true,
+      "check_s": 0.004599249999955646,
+      "rm_s": 0.17068775000007008,
+      "steps": {
+        "gradle": 7.98799991607666,
+        "assemble": 8.783999919891357
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 6,
+      "warmup": true,
+      "started_at": "2026-11-30T05:54:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.721246625000276,
+      "create_s": 0.04974658399987675,
+      "setup_s": 16.671492707999278,
+      "disk_bytes": 67776512,
+      "du_bytes": 67944448,
+      "status_s": 0.10611212499861722,
+      "check_ok": true,
+      "check_s": 0.00480904100004409,
+      "rm_s": 0.15421104100096272,
+      "steps": {
+        "gradle": 7.7149999141693115,
+        "assemble": 8.921000003814697
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:55:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.730392333000054,
+      "create_s": 9.73037983299946,
+      "setup_s": null,
+      "disk_bytes": 74391552,
+      "du_bytes": 64286720,
+      "status_s": 0.022360625000146683,
+      "check_ok": true,
+      "check_s": 0.004354291000709054,
+      "rm_s": 0.26227066600040416,
+      "steps": {},
+      "clove": {
+        "total_ms": 386.9685,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.067792
+          },
+          {
+            "step": "mount",
+            "ms": 249.567417
+          },
+          {
+            "step": "checkout",
+            "ms": 36.044875
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-1-clove/mockito"
+    },
+    {
+      "rep": 1,
+      "tool": "clove-spare",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:55:19+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.690023957999074,
+      "create_s": 9.690016249998735,
+      "setup_s": null,
+      "disk_bytes": 74293248,
+      "du_bytes": 64286720,
+      "status_s": 0.020549959001073148,
+      "check_ok": true,
+      "check_s": 0.004459583000425482,
+      "rm_s": 0.2608734170007665,
+      "steps": {},
+      "clove": {
+        "total_ms": 117.232958,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.286458
+          },
+          {
+            "step": "checkout",
+            "ms": 44.72375
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-1-clove-spare/mockito"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:55:32+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.772495000001072,
+      "create_s": 16.772490834000564,
+      "setup_s": null,
+      "disk_bytes": 76132352,
+      "du_bytes": 66125824,
+      "status_s": 0.0510712080013036,
+      "check_ok": true,
+      "check_s": 0.00471487499999057,
+      "rm_s": 0.29158437499972933,
+      "steps": {
+        "gradle": 7.516000032424927,
+        "assemble": 8.799999952316284
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:55:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.71840762500142,
+      "create_s": 18.718401083000572,
+      "setup_s": null,
+      "disk_bytes": 76742656,
+      "du_bytes": 66093056,
+      "status_s": 0.04661666699939815,
+      "check_ok": true,
+      "check_s": 0.00444670899923949,
+      "rm_s": 1.019703166999534,
+      "steps": {
+        "gradle": 7.977999925613403,
+        "assemble": 9.214999914169312
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:56:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.17150233400025,
+      "create_s": 17.17149845899985,
+      "setup_s": null,
+      "disk_bytes": 75845632,
+      "du_bytes": 63684608,
+      "status_s": 0.04678629100089893,
+      "check_ok": true,
+      "check_s": 0.00441549999959534,
+      "rm_s": 0.17347945799883746,
+      "steps": {
+        "gradle": 8.143999814987183,
+        "assemble": 8.876999855041504
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:56:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.67433874999915,
+      "create_s": 0.04963454099925002,
+      "setup_s": 16.624695250000514,
+      "disk_bytes": 67809280,
+      "du_bytes": 67932160,
+      "status_s": 0.10620341600042593,
+      "check_ok": true,
+      "check_s": 0.004327208000177052,
+      "rm_s": 0.14624779199948534,
+      "steps": {
+        "gradle": 7.751999855041504,
+        "assemble": 8.836999893188477
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:56:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.157440166000015,
+      "create_s": 0.10299970800042502,
+      "setup_s": 17.054427125000075,
+      "disk_bytes": 75444224,
+      "du_bytes": 63750144,
+      "status_s": 0.05019733299923246,
+      "check_ok": true,
+      "check_s": 0.004125625000597211,
+      "rm_s": 0.156852334001087,
+      "steps": {
+        "gradle": 8.278000116348267,
+        "assemble": 8.731000185012817
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove-spare",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:57:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.224380083000142,
+      "create_s": 9.224373000000924,
+      "setup_s": null,
+      "disk_bytes": 74366976,
+      "du_bytes": 64286720,
+      "status_s": 0.02063037500010978,
+      "check_ok": true,
+      "check_s": 0.004519833999438561,
+      "rm_s": 0.261972042000707,
+      "steps": {},
+      "clove": {
+        "total_ms": 125.746875,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.27987500000000004
+          },
+          {
+            "step": "checkout",
+            "ms": 44.219125
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-2-clove-spare/mockito"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:57:27+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.143567332999737,
+      "create_s": 17.143563666000773,
+      "setup_s": null,
+      "disk_bytes": 75730944,
+      "du_bytes": 66125824,
+      "status_s": 0.04589812499943946,
+      "check_ok": true,
+      "check_s": 0.0043411249989731004,
+      "rm_s": 0.2952867920012068,
+      "steps": {
+        "gradle": 7.831000089645386,
+        "assemble": 8.855999946594238
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:57:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.201621375001196,
+      "create_s": 18.201616916001512,
+      "setup_s": null,
+      "disk_bytes": 76853248,
+      "du_bytes": 66093056,
+      "status_s": 0.047667458000432816,
+      "check_ok": true,
+      "check_s": 0.0046018329994694795,
+      "rm_s": 1.020245542000339,
+      "steps": {
+        "gradle": 7.690999984741211,
+        "assemble": 8.90499997138977
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:58:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.998057750000953,
+      "create_s": 16.99805241700051,
+      "setup_s": null,
+      "disk_bytes": 75522048,
+      "du_bytes": 63684608,
+      "status_s": 0.04689304100065783,
+      "check_ok": true,
+      "check_s": 0.004256457999872509,
+      "rm_s": 0.17210029200032295,
+      "steps": {
+        "gradle": 8.108000040054321,
+        "assemble": 8.726999998092651
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:58:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.695358875000238,
+      "create_s": 0.044787249998989864,
+      "setup_s": 16.65056462499888,
+      "disk_bytes": 67907584,
+      "du_bytes": 67944448,
+      "status_s": 0.10534799999913957,
+      "check_ok": true,
+      "check_s": 0.004194040999209392,
+      "rm_s": 0.14603366699884646,
+      "steps": {
+        "gradle": 7.628999948501587,
+        "assemble": 8.991000175476074
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:58:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.282466749999003,
+      "create_s": 0.10977699999966717,
+      "setup_s": 17.17268120800145,
+      "disk_bytes": 75550720,
+      "du_bytes": 63750144,
+      "status_s": 0.05066041700047208,
+      "check_ok": true,
+      "check_s": 0.004798375000973465,
+      "rm_s": 0.1635108329992363,
+      "steps": {
+        "gradle": 8.329999923706055,
+        "assemble": 8.811999797821045
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:59:08+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.70599141599996,
+      "create_s": 9.705981000000975,
+      "setup_s": null,
+      "disk_bytes": 75395072,
+      "du_bytes": 64286720,
+      "status_s": 0.022477957998489728,
+      "check_ok": true,
+      "check_s": 0.004300832999433624,
+      "rm_s": 0.28577333300017926,
+      "steps": {},
+      "clove": {
+        "total_ms": 398.999375,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.08633400000000001
+          },
+          {
+            "step": "mount",
+            "ms": 264.568667
+          },
+          {
+            "step": "checkout",
+            "ms": 38.990167
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-2-clove/mockito"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:59:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.817735874999926,
+      "create_s": 16.817731708999418,
+      "setup_s": null,
+      "disk_bytes": 75915264,
+      "du_bytes": 66125824,
+      "status_s": 0.04667058400082169,
+      "check_ok": true,
+      "check_s": 0.004609417001120164,
+      "rm_s": 0.29319391600074596,
+      "steps": {
+        "gradle": 7.684000015258789,
+        "assemble": 8.667999982833862
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:59:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.9804377499986,
+      "create_s": 17.98043195900027,
+      "setup_s": null,
+      "disk_bytes": 75718656,
+      "du_bytes": 66093056,
+      "status_s": 0.045932541999718524,
+      "check_ok": true,
+      "check_s": 0.004175875001237728,
+      "rm_s": 1.0625795830001152,
+      "steps": {
+        "gradle": 7.6529998779296875,
+        "assemble": 8.80299997329712
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T06:00:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.18405475000145,
+      "create_s": 17.18405037500088,
+      "setup_s": null,
+      "disk_bytes": 75632640,
+      "du_bytes": 63684608,
+      "status_s": 0.047555832999933045,
+      "check_ok": true,
+      "check_s": 0.004492750000281376,
+      "rm_s": 0.17449266699986765,
+      "steps": {
+        "gradle": 8.174999952316284,
+        "assemble": 8.8510000705719
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T06:00:23+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.969655541000975,
+      "create_s": 0.047304499999881955,
+      "setup_s": 16.92234045800069,
+      "disk_bytes": 67842048,
+      "du_bytes": 67944448,
+      "status_s": 0.10588979100066354,
+      "check_ok": true,
+      "check_s": 0.005031374999816762,
+      "rm_s": 0.14730824999969627,
+      "steps": {
+        "gradle": 7.881999969482422,
+        "assemble": 9.005000114440918
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T06:00:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.170689708000282,
+      "create_s": 0.09370058300009987,
+      "setup_s": 17.076977209000688,
+      "disk_bytes": 75640832,
+      "du_bytes": 63750144,
+      "status_s": 0.052612333000070066,
+      "check_ok": true,
+      "check_s": 0.004697416999988491,
+      "rm_s": 0.16160941700036346,
+      "steps": {
+        "gradle": 8.118000030517578,
+        "assemble": 8.922999858856201
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T06:01:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.824521209000523,
+      "create_s": 9.82451179200143,
+      "setup_s": null,
+      "disk_bytes": 74915840,
+      "du_bytes": 64286720,
+      "status_s": 0.022383374998753425,
+      "check_ok": true,
+      "check_s": 0.004308249999667169,
+      "rm_s": 0.2557798340003501,
+      "steps": {},
+      "clove": {
+        "total_ms": 381.387834,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.062334
+          },
+          {
+            "step": "mount",
+            "ms": 230.342375
+          },
+          {
+            "step": "checkout",
+            "ms": 38.347916000000005
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-3-clove/mockito"
+    },
+    {
+      "rep": 3,
+      "tool": "clove-spare",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T06:01:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.547906333000356,
+      "create_s": 9.547900875000778,
+      "setup_s": null,
+      "disk_bytes": 74444800,
+      "du_bytes": 64286720,
+      "status_s": 0.019514042000082554,
+      "check_ok": true,
+      "check_s": 0.004270541001460515,
+      "rm_s": 0.26372875000015483,
+      "steps": {},
+      "clove": {
+        "total_ms": 128.151375,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.398125
+          },
+          {
+            "step": "checkout",
+            "ms": 44.644333
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-3-clove-spare/mockito"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T06:01:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.191109125000366,
+      "create_s": 18.191103540999393,
+      "setup_s": null,
+      "disk_bytes": 75882496,
+      "du_bytes": 66093056,
+      "status_s": 0.04672200000095472,
+      "check_ok": true,
+      "check_s": 0.004846499999985099,
+      "rm_s": 1.0442670000011276,
+      "steps": {
+        "gradle": 7.671000003814697,
+        "assemble": 8.937999963760376
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T06:01:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.211588250000204,
+      "create_s": 17.211582708001515,
+      "setup_s": null,
+      "disk_bytes": 75460608,
+      "du_bytes": 63684608,
+      "status_s": 0.0464628330009873,
+      "check_ok": true,
+      "check_s": 0.004214208000121289,
+      "rm_s": 0.17430041699844878,
+      "steps": {
+        "gradle": 8.003000020980835,
+        "assemble": 9.050999879837036
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T06:02:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.654630916000315,
+      "create_s": 0.04385583299881546,
+      "setup_s": 16.61076541699913,
+      "disk_bytes": 69062656,
+      "du_bytes": 67944448,
+      "status_s": 0.11156766699969012,
+      "check_ok": true,
+      "check_s": 0.004584625001371023,
+      "rm_s": 0.14312408299883828,
+      "steps": {
+        "gradle": 7.4670000076293945,
+        "assemble": 9.089999914169312
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T06:02:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.110256082998603,
+      "create_s": 0.10288395799943828,
+      "setup_s": 17.007367207999778,
+      "disk_bytes": 77750272,
+      "du_bytes": 63750144,
+      "status_s": 0.04633470800035866,
+      "check_ok": true,
+      "check_s": 0.004362292000223533,
+      "rm_s": 0.15965987500021583,
+      "steps": {
+        "gradle": 8.047999858856201,
+        "assemble": 8.92199993133545
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T06:02:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.748614750000343,
+      "create_s": 9.7486086659992,
+      "setup_s": null,
+      "disk_bytes": 74395648,
+      "du_bytes": 64286720,
+      "status_s": 0.022422792000725167,
+      "check_ok": true,
+      "check_s": 0.004714499998954125,
+      "rm_s": 0.28704662500058475,
+      "steps": {},
+      "clove": {
+        "total_ms": 428.128,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.060583
+          },
+          {
+            "step": "mount",
+            "ms": 242.322666
+          },
+          {
+            "step": "checkout",
+            "ms": 33.149583
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-4-clove/mockito"
+    },
+    {
+      "rep": 4,
+      "tool": "clove-spare",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T06:03:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.400187334000293,
+      "create_s": 9.400183249999827,
+      "setup_s": null,
+      "disk_bytes": 74444800,
+      "du_bytes": 64286720,
+      "status_s": 0.019530832998498227,
+      "check_ok": true,
+      "check_s": 0.004258667000613059,
+      "rm_s": 0.2653549999995448,
+      "steps": {},
+      "clove": {
+        "total_ms": 118.694708,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.334375
+          },
+          {
+            "step": "checkout",
+            "ms": 42.455625
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-4-clove-spare/mockito"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T06:03:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.243213042000207,
+      "create_s": 17.243208959000185,
+      "setup_s": null,
+      "disk_bytes": 75747328,
+      "du_bytes": 66125824,
+      "status_s": 0.0465029160004633,
+      "check_ok": true,
+      "check_s": 0.004155749998972169,
+      "rm_s": 0.282895667000048,
+      "steps": {
+        "gradle": 7.702000141143799,
+        "assemble": 9.089999914169312
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T06:03:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.853009417000067,
+      "create_s": 16.853004332999262,
+      "setup_s": null,
+      "disk_bytes": 75354112,
+      "du_bytes": 63684608,
+      "status_s": 0.04583437499968568,
+      "check_ok": true,
+      "check_s": 0.004315291000239085,
+      "rm_s": 0.17316687499987893,
+      "steps": {
+        "gradle": 7.925999879837036,
+        "assemble": 8.769000053405762
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T06:03:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.171577958999478,
+      "create_s": 0.056402459000310046,
+      "setup_s": 17.11516520800069,
+      "disk_bytes": 68370432,
+      "du_bytes": 67944448,
+      "status_s": 0.10655004199907125,
+      "check_ok": true,
+      "check_s": 0.0047199590007949155,
+      "rm_s": 0.14577079199989385,
+      "steps": {
+        "gradle": 7.889999866485596,
+        "assemble": 9.184999942779541
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T06:04:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.92405725000026,
+      "create_s": 0.10297012499904667,
+      "setup_s": 16.821080583000366,
+      "disk_bytes": 75444224,
+      "du_bytes": 63750144,
+      "status_s": 0.04666283400001703,
+      "check_ok": true,
+      "check_s": 0.0040659170008439105,
+      "rm_s": 0.1630206249992625,
+      "steps": {
+        "gradle": 8.077999830245972,
+        "assemble": 8.706000089645386
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T06:04:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.85486200000014,
+      "create_s": 9.854852166001365,
+      "setup_s": null,
+      "disk_bytes": 74387456,
+      "du_bytes": 64286720,
+      "status_s": 0.022298208999927738,
+      "check_ok": true,
+      "check_s": 0.00435562500024389,
+      "rm_s": 0.2699728330007929,
+      "steps": {},
+      "clove": {
+        "total_ms": 380.390792,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.061875
+          },
+          {
+            "step": "mount",
+            "ms": 251.2005
+          },
+          {
+            "step": "checkout",
+            "ms": 39.732625
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-5-clove/mockito"
+    },
+    {
+      "rep": 5,
+      "tool": "clove-spare",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T06:04:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.421077500001047,
+      "create_s": 9.421073041001364,
+      "setup_s": null,
+      "disk_bytes": 74694656,
+      "du_bytes": 64286720,
+      "status_s": 0.021251624999422347,
+      "check_ok": true,
+      "check_s": 0.005868332998943515,
+      "rm_s": 0.3180421249999199,
+      "steps": {},
+      "clove": {
+        "total_ms": 126.92066699999998,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.32625
+          },
+          {
+            "step": "checkout",
+            "ms": 42.800708
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-5-clove-spare/mockito"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T06:05:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.05247962500107,
+      "create_s": 17.052474792000794,
+      "setup_s": null,
+      "disk_bytes": 75788288,
+      "du_bytes": 66125824,
+      "status_s": 0.04686916600076074,
+      "check_ok": true,
+      "check_s": 0.004419500000949483,
+      "rm_s": 0.2843597079991014,
+      "steps": {
+        "gradle": 7.605000019073486,
+        "assemble": 8.989000082015991
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T06:05:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.811395875000017,
+      "create_s": 17.811390500000925,
+      "setup_s": null,
+      "disk_bytes": 75718656,
+      "du_bytes": 66093056,
+      "status_s": 0.04788620900035312,
+      "check_ok": true,
+      "check_s": 0.00420891700014181,
+      "rm_s": 1.0463598750011442,
+      "steps": {
+        "gradle": 7.414999961853027,
+        "assemble": 8.825999975204468
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T06:05:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.96060295800089,
+      "create_s": 0.044413499999791384,
+      "setup_s": 16.916176749999067,
+      "disk_bytes": 67833856,
+      "du_bytes": 67944448,
+      "status_s": 0.10909558300045319,
+      "check_ok": true,
+      "check_s": 0.004651334000300267,
+      "rm_s": 0.14537824999933946,
+      "steps": {
+        "gradle": 7.770999908447266,
+        "assemble": 9.11299991607666
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T06:06:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.060812207999334,
+      "create_s": 0.10903458299981139,
+      "setup_s": 16.951769625000452,
+      "disk_bytes": 78823424,
+      "du_bytes": 63750144,
+      "status_s": 0.05277854199994181,
+      "check_ok": true,
+      "check_s": 0.005015542001274298,
+      "rm_s": 0.16505441600020276,
+      "steps": {
+        "gradle": 8.075000047683716,
+        "assemble": 8.84499979019165
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T06:06:22+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.820940958999927,
+      "create_s": 9.820929542000158,
+      "setup_s": null,
+      "disk_bytes": 80859136,
+      "du_bytes": 64286720,
+      "status_s": 0.022724708998794085,
+      "check_ok": true,
+      "check_s": 0.004284499998902902,
+      "rm_s": 0.2693840829997498,
+      "steps": {},
+      "clove": {
+        "total_ms": 357.0505,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.057459
+          },
+          {
+            "step": "mount",
+            "ms": 242.466833
+          },
+          {
+            "step": "checkout",
+            "ms": 45.555084
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-6-clove/mockito"
+    },
+    {
+      "rep": 6,
+      "tool": "clove-spare",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T06:06:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.96634420800001,
+      "create_s": 9.966333332999056,
+      "setup_s": null,
+      "disk_bytes": 61100032,
+      "du_bytes": 64286720,
+      "status_s": 0.019773458001509425,
+      "check_ok": true,
+      "check_s": 0.004588375000821543,
+      "rm_s": 0.24912812500042492,
+      "steps": {},
+      "clove": {
+        "total_ms": 118.222875,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.333083
+          },
+          {
+            "step": "checkout",
+            "ms": 46.63475
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-6-clove-spare/mockito"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T06:06:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.973775166999985,
+      "create_s": 16.973772667000958,
+      "setup_s": null,
+      "disk_bytes": 77090816,
+      "du_bytes": 66125824,
+      "status_s": 0.053741250001621665,
+      "check_ok": true,
+      "check_s": 0.004813249999642721,
+      "rm_s": 0.2926362500002142,
+      "steps": {
+        "gradle": 7.499000072479248,
+        "assemble": 9.026999950408936
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T06:07:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.00768062499992,
+      "create_s": 18.00767570899916,
+      "setup_s": null,
+      "disk_bytes": 75837440,
+      "du_bytes": 66097152,
+      "status_s": 0.047123291000389145,
+      "check_ok": true,
+      "check_s": 0.004225999999107444,
+      "rm_s": 1.0354599170004803,
+      "steps": {
+        "gradle": 7.50600004196167,
+        "assemble": 8.855000019073486
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T06:07:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.25737966699853,
+      "create_s": 17.2573726669998,
+      "setup_s": null,
+      "disk_bytes": 75448320,
+      "du_bytes": 63684608,
+      "status_s": 0.04614699999910954,
+      "check_ok": true,
+      "check_s": 0.004482416999962879,
+      "rm_s": 0.17306399999870337,
+      "steps": {
+        "gradle": 8.035000085830688,
+        "assemble": 9.075999975204468
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T06:07:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.129545375000816,
+      "create_s": 0.09364095800083305,
+      "setup_s": 17.03589762500087,
+      "disk_bytes": 75743232,
+      "du_bytes": 63750144,
+      "status_s": 0.05232791700109374,
+      "check_ok": true,
+      "check_s": 0.004963041001246893,
+      "rm_s": 0.1626873749992228,
+      "steps": {
+        "gradle": 8.083000183105469,
+        "assemble": 8.914999961853027
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/base-bench-7-git-worktree"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T06:08:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.532307333000062,
+      "create_s": 9.532299749998856,
+      "setup_s": null,
+      "disk_bytes": 74629120,
+      "du_bytes": 64286720,
+      "status_s": 0.023547167000288027,
+      "check_ok": true,
+      "check_s": 0.004692958000305225,
+      "rm_s": 0.26003470799878414,
+      "steps": {},
+      "clove": {
+        "total_ms": 428.404375,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.056834
+          },
+          {
+            "step": "mount",
+            "ms": 241.280333
+          },
+          {
+            "step": "checkout",
+            "ms": 39.852542
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-7-clove/mockito"
+    },
+    {
+      "rep": 7,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T06:08:23+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.579440957999395,
+      "create_s": 9.579434707999098,
+      "setup_s": null,
+      "disk_bytes": 74305536,
+      "du_bytes": 64286720,
+      "status_s": 0.019938915998864104,
+      "check_ok": true,
+      "check_s": 0.004262166999978945,
+      "rm_s": 0.2705414159991051,
+      "steps": {},
+      "clove": {
+        "total_ms": 127.228084,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.515
+          },
+          {
+            "step": "checkout",
+            "ms": 41.327541
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/mockito/mockito.clove/bench-7-clove-spare/mockito"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T06:08:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.709125916999255,
+      "create_s": 16.70912291700006,
+      "setup_s": null,
+      "disk_bytes": 76722176,
+      "du_bytes": 66125824,
+      "status_s": 0.048752874999991036,
+      "check_ok": true,
+      "check_s": 0.004250708001563908,
+      "rm_s": 0.2916636659992946,
+      "steps": {
+        "gradle": 7.414999961853027,
+        "assemble": 8.830999851226807
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T06:08:56+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 18.35780929199973,
+      "create_s": 18.35780504200011,
+      "setup_s": null,
+      "disk_bytes": 75677696,
+      "du_bytes": 66097152,
+      "status_s": 0.04648629199982679,
+      "check_ok": true,
+      "check_s": 0.004507792000367772,
+      "rm_s": 1.0615297500007728,
+      "steps": {
+        "gradle": 7.883000135421753,
+        "assemble": 8.893999814987183
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T06:09:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 17.094472249998944,
+      "create_s": 17.094467207998605,
+      "setup_s": null,
+      "disk_bytes": 75460608,
+      "du_bytes": 63684608,
+      "status_s": 0.05160358299872314,
+      "check_ok": true,
+      "check_s": 0.00519916600023862,
+      "rm_s": 0.18194962499910616,
+      "steps": {
+        "gradle": 7.859999895095825,
+        "assemble": 9.082000017166138
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T06:09:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 16.461879749998843,
+      "create_s": 0.04660995799895318,
+      "setup_s": 16.415261125001052,
+      "disk_bytes": 67887104,
+      "du_bytes": 67944448,
+      "status_s": 0.1118739169996843,
+      "check_ok": true,
+      "check_s": 0.004604792000463931,
+      "rm_s": 0.14187829199909174,
+      "steps": {
+        "gradle": 7.555999994277954,
+        "assemble": 8.822999954223633
+      },
+      "path": "/Users/admin/clove-bench/mockito/wt/rift/bench-7-rift"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "gradle"
+    ],
+    "dropped": {},
+    "added": [
+      "assemble"
+    ],
+    "steps": [
+      {
+        "name": "gradle",
+        "warm": "./gradlew --no-daemon --quiet dependencies",
+        "watch": [
+          "gradle/libs.versions.toml",
+          "*.gradle*",
+          "gradle/wrapper/gradle-wrapper.properties"
+        ],
+        "tool": "gradle"
+      },
+      {
+        "name": "assemble",
+        "warm": "./gradlew --no-daemon --quiet assemble",
+        "watch": [],
+        "tool": "gradle"
+      }
+    ],
+    "env": {
+      "ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy": "in-process"
+    },
+    "after_new": [
+      "./gradlew --no-daemon --quiet assemble"
+    ],
+    "local_files": [],
+    "dep_dirs": [
+      ".gradle",
+      "build-logic/.gradle",
+      "build-logic/conventions/build",
+      "build",
+      "mockito-core/build",
+      "mockito-extensions/mockito-errorprone/build",
+      "mockito-extensions/mockito-junit-jupiter/build",
+      "mockito-extensions/mockito-proxy/build",
+      "mockito-extensions/mockito-subclass/build",
+      "mockito-integration-tests/extensions-tests/build",
+      "mockito-integration-tests/graalvm-tests/build",
+      "mockito-integration-tests/groovy-inline-tests/build",
+      "mockito-integration-tests/groovy-tests/build",
+      "mockito-integration-tests/inline-mocks-tests/build",
+      "mockito-integration-tests/java-21-tests/build",
+      "mockito-integration-tests/junit-jupiter-extension-tests/build",
+      "mockito-integration-tests/junit-jupiter-inline-mock-maker-extension-tests/build",
+      "mockito-integration-tests/junit-jupiter-parallel-tests/build",
+      "mockito-integration-tests/kotlin-release-coroutines-tests/build",
+      "mockito-integration-tests/kotlin-tests/build",
+      "mockito-integration-tests/memory-tests/build",
+      "mockito-integration-tests/module-named-tests/build",
+      "mockito-integration-tests/module-tests/build",
+      "mockito-integration-tests/osgi-tests/build",
+      "mockito-integration-tests/programmatic-tests/build"
+    ],
+    "check": "ls mockito-core/build/libs/*.jar >/dev/null",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && ./gradlew --no-daemon --quiet dependencies ) || { echo \"fail gradle\" >>\"$log\"; exit 1; }\necho \"step gradle $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && ./gradlew --no-daemon --quiet assemble ) || { echo \"fail assemble\" >>\"$log\"; exit 1; }\necho \"step assemble $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 1151,
+  "fs": "apfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "8021076",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 17.129545375000816,
+        "p25": 17.08553414549897,
+        "p75": 17.16406493700015,
+        "min": 16.92405725000026,
+        "max": 17.282466749999003,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 75640832,
+        "p25": 75497472.0,
+        "p75": 76746752.0,
+        "min": 75444224,
+        "max": 78823424,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 63750144,
+        "p25": 63750144.0,
+        "p75": 63750144.0,
+        "min": 63750144,
+        "max": 63750144,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.05066041700047208,
+        "p25": 0.04843008349962474,
+        "p75": 0.0524701250005819,
+        "min": 0.04633470800035866,
+        "max": 0.05277854199994181,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 9.748614750000343,
+        "p25": 9.718191874500008,
+        "p75": 9.822731084000225,
+        "min": 9.532307333000062,
+        "max": 9.85486200000014,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 74629120,
+        "p25": 74393600.0,
+        "p75": 75155456.0,
+        "min": 74387456,
+        "max": 80859136,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 64286720,
+        "p25": 64286720.0,
+        "p75": 64286720.0,
+        "min": 64286720,
+        "max": 64286720,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.022422792000725167,
+        "p25": 0.022371999999450054,
+        "p75": 0.022601333498641907,
+        "min": 0.022298208999927738,
+        "max": 0.023547167000288027,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 9.547906333000356,
+        "p25": 9.41063241700067,
+        "p75": 9.634732457999235,
+        "min": 9.224380083000142,
+        "max": 9.96634420800001,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 74366976,
+        "p25": 74299392.0,
+        "p75": 74444800.0,
+        "min": 61100032,
+        "max": 74694656,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 64286720,
+        "p25": 64286720.0,
+        "p75": 64286720.0,
+        "min": 64286720,
+        "max": 64286720,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.019938915998864104,
+        "p25": 0.019652145500003826,
+        "p75": 0.020590167000591464,
+        "min": 0.019514042000082554,
+        "max": 0.021251624999422347,
+        "n": 7
+      }
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 16.973775166999985,
+        "p25": 16.7951154375005,
+        "p75": 17.098023479000403,
+        "min": 16.709125916999255,
+        "max": 17.243213042000207,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 75915264,
+        "p25": 75767808.0,
+        "p75": 76427264.0,
+        "min": 75730944,
+        "max": 77090816,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 66125824,
+        "p25": 66125824.0,
+        "p75": 66125824.0,
+        "min": 66125824,
+        "max": 66125824,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.04686916600076074,
+        "p25": 0.046586750000642496,
+        "p75": 0.04991204150064732,
+        "min": 0.04589812499943946,
+        "max": 0.053741250001621665,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 18.191109125000366,
+        "p25": 17.99405918749926,
+        "p75": 18.279715333500462,
+        "min": 17.811395875000017,
+        "max": 18.71840762500142,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 75837440,
+        "p25": 75718656.0,
+        "p75": 76312576.0,
+        "min": 75677696,
+        "max": 76853248,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 66093056,
+        "p25": 66093056.0,
+        "p75": 66095104.0,
+        "min": 66093056,
+        "max": 66097152,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.04672200000095472,
+        "p25": 0.04655147949961247,
+        "p75": 0.04739537450041098,
+        "min": 0.045932541999718524,
+        "max": 0.04788620900035312,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 17.17150233400025,
+        "p25": 17.04626499999995,
+        "p75": 17.197821500000828,
+        "min": 16.853009417000067,
+        "max": 17.25737966699853,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 75460608,
+        "p25": 75454464.0,
+        "p75": 75577344.0,
+        "min": 75354112,
+        "max": 75845632,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 63684608,
+        "p25": 63684608.0,
+        "p75": 63684608.0,
+        "min": 63684608,
+        "max": 63684608,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.04678629100089893,
+        "p25": 0.04630491650004842,
+        "p75": 0.04722443700029544,
+        "min": 0.04583437499968568,
+        "max": 0.05160358299872314,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 16.695358875000238,
+        "p25": 16.664484832999733,
+        "p75": 16.965129249500933,
+        "min": 16.461879749998843,
+        "max": 17.171577958999478,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 67887104,
+        "p25": 67837952.0,
+        "p75": 68139008.0,
+        "min": 67809280,
+        "max": 69062656,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 67944448,
+        "p25": 67944448.0,
+        "p75": 67944448.0,
+        "min": 67932160,
+        "max": 67944448,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.10655004199907125,
+        "p25": 0.10604660350054473,
+        "p75": 0.11033162500007165,
+        "min": 0.10534799999913957,
+        "max": 0.1118739169996843,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T06:09:57+00:00"
+}

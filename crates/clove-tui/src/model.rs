@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::modals::adopt::AdoptForm;
+use crate::modals::close::{CloseForm, CloseItem};
 use crate::modals::doctor::DoctorView;
 use crate::modals::fork::ForkForm;
 use crate::modals::gc::GcView;
@@ -23,6 +24,7 @@ use crate::modals::resolve::ResolveOffer;
 use crate::modals::rewind::RewindView;
 use crate::modals::sessions::SessionsView;
 use crate::modals::settings::{SettingsAction, SettingsView};
+use crate::modals::trash::TrashView;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RepoTab {
@@ -49,10 +51,14 @@ pub struct RepoData {
     pub fields: Vec<clove_core::settings::FieldState>,
     /// Recent removals, newest first (`clove log`).
     pub history: Vec<clove_core::history::Removed>,
+    /// Removed clones that can come back, newest first (`clove trash`).
+    pub trash: Vec<clove_core::TrashItem>,
     /// Clone creations with their timings, newest first (`clove stats`).
     pub created: Vec<clove_core::stats::Created>,
     /// Golden image builds, newest first.
     pub golden_builds: Vec<clove_core::stats::GoldenBuild>,
+    /// Each group's colour name (`clove_core::groups::COLORS`).
+    pub group_colors: BTreeMap<String, String>,
 }
 
 pub use clove_core::{GitRef, RefKind};
@@ -111,6 +117,11 @@ pub enum Task {
         /// Lift its `git worktree lock` first.
         unlock: bool,
     },
+    /// Close the clone's PR, remove it and its branches (`clove close`).
+    Close {
+        name: String,
+        opts: clove_core::CloseOptions,
+    },
     /// Give a clone a new name; its branch follows unless `keep_branch`.
     Rename {
         name: String,
@@ -124,9 +135,28 @@ pub enum Task {
         path: PathBuf,
         name: String,
     },
+    /// Brings a clone back from the trash (`clove restore`): `query` is an
+    /// entry id or a clone name.
+    Restore {
+        query: String,
+    },
+    /// Deletes these trash entries for good; none: the whole trash.
+    PurgeTrash {
+        ids: Vec<String>,
+    },
     /// Leftovers, merged clones and merged worktrees; `apply` removes them.
     Gc {
         apply: bool,
+    },
+    /// Removes a clone cleanup found busy, unmounting it anyway.
+    ForceRemove {
+        name: String,
+    },
+    /// What `clove deinit --all` would remove, and the work it would lose.
+    DeinitPlan,
+    /// `clove deinit --all`: every clone, the trash, then the golden image.
+    Deinit {
+        force: bool,
     },
     Doctor,
     Service {
@@ -190,7 +220,12 @@ pub enum Outcome {
     Rewound(clove_core::Rewound),
     Forked(CloneInfo),
     Renamed(Box<clove_core::Renamed>),
+    Closed(Box<clove_core::Closed>),
     Stopped(clove_core::Stopped),
+    Restored(Box<clove_core::Restored>),
+    Purged(Vec<clove_core::TrashItem>),
+    DeinitPlan(Box<clove_core::DeinitPlan>),
+    Deinited(clove_core::DeinitAll),
 }
 
 pub use clove_core::Cleanup;
@@ -206,7 +241,7 @@ pub struct TaskError {
 impl From<anyhow::Error> for TaskError {
     fn from(e: anyhow::Error) -> Self {
         Self {
-            message: format!("{e:#}"),
+            message: clove_core::user_message(&e),
             refusal: clove_core::Refusal::of(&e).cloned(),
         }
     }
@@ -247,6 +282,13 @@ pub enum Msg {
     },
     /// A background PR check finished; reload to show it.
     PrsChecked,
+    /// How far cleanup's PR check is.
+    GcProgress(clove_core::prune::CheckProgress),
+    /// A repo's setup suggestions, read from its clones' agent sessions.
+    Suggestions {
+        root: PathBuf,
+        result: Result<clove_core::suggest::Report, String>,
+    },
     /// A first load's list without git status, while the full one runs.
     Preview(Box<RepoData>),
     Event(u64, clove_core::Event),
@@ -272,6 +314,14 @@ pub enum Msg {
         name: String,
         result: Result<Vec<clove_core::CheckpointInfo>, String>,
     },
+    /// The refresh another process runs on repo `root`, its log tail, and
+    /// how the last one ended once none runs.
+    Refresh {
+        root: PathBuf,
+        progress: Option<clove_core::RefreshProgress>,
+        log: Vec<String>,
+        ended: Option<clove_core::RefreshRun>,
+    },
     /// The processes using each mounted clone of repo `root`.
     Procs {
         root: PathBuf,
@@ -282,6 +332,19 @@ pub enum Msg {
         root: PathBuf,
         result: Result<clove_core::sessions::Links, String>,
     },
+    /// The repo's disk usage (`clove du`).
+    Usage {
+        root: PathBuf,
+        result: Result<Box<clove_core::RepoUsage>, String>,
+    },
+    /// What a clone or the golden image holds (`clove du --inside`).
+    UsageInside {
+        root: PathBuf,
+        what: String,
+        result: Result<Box<clove_core::Inside>, String>,
+    },
+    /// A newer clove refreshed the agent setup clove had written.
+    AgentsUpdated(clove_core::agent_update::Updated),
     /// The latest release, asked for when `forced`, else maybe from the cache.
     Upgrade {
         status: Box<clove_core::upgrade::Status>,
@@ -345,9 +408,17 @@ impl Smooth {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum StepState {
-    Running { since_ms: u64 },
-    Done { ms: f64 },
-    Skipped { reason: String },
+    /// Planned, not started (a background build's steps).
+    Pending,
+    Running {
+        since_ms: u64,
+    },
+    Done {
+        ms: f64,
+    },
+    Skipped {
+        reason: String,
+    },
     Failed,
 }
 
@@ -428,6 +499,7 @@ impl Job {
             Task::Rewind { name, id, .. } => format!("rewind {name} to {id}"),
             Task::Fork { from, name } => format!("fork {from} as {name}"),
             Task::Rename { name, to, .. } => format!("rename {name} to {to}"),
+            Task::Close { name, .. } => format!("close the PR of {name} and remove it"),
             Task::StopProcs { name, pids: None, .. } => format!("stop processes in {name}"),
             Task::StopProcs {
                 name, pids: Some(p), ..
@@ -439,8 +511,14 @@ impl Job {
             Task::Adopt { name, .. } => format!("make {name} a clone"),
             Task::Mount { name } => format!("mount {name}"),
             Task::Unmount { name } => format!("unmount {name}"),
+            Task::Restore { query } => format!("restore {query}"),
+            Task::PurgeTrash { ids } if ids.is_empty() => "empty the trash".into(),
+            Task::PurgeTrash { ids } => format!("delete {} from the trash", ids.join(", ")),
             Task::Gc { apply: false } => "scan for leftovers".into(),
             Task::Gc { apply: true } => "clean leftovers".into(),
+            Task::ForceRemove { name } => format!("force remove {name}"),
+            Task::DeinitPlan => "check the clones before removing the repo".into(),
+            Task::Deinit { .. } => "remove the repo from clove".into(),
             Task::Doctor => "doctor".into(),
             Task::Service { install: true } => "install the service".into(),
             Task::Service { install: false } => "remove the service".into(),
@@ -466,7 +544,11 @@ impl Job {
     /// Short verb for a spinner next to a clone row.
     pub fn verb(&self) -> &'static str {
         match &self.task {
-            Task::Remove { .. } | Task::RemoveTree { .. } | Task::RemoveWorktree { .. } => "removing",
+            Task::Remove { .. }
+            | Task::RemoveTree { .. }
+            | Task::RemoveWorktree { .. }
+            | Task::ForceRemove { .. } => "removing",
+            Task::Close { .. } => "closing",
             Task::Checkpoint { .. } => "checkpointing",
             Task::Rewind { .. } => "rewinding",
             Task::Fork { .. } => "forking",
@@ -477,6 +559,7 @@ impl Job {
             Task::Unmount { .. } => "unmounting",
             Task::New(_) => "creating",
             Task::Update { .. } => "updating",
+            Task::Restore { .. } => "restoring",
             _ => "working",
         }
     }
@@ -486,11 +569,13 @@ impl Job {
         match &self.task {
             Task::Remove { name, .. }
             | Task::RemoveTree { name, .. }
+            | Task::ForceRemove { name }
             | Task::Checkpoint { name }
             | Task::Rewind { name, .. }
             | Task::StopProcs { name, .. }
             | Task::Fork { from: name, .. }
             | Task::Rename { name, .. }
+            | Task::Close { name, .. }
             | Task::Mount { name }
             | Task::Unmount { name }
             | Task::Update { name, .. } => Some(name),
@@ -564,6 +649,16 @@ pub struct Toast {
     pub kind: ToastKind,
     pub text: String,
     pub born_ms: u64,
+    /// Removed clones `z` brings back from the trash while it shows.
+    pub undo: Option<Undo>,
+}
+
+/// What an undo toast restores.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Undo {
+    pub root: PathBuf,
+    pub repo: String,
+    pub names: Vec<String>,
 }
 
 impl Toast {
@@ -571,6 +666,7 @@ impl Toast {
         match self.kind {
             ToastKind::Err => 9000,
             ToastKind::Warn => 7000,
+            _ if self.undo.is_some() => 9000,
             _ => 4000,
         }
     }
@@ -701,11 +797,18 @@ pub enum Modal {
     Help,
     ResolveOffer(ResolveOffer),
     Removals(RemovalsView),
+    /// Removed clones that can come back (`clove trash`).
+    Trash(TrashView),
     /// How fast clones come (`clove stats`); scrolls like the removals.
     Stats(RemovalsView),
+    /// Where the repo's disk goes (`clove du`).
+    Usage(Box<crate::modals::usage::UsageView>),
     New(NewForm),
     Remove(RemoveForm),
     Rename(RenameForm),
+    Close(CloseForm),
+    /// Stop using clove on the repo (`clove deinit --all`).
+    Deinit(crate::modals::deinit::DeinitView),
     Adopt(AdoptForm),
     Rewind(RewindView),
     Procs(ProcsView),
@@ -713,10 +816,17 @@ pub enum Modal {
     Fork(ForkForm),
     Gc(GcView),
     Doctor(DoctorView),
+    /// Other computers to open clove on (`M`).
+    Machines(crate::modals::machines::MachinesView),
+    /// Files clones under a group (`G`).
+    Group(crate::modals::group::GroupPicker),
+    Suggest(crate::modals::suggest::SuggestView),
     Settings(SettingsView),
     /// A clone's changes against its base.
     Diff(Box<crate::diffview::DiffView>),
     Job(u64),
+    /// The steps and log of a refresh another process runs.
+    Background,
     AddRepo(Box<crate::add_repo::AddRepo>),
 }
 
@@ -743,6 +853,8 @@ pub enum Hit {
     RemoveRow(RemoveItem),
     /// A rename-dialog row or button: focus it, toggle or press it.
     RenameRow(RenameItem),
+    /// A close-dialog row or button: focus it, toggle or press it.
+    CloseRow(CloseItem),
     /// A settings row: focus it.
     SettingsRow(SettingsAction),
     /// A "save to" choice in settings.

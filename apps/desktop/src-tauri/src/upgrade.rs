@@ -3,8 +3,7 @@
 //! here with its steps on screen; replacing the app is `clove upgrade
 //! --app-only --relaunch-app`, started detached because this app quits first.
 
-use crate::commands::CmdResult;
-use crate::ops::block;
+use crate::commands::{CmdResult, block};
 use clove_core::upgrade::{self, Source, Status};
 use serde::Serialize;
 use std::path::{Path, PathBuf};

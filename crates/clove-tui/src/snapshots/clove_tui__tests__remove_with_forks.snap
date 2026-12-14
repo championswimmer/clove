@@ -12,21 +12,21 @@ expression: s
 │   web       set up ││ ● ├─ │  feat-login  on feat/login                                 │59m     14M  …t-login-a/app │
 │ + add repo         ││ ● │  │  /work/app.clove/feat-login/app                            │59m     14M  …login-a-a/app │
 │                    ││ ● └─ │                                                            │59m     14M  …t-login-b/app │
-│                    ││ ● fix│  ! uncommitted changes will be discarded                   │ 3h    230M  …/fix-race/app │
-│                    ││ ○ spi│  · its 3 forks go first:                                   │ 3h     14M  …ike-cache/app │
-│                    ││ ● pie│    feat-login-a-a                                          │ 4d     14M  …ding-flow/app │
-│                    ││ ● det│    feat-login-a                                            │ 3h     14M  …/detached/app │
+│                    ││ ● fix│  ! uncommitted changes: they are deleted with the clone,   │ 3h    230M  …/fix-race/app │
+│                    ││ ○ spi│  for good                                                  │ 3h     14M  …ike-cache/app │
+│                    ││ ● pie│  · its 3 forks go first:                                   │ 4d     14M  …ding-flow/app │
+│                    ││ ● det│    feat-login-a-a                                          │ 3h     14M  …/detached/app │
+│                    ││      │    feat-login-a                                            │                            │
 │                    ││      │    feat-login-b                                            │                            │
 │                    ││      │  · 2 commits not on origin/main: branch kept if unpushed   │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │    [x] also remove 3 forks                                 │                            │
 │                    ││      │    [x] also delete branch feat/login                       │                            │
-│                    ││      │    [x] force: discard changes, eject if busy               │                            │
+│                    ││      │    [x] force: even with changes, eject if busy             │                            │
 │                    ││      │                                                            │                            │
 │                    ││      │                               discard & remove    cancel   │                            │
-│                    ││      │                                                            │                            │
-│ ────────────────── ││      ╰────────────────────────────────────────────────────────────╯                            │
-│ s settings         ││                                                                                                │
+│ ────────────────── ││      │                                                            │                            │
+│ s settings         ││      ╰────────────────────────────────────────────────────────────╯                            │
 │ g cleanup          ││                                                                                                │
 │ D doctor           ││                                                                                                │
 │ S service          ││                                                                                                │

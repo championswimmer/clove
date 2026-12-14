@@ -2,6 +2,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { Benchmarks } from "./Benchmarks";
 import { Docs } from "./Docs";
 import { pageFor } from "./pages";
 
@@ -10,5 +11,6 @@ export function mountDev() {
   if (!el) return;
   const page = pageFor(location.pathname);
   const root = createRoot(el);
-  flushSync(() => root.render(page ? <Docs page={page} /> : <App />));
+  const bench = /^\/benchmarks\/?$/.test(location.pathname);
+  flushSync(() => root.render(bench ? <Benchmarks /> : page ? <Docs page={page} /> : <App />));
 }

@@ -27,6 +27,7 @@ export function PointerMenu({
         // The menu renders in a portal, but React still bubbles its events to
         // the row it belongs to: stop them, or the row would take focus away
         // from the menu, or act on the click itself.
+        onPointerDown={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}

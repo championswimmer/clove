@@ -1,12 +1,17 @@
-use crate::args::ReposArgs;
+use crate::args::{ReposAction, ReposArgs};
 use crate::ctx::Ctx;
 use crate::output;
 use crate::render::*;
 use anstream::eprintln;
-use anyhow::Result;
+use anyhow::{Result, bail};
 use clove_core::Clove;
 
 pub fn repos(ctx: &Ctx, a: &ReposArgs) -> Result<()> {
+    if let Some(ReposAction::Move { repo, position }) = &a.action {
+        let root = find_repo(repo)?;
+        clove_core::repo_order::move_to(&root, *position as usize - 1)?;
+        return managed(ctx);
+    }
     if a.candidates {
         candidates(ctx)
     } else {
@@ -75,6 +80,22 @@ fn managed(ctx: &Ctx) -> Result<()> {
     }
     t.print();
     Ok(())
+}
+
+/// A managed repo by name, or by a path in it.
+fn find_repo(q: &str) -> Result<std::path::PathBuf> {
+    let known = clove_core::known_repos();
+    let by_name: Vec<_> = known.iter().filter(|r| r.name == q).collect();
+    match by_name.as_slice() {
+        [r] => return Ok(r.root.clone()),
+        [] => {}
+        _ => bail!("several repos are named {q}: give its path"),
+    }
+    if let Ok(c) = Clove::discover(std::path::Path::new(q)) {
+        return Ok(c.root);
+    }
+    let names: Vec<_> = known.iter().map(|r| r.name.as_str()).collect();
+    bail!("no repo named {q}; clove manages: {}", names.join(", "))
 }
 
 fn candidates(ctx: &Ctx) -> Result<()> {

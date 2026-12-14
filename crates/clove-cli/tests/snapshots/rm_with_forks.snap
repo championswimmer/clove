@@ -7,7 +7,8 @@ exit: 0
 --- stderr
 − feat-a-x
   ✓ unmount  [T]
-  ✓ delete image  [T]
+  ✓ move to trash  [T]
 − feat-a
   ✓ unmount  [T]
-  ✓ delete image  [T]
+  ✓ move to trash  [T]
+  in the trash for [T]: `clove restore feat-a-x` brings it back as it was

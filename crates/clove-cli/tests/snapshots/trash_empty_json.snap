@@ -1,0 +1,69 @@
+---
+source: crates/clove-cli/tests/cli.rs
+---
+$ clove trash empty feat-a feat-a-x feat-a-y feat-d --json
+exit: 0
+--- stdout
+[
+  {
+    "id": "feat-a-[REV]",
+    "name": "feat-a",
+    "path": "[TMP]/app/clones/feat-a/app",
+    "branch": "feat/a",
+    "head": "[SHA]",
+    "branch_deleted": true,
+    "slot": 1,
+    "at": [N],
+    "by": "hand",
+    "reason": null,
+    "bytes": [N],
+    "checkpoints": 1,
+    "expires_at": [N]
+  },
+  {
+    "id": "feat-a-x-[REV]",
+    "name": "feat-a-x",
+    "path": "[TMP]/app/clones/feat-a-x/app",
+    "branch": "feat/a-x",
+    "head": "[SHA]",
+    "branch_deleted": true,
+    "slot": 3,
+    "at": [N],
+    "by": "hand",
+    "reason": null,
+    "bytes": [N],
+    "checkpoints": 0,
+    "expires_at": [N]
+  },
+  {
+    "id": "feat-a-y-[REV]",
+    "name": "feat-a-y",
+    "path": "[TMP]/app/clones/feat-a-y/app",
+    "branch": "feat/a-y",
+    "head": "[SHA]",
+    "branch_deleted": true,
+    "slot": 4,
+    "at": [N],
+    "by": "hand",
+    "reason": null,
+    "bytes": [N],
+    "checkpoints": 0,
+    "expires_at": [N]
+  },
+  {
+    "id": "feat-d-[REV]",
+    "name": "feat-d",
+    "path": "[TMP]/app/clones/feat-d/app",
+    "branch": "feat-d",
+    "head": "[SHA]",
+    "branch_deleted": true,
+    "slot": 2,
+    "at": [N],
+    "by": "hand",
+    "reason": null,
+    "bytes": [N],
+    "checkpoints": 0,
+    "expires_at": [N]
+  }
+]
+--- stderr

@@ -1,0 +1,65 @@
+about: groups file clones under a name kept in their metadata; forks, restores and renames keep it; branch words suggest groups.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove new feat/billing-retry --json
+  - run: clove new fix/billing-rounding --json
+  - run: clove new feat/search-ui --group search --json
+    expect: { json: { name: feat-search-ui, group: search } }
+
+  - name: two branches about billing give a suggestion, applied by nobody
+    run: clove groups --json
+    expect:
+      json:
+        groups: [{ name: search, color: "*", clones: [feat-search-ui] }]
+        suggestions: [{ name: billing, clones: [feat-billing-retry, fix-billing-rounding], existing: false }]
+  - run: clove group feat-billing-retry --json
+    expect: { json: { clone: feat-billing-retry, group: null, suggested: { name: billing } } }
+  - run: clove groups
+    expect: { stdout: [search, feat-search-ui], stderr: ["clove group feat-billing-retry fix-billing-rounding billing"] }
+
+  - run: clove group feat-billing-retry fix-billing-rounding billing --json
+    expect: { json: { group: billing, clones: [feat-billing-retry, fix-billing-rounding] } }
+  - run: clove ls --group billing --json
+    expect: { json: [{ name: feat-billing-retry, group: billing }, { name: fix-billing-rounding }], not_json: [{ name: feat-search-ui }] }
+  - name: ls prints a section per group
+    run: clove ls --fast
+    expect: { stdout: ["■ billing 2", "■ search 1", feat-billing-retry] }
+  - run: clove ls -g nope --json
+    expect: { exit: 1, json: { error: "~no group named" } }
+
+  - name: a fork joins its parent's group, and keeps it through rm, restore and rename
+    run: clove fork feat-billing-retry kid --json
+    expect: { json: [{ name: kid, group: billing }] }
+  - run: clove rm kid --json
+  - run: clove restore kid --json
+    expect: { json: { clone: { name: kid, group: billing } } }
+  - run: clove rename kid billing-kid --json
+    expect: { json: { clone: { name: billing-kid, group: billing } } }
+
+  - name: moving a clone leaves its forks unless --with-forks
+    run: clove group feat-billing-retry solo --json
+    expect: { json: { group: solo, clones: [feat-billing-retry] }, not_json: { clones: [billing-kid] } }
+  - run: clove group feat-billing-retry solo
+    expect: { stderr: ["--with-forks moves them too"] }
+  - run: clove group feat-billing-retry billing --with-forks --json
+    expect: { json: { group: billing, clones: [feat-billing-retry, billing-kid] } }
+  - run: clove ls --group solo --json
+    expect: { exit: 1, json: { error: "~no group named" } }
+
+  - run: clove group --color billing plum --json
+    expect: { json: { name: billing, color: plum } }
+  - run: clove group --color billing pink --json
+    expect: { exit: 1, json: { error: "~unknown colour" } }
+  - name: renaming a group moves its clones and keeps its colour
+    run: clove group --rename billing money --json
+    expect: { json: { name: money, color: plum, clones: [feat-billing-retry, fix-billing-rounding, billing-kid] } }
+  - run: clove group billing-kid --clear --json
+    expect: { json: { group: null, clones: [billing-kid] } }
+  - name: dissolving a group keeps its clones
+    run: clove group --ungroup money --json
+    expect: { json: { clones: [feat-billing-retry, fix-billing-rounding] } }
+  - run: clove ls --json
+    expect: { json: [{ name: feat-billing-retry, group: null }, { name: billing-kid, group: null }, { name: feat-search-ui, group: search }] }
+  - run: clove group feat-search-ui 'a/b' --json
+    expect: { exit: 1, json: { error: "~can't hold" } }

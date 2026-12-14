@@ -1,0 +1,77 @@
+about: >
+  A newer clove refreshes the agent setup an older one wrote, says so once on
+  stderr, and leaves alone what is missing, edited by hand or opted out.
+fixture: basic
+steps:
+  - name: what an older clove left, the worktree hooks without the attention ones
+    write:
+      path: ${home}/.claude/skills/clove/SKILL.md
+      content: "---\nname: clove\n---\nold\n<!-- clove:managed -->\n"
+  - write:
+      path: ${home}/.claude/settings.json
+      content: '{"theme": "dark", "hooks": {"WorktreeCreate": [{"hooks": [{"type": "command", "command": "clove hook worktree-create"}]}], "WorktreeRemove": [{"hooks": [{"type": "command", "command": "clove hook worktree-remove"}]}]}}'
+  - run: cp ${home}/.claude/settings.json ${tmp}/old-settings.json && cp ${home}/.claude/skills/clove/SKILL.md ${tmp}/old-skill.md
+
+  - name: the first run refreshes the outdated pieces and says so
+    run: clove repos
+    expect:
+      stderr: ["clove: updated the agent setup for clove", "(Claude Code skill, Claude Code tune skill, Claude Code hooks); restart running agent sessions"]
+      contains:
+        "${home}/.claude/settings.json": clove hook attention
+        "${home}/.claude/skills/clove/SKILL.md": Run `clove guide` first
+        "${home}/.claude/skills/clove-tune/SKILL.md": clove suggest --json
+      absent: ["${home}/.claude/CLAUDE.md"]
+  - run: grep -q '"theme"' ${home}/.claude/settings.json
+  - run: clove agents status --json
+    expect: { json: [{ what: Claude Code skill, state: installed }, { what: Claude Code instructions, state: missing }, { what: Claude Code hooks, state: installed }] }
+  - name: the second run is silent
+    run: clove repos 2>&1
+    expect: { not_stdout: [updated the agent setup] }
+
+  - name: a --json run refreshes quietly and leaves the notice to the next one
+    run: cp ${tmp}/old-settings.json ${home}/.claude/settings.json && rm ${home}/.clove/agents.json && clove repos --json 2>&1
+    expect:
+      not_stdout: [updated the agent setup]
+      contains: { "${home}/.claude/settings.json": clove hook attention }
+  - run: clove repos
+    expect: { stderr: ["clove: updated the agent setup for clove", "(Claude Code hooks)"] }
+
+  - name: CLOVE_NO_AGENT_UPDATE leaves the old setup alone
+    run: cp ${tmp}/old-settings.json ${home}/.claude/settings.json && rm ${home}/.clove/agents.json && clove repos 2>&1 && ! grep -q attention ${home}/.claude/settings.json
+    env: { CLOVE_NO_AGENT_UPDATE: "1" }
+    expect: { not_stdout: [updated the agent setup] }
+
+  - name: so does agents.auto_update = false
+    write:
+      path: ${home}/.config/clove/config.toml
+      content: "[agents]\nauto_update = false\n"
+  - run: clove repos 2>&1 && ! grep -q attention ${home}/.claude/settings.json
+    expect: { not_stdout: [updated the agent setup] }
+  - run: rm ${home}/.config/clove/config.toml && clove repos
+    expect: { stderr: ["(Claude Code hooks)"], contains: { "${home}/.claude/settings.json": clove hook attention } }
+
+  - name: a hook taken out by hand after an install stays out on the next upgrade
+    run: clove agents install --json
+    expect: { contains: { "${home}/.claude/settings.json": PostToolUse } }
+  - write:
+      path: ${home}/.claude/settings.json
+      content: '{"hooks": {"WorktreeCreate": [{"hooks": [{"type": "command", "command": "clove hook worktree-create"}]}], "WorktreeRemove": [{"hooks": [{"type": "command", "command": "clove hook worktree-remove"}]}], "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "clove hook attention"}]}]}}'
+  - run: >-
+      sed 's/"version": "[^"]*"/"version": "0.0.1"/' ${home}/.clove/agents.json > ${tmp}/stamp &&
+      mv ${tmp}/stamp ${home}/.clove/agents.json &&
+      clove repos 2>&1 && ! grep -q PostToolUse ${home}/.claude/settings.json
+    expect: { not_stdout: [updated the agent setup] }
+  - run: clove agents status --json
+    expect: { json: [{ what: Claude Code hooks, state: outdated }] }
+
+  - name: a removed setup stays removed
+    run: >-
+      clove agents remove --json &&
+      sed 's/"version": "[^"]*"/"version": "0.0.1"/' ${home}/.clove/agents.json > ${tmp}/stamp &&
+      mv ${tmp}/stamp ${home}/.clove/agents.json &&
+      clove repos 2>&1
+    expect:
+      not_stdout: [updated the agent setup]
+      absent: ["${home}/.claude/skills/clove/SKILL.md"]
+  - run: cat ${home}/.claude/settings.json
+    expect: { not_stdout: [clove hook] }

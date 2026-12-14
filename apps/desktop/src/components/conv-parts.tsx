@@ -19,12 +19,12 @@ import {
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
 import { api } from "@/lib/api";
 import { since } from "@/lib/format";
+import { toast } from "@/lib/toast";
 import type { AgentSession, ConvItem, ToolView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

@@ -59,6 +59,14 @@ pub struct Removed {
     /// Why, when clove decided: "PR #12 merged".
     pub reason: Option<String>,
     pub branch_deleted: bool,
+    /// Its trash entry, when it went to the trash (`clove restore`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash: Option<String>,
+    /// Its PR as clove last saw it, so an agent still hears it was merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pr: Option<crate::Pr>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub made_by: Vec<crate::attention::AgentSession>,
 }
 
 impl Removed {
@@ -149,7 +157,11 @@ impl Clove {
         match self.last_removal(name) {
             Some(e) => {
                 let mut msg = format!("no clone named `{name}`: {}", e.summary(now_unix()));
-                if let Some(cmd) = e.restore() {
+                if e.trash.as_deref().is_some_and(|id| self.in_trash(id)) {
+                    msg.push_str(&format!(
+                        "; it is in the trash: `clove restore {name}` brings it back"
+                    ));
+                } else if let Some(cmd) = e.restore() {
                     msg.push_str(&format!("; its branch comes back with `{cmd}`"));
                 }
                 anyhow::anyhow!(msg)
@@ -157,6 +169,22 @@ impl Clove {
             None => anyhow::anyhow!("no clone named `{name}`"),
         }
     }
+}
+
+/// Removals of clones that had a PR, made at or after `since`, newest
+/// first, from a repo's state folder. Parses only lines naming a PR, for
+/// hooks that run on every tool call.
+pub fn removed_with_pr(state: &std::path::Path, since: u64) -> Vec<Removed> {
+    let Ok(s) = std::fs::read_to_string(state.join("history.jsonl")) else {
+        return vec![];
+    };
+    s.lines()
+        .rev()
+        .filter(|l| l.contains("\"pr\":{"))
+        .filter_map(|l| serde_json::from_str::<Removed>(l).ok())
+        .take_while(|e| e.at >= since)
+        .filter(|e| e.kind == Kind::Clone && e.pr.is_some())
+        .collect()
 }
 
 fn short(sha: &str) -> &str {
@@ -187,6 +215,9 @@ mod tests {
             by,
             reason: Some("PR #12 merged".into()),
             branch_deleted: true,
+            trash: None,
+            pr: None,
+            made_by: vec![],
         }
     }
 

@@ -45,6 +45,10 @@
   --sidebar-line: oklch(0.2 0 0 / 0.07);
   --pane-shadow: 0 0 0 1px oklch(0.2 0 0 / 0.06), 0 1px 3px oklch(0.2 0 0 / 0.04);
   --popover-surface: oklch(0.975 0.003 160 / 0.97);
+  /* Disk usage charts: every fill shares this lightness and chroma, ink sits on top. */
+  --du-l: 0.8;
+  --du-c: 0.105;
+  --du-ink: oklch(0.24 0.02 160);
 }
 
 .dark {
@@ -84,6 +88,9 @@
   --sidebar-line: oklch(1 0 0 / 0.06);
   --pane-shadow: 0 0 0 1px oklch(1 0 0 / 0.06), 0 1px 3px oklch(0 0 0 / 0.3);
   --popover-surface: oklch(0.21 0.004 160 / 0.97);
+  --du-l: 0.7;
+  --du-c: 0.1;
+  --du-ink: oklch(0.17 0.01 160);
 }
 
 /* Inside Tauri the window has native vibrancy behind transparent surfaces. */
@@ -748,6 +755,10 @@ html:active-view-transition-type(fade)::view-transition-new(page) {
 .map-attention svg {
   color: var(--rose);
 }
+/* Solid dots: hollow ones read as smudges at this size. */
+.map-attention svg circle {
+  fill: currentColor;
+}
 .map-skin-count rect {
   fill: var(--background);
   stroke: color-mix(in oklab, var(--bottle) 45%, transparent);
@@ -783,9 +794,22 @@ html:active-view-transition-type(fade)::view-transition-new(page) {
 .map-label {
   pointer-events: none;
 }
+/* No box behind a label, so the grid and badges stay visible: a page-colour
+   outline round the letters keeps them legible over edges and stems. A full
+   name shown over its neighbours, and a selected or menu-open name, keep one. */
 .map-clone-name-bg,
 .map-clone-state-bg {
+  fill: none;
+}
+.map-label.map-label-expanded .map-clone-name-bg {
   fill: var(--background);
+}
+.map-clone-name,
+.map-label .map-clone-state text {
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .map-clone-name {
   fill: var(--foreground);
@@ -805,11 +829,24 @@ html:active-view-transition-type(fade)::view-transition-new(page) {
 .map-tone-rose {
   fill: var(--rose);
 }
+.map-state-pr {
+  color: var(--muted-foreground);
+}
+.map-state-pr-rose {
+  color: var(--rose);
+}
+.map-state-pr-sage {
+  color: var(--sage);
+}
 .map-label.map-node-selected .map-clone-name-bg {
   fill: var(--bottle-soft);
 }
 .map-label.map-node-selected .map-clone-name {
   fill: var(--bottle);
+}
+.map-label.map-node-selected .map-clone-name,
+.map-label.map-menu-open .map-clone-name {
+  stroke: none;
 }
 .map-label.map-menu-open .map-clone-state,
 .map-label.map-leaving .map-clone-state {
@@ -927,6 +964,13 @@ html:active-view-transition-type(fade)::view-transition-new(page) {
   stroke: var(--background);
   stroke-width: 5px;
   stroke-linejoin: round;
+}
+/* Its menu's title says the same while the ring is open. */
+.map-scene .map-bulb-label {
+  transition: opacity 150ms ease;
+}
+.map-scene .map-bulb-label-hidden {
+  opacity: 0;
 }
 .map-scene .map-bulb-label .map-bulb-name {
   fill: var(--foreground);
@@ -1276,4 +1320,149 @@ button.conv-path:hover > code {
 /* The sessions list's tree lines. */
 .border-tree {
   border-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+/* Loading states fade in after 150ms, so loads that finish sooner never flash one. */
+.calm-in {
+  animation: calm-in 220ms ease-out 150ms both;
+}
+@keyframes calm-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Clone groups on the map: a light band in the group's colour behind its
+   cloves with a thin edge, and its name as a pill in the band. */
+.map-group-region {
+  fill: color-mix(in oklab, var(--group) 7%, transparent);
+  stroke: color-mix(in oklab, var(--group) 45%, transparent);
+  stroke-width: 1;
+  cursor: pointer;
+  transition: fill 120ms ease;
+}
+.map-group-region:hover {
+  fill: color-mix(in oklab, var(--group) 12%, transparent);
+}
+.dark .map-group-region {
+  fill: color-mix(in oklab, var(--group) 11%, transparent);
+  stroke: color-mix(in oklab, var(--group) 50%, transparent);
+}
+.dark .map-group-region:hover {
+  fill: color-mix(in oklab, var(--group) 17%, transparent);
+}
+.map-viewport[data-panning] .map-group-region {
+  cursor: grabbing;
+}
+.map-group-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+}
+.map-group-name {
+  font-size: 11px;
+  font-weight: 600;
+  fill: color-mix(in oklab, var(--group) 70%, var(--foreground));
+  /* A halo in the page colour keeps it legible over edges and stems. */
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.map-group-dot {
+  fill: var(--group);
+  cursor: pointer;
+}
+.map-group-count {
+  font-weight: 400;
+  fill: var(--muted-foreground);
+}
+.map-group-label:hover .map-group-hit,
+.map-group-label:focus-visible .map-group-hit {
+  stroke: color-mix(in oklab, var(--group) 20%, transparent);
+}
+.map-apart-dot {
+  stroke: var(--background);
+  stroke-width: 1;
+}
+.map-apart-dot.map-apart-none {
+  fill: var(--background);
+  stroke: var(--muted-foreground);
+}
+
+/* Clones picked on the map (marquee, Shift-click), and the marquee itself. */
+.map-mark {
+  fill: color-mix(in oklab, var(--bottle) 10%, transparent);
+  stroke: var(--bottle);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.map-marquee {
+  border: 1px solid color-mix(in oklab, var(--bottle) 70%, transparent);
+  background: color-mix(in oklab, var(--bottle) 8%, transparent);
+  border-radius: 3px;
+}
+
+/* The title bar's Update pill: a soft ring and a light sweep every few seconds. */
+.update-pill {
+  position: relative;
+  overflow: hidden;
+  animation: update-ring 6s ease-out infinite;
+}
+.update-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: update-sweep 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.update-pill svg {
+  animation: update-nudge 6s ease-in-out infinite;
+}
+@keyframes update-ring {
+  0%,
+  70% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--bottle) 55%, transparent);
+  }
+  90%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@keyframes update-sweep {
+  0%,
+  72% {
+    transform: translateX(-120%);
+  }
+  88%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+@keyframes update-nudge {
+  0%,
+  72%,
+  84%,
+  100% {
+    transform: translateY(0);
+  }
+  78% {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-pill,
+  .update-pill::after,
+  .update-pill svg {
+    animation: none;
+  }
 }

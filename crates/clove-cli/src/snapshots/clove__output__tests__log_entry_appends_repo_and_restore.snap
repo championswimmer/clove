@@ -13,5 +13,6 @@ expression: "same(&typed, old)"
   "reason": "PR #12 merged",
   "branch_deleted": true,
   "repo": "app",
-  "restore": "git branch feat/a 0123456789ab"
+  "restore": "git branch feat/a 0123456789ab",
+  "restore_clone": null
 }

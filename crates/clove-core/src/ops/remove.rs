@@ -1,8 +1,10 @@
 //! `rm`: removal now, deferred until nothing uses the clone, or the
-//! rollback of a canceled `new`.
+//! rollback of a canceled `new`. Every removal runs the teardown commands
+//! first, then unmounts and moves the clone to the trash (or deletes it).
 
 use super::mount::stop_daemons;
 use super::registration::{drop_admin_registration, remove_reservation_dir};
+use super::teardown::Teardown;
 use crate::backend;
 use crate::events::{Event, Reporter, timed};
 use crate::git;
@@ -37,6 +39,12 @@ pub struct RemoveOptions {
     /// Who asked, and why, for the removal history.
     pub by: crate::history::By,
     pub reason: Option<String>,
+    pub teardown: Teardown,
+    /// Delete for good instead of moving to the trash.
+    pub purge: bool,
+    /// Unmount even while something uses the clone, without `force`'s
+    /// leave to lose uncommitted changes.
+    pub force_unmount: bool,
 }
 
 impl Clove {
@@ -52,7 +60,7 @@ impl Clove {
         if opts.force {
             return Ok(());
         }
-        self.require_clean_clone(name)
+        self.require_clean(name, opts.purge)
     }
 
     fn remove_with_lock(
@@ -63,6 +71,7 @@ impl Clove {
         lock: Option<FileLock>,
     ) -> Result<()> {
         let meta = self.clone_meta(name)?.ok_or_else(|| self.no_clone(name))?;
+        self.teardown_for_removal(name, opts.teardown, r)?;
         let mut timings = vec![];
         let store = self.store()?;
         let branch = git::current_branch(&meta.path).or(meta.branch.clone());
@@ -81,19 +90,35 @@ impl Clove {
             .filter(|h| !h.is_empty());
         stop_daemons(&meta.path, &meta.mount);
         timed(r, &mut timings, "unmount", || {
-            store.clone_detach(&self.layout(), name, &meta.mount, opts.force)
+            store.clone_detach(
+                &self.layout(),
+                name,
+                &meta.mount,
+                opts.force || opts.force_unmount,
+            )
         })?;
-        let _lock = match lock {
+        let lock = match lock {
             Some(lock) => lock,
-            None => self.lock()?,
+            None => self.lock_reporting(r)?,
         };
-        timed(r, &mut timings, "delete image", || {
+        let trash = !opts.purge && self.trash_enabled();
+        let label = if trash { "move to trash" } else { "delete image" };
+        let trashed = timed(r, &mut timings, label, || {
+            if trash {
+                let input = crate::trash::TrashEntryInput {
+                    branch: branch.clone(),
+                    head: head.clone(),
+                    by: opts.by,
+                    reason: opts.reason.clone(),
+                };
+                return self.move_to_trash(&meta, input).map(Some);
+            }
             drop_admin_registration(&self.clone_admin(name), &meta.path)?;
             self.forget_checkpoints(name);
             store.clone_delete(&self.layout(), name, &meta.mount)?;
             std::fs::remove_dir_all(self.clone_dir(name))?;
             let _ = std::fs::remove_dir(&meta.mount);
-            Ok(())
+            Ok(None)
         })?;
         let mut branch_deleted = false;
         if opts.delete_branch
@@ -111,6 +136,14 @@ impl Clove {
                 }),
             }
         }
+        if branch_deleted && let Some(id) = &trashed {
+            self.set_branch_deleted(id);
+        }
+        let pr = self
+            .prune_cache()
+            .and_then(|c| c.checks.into_iter().find(|k| k.clone == name))
+            .and_then(|k| k.pr)
+            .map(|p| crate::Pr { attention: None, ..p });
         self.record_removal(crate::history::Removed {
             at: 0,
             kind: crate::history::Kind::Clone,
@@ -121,12 +154,27 @@ impl Clove {
             by: opts.by,
             reason: opts.reason.clone(),
             branch_deleted,
+            trash: trashed.clone(),
+            pr,
+            made_by: meta.made_by.clone(),
         });
+        drop(lock);
+        if trashed.is_some() {
+            for p in self.expire_trash() {
+                r.event(Event::Info {
+                    message: format!("deleted {} from the trash: {}", p.item.entry.name, p.why.label()),
+                });
+            }
+        }
         Ok(())
     }
 
     /// Remounts if necessary and requires a successful, clean Git inspection.
     pub fn require_clean_clone(&self, name: &str) -> Result<()> {
+        self.require_clean(name, false)
+    }
+
+    fn require_clean(&self, name: &str, purge: bool) -> Result<()> {
         let meta = self.clone_meta(name)?.ok_or_else(|| self.no_clone(name))?;
         let dirty = (|| -> Result<bool> {
             if !self.store()?.clone_attached(&self.layout(), name, &meta.mount) {
@@ -141,11 +189,15 @@ impl Clove {
             if Path::new(&top).canonicalize()? != meta.path.canonicalize()? {
                 bail!("Git checkout root does not match the clone path");
             }
-            git::is_dirty(&meta.path)
+            git::holds_work(&meta.path)
         })()
         .with_context(|| format!("cannot safely inspect the Git checkout for clone `{name}`"))?;
         if dirty {
-            bail!("`{name}` has uncommitted changes; commit them, or `clove rm --force {name}` to discard");
+            let purge_flag = if purge { " --purge" } else { "" };
+            let fate = crate::trash::forced_changes_fate(self.config.trash.keep_secs, purge);
+            bail!(
+                "`{name}` has uncommitted changes; commit them, or `clove rm --force{purge_flag} {name}`: they {fate}"
+            );
         }
         Ok(())
     }
@@ -210,11 +262,11 @@ impl Clove {
         }
         let _lock = lock;
 
-        let mount = self.clone_mount(name);
+        let (mount, wt) = (self.mount_of(name), self.worktree_of(name));
         let store = self.store()?;
         store.clone_detach(&self.layout(), name, &mount, true)?;
         store.clone_delete(&self.layout(), name, &mount)?;
-        drop_admin_registration(&self.clone_admin(name), &self.clone_worktree(name))?;
+        drop_admin_registration(&self.clone_admin(name), &wt)?;
         remove_reservation_dir(&self.clone_dir(name))?;
         // A mount directory with unexpected contents must not be removed recursively.
         let _ = std::fs::remove_dir(&mount);
@@ -230,7 +282,14 @@ impl Clove {
         // nothing can be using one that was unmounted.
         let attached = self.store()?.clone_attached(&self.layout(), name, &meta.mount);
         self.ensure_removable(name, opts)?;
-        if !opts.force && attached {
+        // Before waiting on users: what setup started (a container with the
+        // clone bind-mounted) may be what holds it.
+        self.teardown_for_removal(name, opts.teardown, r)?;
+        let opts = &RemoveOptions {
+            teardown: Teardown::Skip,
+            ..opts.clone()
+        };
+        if !opts.force && !opts.force_unmount && attached {
             stop_daemons(&meta.path, &meta.mount);
             let users = backend::users(&meta.mount);
             if !users.is_empty() {
@@ -239,6 +298,7 @@ impl Clove {
                     "branch_merged": opts.branch_merged,
                     "by": opts.by,
                     "reason": opts.reason,
+                    "purge": opts.purge,
                     "asked_at": now_unix(),
                 });
                 write_json(&self.clone_dir(name).join(PENDING_FILE), &pending)?;
@@ -271,15 +331,7 @@ impl Clove {
                 continue;
             };
             let marker = self.clone_dir(&name).join(PENDING_FILE);
-            let opts: serde_json::Value = read_json(&marker).ok().flatten().unwrap_or_default();
-            let opts = RemoveOptions {
-                force: false,
-                delete_branch: opts["delete_branch"].as_bool().unwrap_or(false),
-                branch_merged: opts["branch_merged"].as_bool().unwrap_or(false),
-                unlock: false,
-                by: serde_json::from_value(opts["by"].clone()).unwrap_or_default(),
-                reason: opts["reason"].as_str().map(str::to_string),
-            };
+            let opts = self.pending_options(&name);
             let attached = self
                 .store()
                 .is_ok_and(|s| s.clone_attached(&self.layout(), &name, &meta.mount));
@@ -294,11 +346,62 @@ impl Clove {
                 Ok(()) => done.push(name),
                 Err(e) => {
                     let _ = std::fs::remove_file(&marker);
-                    kept.push((name, format!("{e:#}")));
+                    kept.push((name, crate::user_message(&e)));
                 }
             }
         }
         (done, kept)
+    }
+
+    /// How a clone marked to go once free was asked to go.
+    fn pending_options(&self, name: &str) -> RemoveOptions {
+        let marker = self.clone_dir(name).join(PENDING_FILE);
+        let opts: serde_json::Value = read_json(&marker).ok().flatten().unwrap_or_default();
+        RemoveOptions {
+            delete_branch: opts["delete_branch"].as_bool().unwrap_or(false),
+            branch_merged: opts["branch_merged"].as_bool().unwrap_or(false),
+            by: serde_json::from_value(opts["by"].clone()).unwrap_or_default(),
+            reason: opts["reason"].as_str().map(str::to_string),
+            // It ran when the removal was asked.
+            teardown: Teardown::Skip,
+            purge: opts["purge"].as_bool().unwrap_or(false),
+            ..Default::default()
+        }
+    }
+
+    /// Removes a clone that something holds, unmounting it anyway: a shell
+    /// inside is left in a folder that is gone. A clone marked to go once
+    /// free goes as asked then; a merged one as cleanup removes it, with its
+    /// branch. Uncommitted changes still refuse.
+    pub fn force_remove_busy(&self, name: &str, r: &dyn Reporter) -> Result<()> {
+        let mut opts = if self.clone_dir(name).join(PENDING_FILE).exists() {
+            self.pending_options(name)
+        } else {
+            self.prune_cache()
+                .and_then(|c| {
+                    c.checks
+                        .into_iter()
+                        .find(|m| m.clone == name && m.verdict == crate::Verdict::Prune)
+                })
+                .map(|m| crate::prune::prune_options(crate::history::By::Prune, &m.reason))
+                .unwrap_or_default()
+        };
+        opts.force_unmount = true;
+        self.remove(name, &opts, r)
+    }
+
+    /// Who keeps clone `name` busy, described; none when it is unmounted.
+    pub fn holders(&self, name: &str) -> Vec<crate::Holder> {
+        let Ok(Some(meta)) = self.clone_meta(name) else {
+            return vec![];
+        };
+        if !self
+            .store()
+            .is_ok_and(|s| s.clone_attached(&self.layout(), name, &meta.mount))
+        {
+            return vec![];
+        }
+        crate::procs::holders(&meta.mount, &backend::users(&meta.mount))
     }
 
     /// Waits for the marked clones to be free and removes them, checking every

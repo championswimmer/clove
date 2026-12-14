@@ -82,11 +82,17 @@ pub fn mark_lines() -> Vec<ratatui::text::Line<'static>> {
 }
 
 /// "clove" with the c in bottle green, for titles.
+/// On another machine (`clove on`), its name follows.
 pub fn wordmark() -> Vec<ratatui::text::Span<'static>> {
-    vec![
+    let mut v = vec![
         ratatui::text::Span::styled("c", title()),
         ratatui::text::Span::styled("love", Style::new().add_modifier(Modifier::BOLD)),
-    ]
+    ];
+    if let Some(m) = crate::modals::machines::here() {
+        v.push(ratatui::text::Span::raw(" on "));
+        v.push(ratatui::text::Span::styled(m.to_string(), title()));
+    }
+    v
 }
 
 // ---- diffs -------------------------------------------------------------

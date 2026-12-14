@@ -727,10 +727,12 @@ fn settings_lines(app: &App, iw: usize) -> SettingsLayout {
                     )],
                 ));
                 let cmd_w = iw.saturating_sub(kw + 8);
-                for step in &c.steps {
+                for (i, step) in c.steps.iter().enumerate() {
+                    let origin = c.step_origins.get(i).map(|o| o.label()).unwrap_or("");
                     l.push(Line::from(vec![
                         Span::raw("  "),
                         Span::styled(step.name.clone(), bold()),
+                        Span::styled(format!("  {origin}"), muted()),
                     ]));
                     if let Some(w) = &step.warm {
                         let (s, t) = cut(w, cmd_w);
@@ -749,6 +751,22 @@ fn settings_lines(app: &App, iw: usize) -> SettingsLayout {
                     };
                     tips.add(l.len(), 1, t);
                     l.push(kv("  reruns when", vec![Span::styled(watch, muted())]));
+                }
+                for o in &c.step_overlaps {
+                    for w in fmt::wrap(&format!("! {}", o.message()), iw.saturating_sub(2)) {
+                        l.push(Line::from(vec![Span::raw("  "), Span::styled(w, fg(AMBER))]));
+                    }
+                }
+                for n in &c.nested.notes {
+                    let (mark, style) = if n.warn { ("!", fg(AMBER)) } else { ("·", muted()) };
+                    for w in fmt::wrap(&format!("{mark} {}", n.what), iw.saturating_sub(2)) {
+                        l.push(Line::from(vec![Span::raw("  "), Span::styled(w, style)]));
+                    }
+                    for d in &n.dirs {
+                        let (s, t) = cut(d, iw.saturating_sub(4));
+                        tips.add(l.len(), 1, t);
+                        l.push(Line::from(vec![Span::raw("    "), Span::styled(s, muted())]));
+                    }
                 }
             }
             "freshness" => {

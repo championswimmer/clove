@@ -316,6 +316,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "clove-api"
+version = "0.1.22"
+dependencies = [
+ "anyhow",
+ "clove-core",
+ "libc",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "clove-cli"
 version = "0.1.22"
 dependencies = [
@@ -324,6 +336,7 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_complete",
+ "clove-api",
  "clove-core",
  "clove-tui",
  "insta",

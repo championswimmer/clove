@@ -13,7 +13,16 @@ vi.mock("./bridge", () => ({
   isTauri: false,
 }));
 
-const { clearFinished, describe: describeOp, dismissOp, doneTitle, forgetOp, getOps, wireOps } = await import("./ops");
+const {
+  clearFinished,
+  describe: describeOp,
+  dismissOp,
+  doneTitle,
+  forgetOp,
+  getOps,
+  trashId,
+  wireOps,
+} = await import("./ops");
 
 const qc = { invalidateQueries: vi.fn() } as unknown as QueryClient;
 const fire = (event: string, payload: unknown) => handlers.get(event)?.(payload);
@@ -66,6 +75,18 @@ describe("op state", () => {
     expect(op("2")?.steps[0]).toMatchObject({ end: 400, failed: true });
   });
 
+  it("ends a step whose failure only warns, and the op goes on", () => {
+    fire("op-started", { id: "2w", at: 300, op: { kind: "refresh", root: "/code/mono" } });
+    fire("op-event", { id: "2w", at: 310, event: { event: "start", step: "warm pnpm-web" } });
+    fire("op-event", { id: "2w", at: 320, event: { event: "warn", message: "warm pnpm-web failed (exit 1)" } });
+    fire("op-event", { id: "2w", at: 330, event: { event: "start", step: "index" } });
+    fire("op-finished", { id: "2w", at: 400, ok: true, error: null, result: null });
+    const steps = op("2w")?.steps ?? [];
+    expect(steps[0]).toMatchObject({ name: "warm pnpm-web", end: 320, failed: true });
+    expect(steps[1]).toMatchObject({ name: "index", end: 400, failed: false });
+    forgetOp("2w");
+  });
+
   it("keeps only the last 200 output lines of a step", () => {
     fire("op-started", { id: "3", at: 500, op: { kind: "refresh", root: "/code/mono" } });
     fire("op-event", { id: "3", at: 501, event: { event: "start", step: "build" } });
@@ -90,6 +111,20 @@ describe("op state", () => {
     expect(op("1")).toBeUndefined();
     clearFinished();
     expect(getOps().map((o) => o.id)).toEqual(["3"]);
+  });
+});
+
+describe("removal to the trash", () => {
+  it("says the clone went to the trash when the result names an entry", () => {
+    const rm: OpRequest = { kind: "remove", root: "/code/mono", name: "feat-x", force: false, delete_branch: true };
+    fire("op-started", { id: "t1", at: 1, op: rm });
+    fire("op-finished", { id: "t1", at: 2, ok: true, error: null, result: { trash: "feat-x-1700000000" } });
+    expect(trashId(op("t1")?.result)).toBe("feat-x-1700000000");
+    expect(doneTitle(op("t1")!)).toBe("Moved feat-x to the trash");
+    fire("op-started", { id: "t2", at: 3, op: rm });
+    fire("op-finished", { id: "t2", at: 4, ok: true, error: null, result: null });
+    expect(trashId(null)).toBeNull();
+    expect(doneTitle(op("t2")!)).toBe("Removed feat-x");
   });
 });
 

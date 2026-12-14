@@ -1,0 +1,3921 @@
+{
+  "platforms": {
+    "macos": {
+      "workloads": {
+        "mono": {
+          "method": {
+            "files": 36000,
+            "ignored": 100000,
+            "uv_packages": 3,
+            "cycles": 10,
+            "warmup": 1,
+            "runner": "macos-26",
+            "machine": "VirtualMac2,1, Apple M1 (Virtual), 7 GB, macOS 26.7.2",
+            "git": "/usr/bin/git, git version 2.50.1 (Apple Git-155)"
+          },
+          "releases": [
+            {
+              "version": "0.1.0",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 252639.9,
+                "p25": 213556.9,
+                "p75": 271653.4,
+                "n": 3,
+                "steps": {
+                  "create image": 1233.4,
+                  "mount": 703.6,
+                  "fetch": 169.5,
+                  "checkout": 22088.2,
+                  "copy files": 1.8,
+                  "warm uv": 3109,
+                  "warm deps": 180727,
+                  "index": 2317.2,
+                  "unmount": 1567.2
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4139.6,
+                  "p25": 3509,
+                  "p75": 4750.3,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 3962.8,
+                  "p25": 3571.5,
+                  "p75": 4974,
+                  "n": 30
+                },
+                "job_medians": [4379.9, 3476.7, 4610.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1195.7,
+                  "checkout": 814.6,
+                  "copy files": 2.1,
+                  "setup uv": 1900.1,
+                  "setup env": 7.1
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4109.6,
+                  "p25": 3522.3,
+                  "p75": 4301.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4104.1,
+                  "p25": 3831,
+                  "p75": 4352.4,
+                  "n": 15
+                },
+                "job_medians": [4412.6, 3884.9, 3558],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1120.3,
+                  "checkout": 782.1,
+                  "copy files": 1.8,
+                  "setup uv": 1787.2,
+                  "setup env": 7.9
+                }
+              }
+            },
+            {
+              "version": "0.1.1",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 231221.6,
+                "p25": 213168.9,
+                "p75": 276027.9,
+                "n": 3,
+                "steps": {
+                  "create image": 839.5,
+                  "mount": 398.4,
+                  "fetch": 107.8,
+                  "checkout": 14570.2,
+                  "copy files": 1.7,
+                  "warm uv": 3206.6,
+                  "warm deps": 189113.6,
+                  "index": 1884.9,
+                  "unmount": 3136.5
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4312.8,
+                  "p25": 3479.2,
+                  "p75": 5022.8,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 4448.6,
+                  "p25": 3860.8,
+                  "p75": 5145.3,
+                  "n": 30
+                },
+                "job_medians": [3465.9, 4312.8, 5364.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1246.4,
+                  "checkout": 825.4,
+                  "copy files": 1.8,
+                  "setup uv": 2051,
+                  "setup env": 7.8
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4077.4,
+                  "p25": 3496.6,
+                  "p75": 5567.3,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4141.6,
+                  "p25": 3576,
+                  "p75": 5535.4,
+                  "n": 15
+                },
+                "job_medians": [3179, 4077.4, 5800.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1315.4,
+                  "checkout": 712.6,
+                  "copy files": 1.4,
+                  "setup uv": 1951.3,
+                  "setup env": 9.2
+                }
+              }
+            },
+            {
+              "version": "0.1.2",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 219434.1,
+                "p25": 217491.7,
+                "p75": 248632.2,
+                "n": 3,
+                "steps": {
+                  "create image": 1900.4,
+                  "mount": 556.9,
+                  "fetch": 145.2,
+                  "checkout": 14258.6,
+                  "copy files": 0.9,
+                  "warm uv": 3592.7,
+                  "warm deps": 177211,
+                  "index": 1836.9,
+                  "unmount": 7620.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3913.8,
+                  "p25": 3105,
+                  "p75": 4277.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 3579.1,
+                  "p25": 3283.9,
+                  "p75": 4631.5,
+                  "n": 30
+                },
+                "job_medians": [4456.9, 2926.1, 4034.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1114.7,
+                  "checkout": 761.4,
+                  "copy files": 1.7,
+                  "setup uv": 1822.2,
+                  "setup env": 6
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 3584.1,
+                  "p25": 3389.4,
+                  "p75": 4720.7,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 3778,
+                  "p25": 3413.9,
+                  "p75": 4629.2,
+                  "n": 15
+                },
+                "job_medians": [4661.4, 3393.3, 3433.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1016.7,
+                  "checkout": 804.4,
+                  "copy files": 1.3,
+                  "setup uv": 1728.2,
+                  "setup env": 8.3
+                }
+              }
+            },
+            {
+              "version": "0.1.3",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 208353.9,
+                "p25": 207582.5,
+                "p75": 230283.2,
+                "n": 3,
+                "steps": {
+                  "create image": 848.7,
+                  "mount": 552.7,
+                  "fetch": 294.9,
+                  "checkout": 15008.5,
+                  "copy files": 0.9,
+                  "warm uv": 2102.6,
+                  "warm deps": 178898.6,
+                  "index": 1649.7,
+                  "unmount": 1686
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4207.6,
+                  "p25": 3976.3,
+                  "p75": 4557.4,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 4009.4,
+                  "p25": 3633.2,
+                  "p75": 4636.7,
+                  "n": 30
+                },
+                "job_medians": [4100.3, 4532.6, 3809],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1277.4,
+                  "checkout": 810.3,
+                  "copy files": 2.2,
+                  "setup uv": 1951.8,
+                  "setup env": 7
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4351.7,
+                  "p25": 3895.2,
+                  "p75": 5272.7,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4419.3,
+                  "p25": 3928,
+                  "p75": 4834.3,
+                  "n": 15
+                },
+                "job_medians": [4431.6, 5267.6, 3534.4],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1413.3,
+                  "checkout": 796.9,
+                  "copy files": 2.1,
+                  "setup uv": 1857.2,
+                  "setup env": 8
+                }
+              }
+            },
+            {
+              "version": "0.1.4",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 249755.2,
+                "p25": 231789.4,
+                "p75": 267640.8,
+                "n": 3,
+                "steps": {
+                  "create image": 1082.3,
+                  "mount": 570.8,
+                  "fetch": 109.5,
+                  "checkout": 13067.6,
+                  "copy files": 1.4,
+                  "warm uv": 4681,
+                  "warm deps": 205472.4,
+                  "index": 1265.5,
+                  "unmount": 1590.5
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3972.4,
+                  "p25": 3505.1,
+                  "p75": 4225.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 4101.5,
+                  "p25": 3398.2,
+                  "p75": 4442.7,
+                  "n": 30
+                },
+                "job_medians": [4064.5, 3994.5, 3540],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1039.5,
+                  "checkout": 800.1,
+                  "copy files": 1,
+                  "setup uv": 1843.2,
+                  "setup env": 5.6
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4244.3,
+                  "p25": 3563.4,
+                  "p75": 4442.5,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4491.4,
+                  "p25": 3509.9,
+                  "p75": 4990.4,
+                  "n": 15
+                },
+                "job_medians": [4499.9, 4212.4, 3612.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1221.4,
+                  "checkout": 833,
+                  "copy files": 1.1,
+                  "setup uv": 1952.2,
+                  "setup env": 6.4
+                }
+              }
+            },
+            {
+              "version": "0.1.5",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 194276.3,
+                "p25": 184059.1,
+                "p75": 223036.7,
+                "n": 3,
+                "steps": {
+                  "create image": 796.6,
+                  "mount": 485.9,
+                  "fetch": 129.6,
+                  "checkout": 12444.7,
+                  "copy files": 0.8,
+                  "warm uv": 2374.1,
+                  "warm deps": 158628.1,
+                  "index": 1247.7,
+                  "unmount": 1738.3
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4014.4,
+                  "p25": 3263.1,
+                  "p75": 4335.8,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 3977.1,
+                  "p25": 3573.5,
+                  "p75": 4532.7,
+                  "n": 30
+                },
+                "job_medians": [4252, 4078.2, 2990.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1189.3,
+                  "checkout": 729.8,
+                  "copy files": 1.1,
+                  "setup uv": 1826.5,
+                  "setup env": 6.9
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4839.2,
+                  "p25": 3743.5,
+                  "p75": 5097.8,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4612.8,
+                  "p25": 3663.6,
+                  "p75": 5215.6,
+                  "n": 15
+                },
+                "job_medians": [5007.9, 4839.2, 3260],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1426.2,
+                  "checkout": 894.1,
+                  "copy files": 1.3,
+                  "setup uv": 2088.3,
+                  "setup env": 7.6
+                }
+              }
+            },
+            {
+              "version": "0.1.6",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 175691.7,
+                "p25": 168419.7,
+                "p75": 176396,
+                "n": 3,
+                "steps": {
+                  "create image": 622.3,
+                  "mount": 383,
+                  "fetch": 93.5,
+                  "checkout": 9685.1,
+                  "copy files": 1.1,
+                  "warm uv": 2087.2,
+                  "warm deps": 139735.3,
+                  "index": 1629.4,
+                  "unmount": 2595.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3315.6,
+                  "p25": 3042.6,
+                  "p75": 3934.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 3571.9,
+                  "p25": 3185.4,
+                  "p75": 3719.3,
+                  "n": 30
+                },
+                "job_medians": [3969.8, 3058.7, 3273.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 971.1,
+                  "checkout": 658.2,
+                  "copy files": 1.1,
+                  "setup uv": 1567.2,
+                  "setup env": 5.5
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 3329.1,
+                  "p25": 2906.6,
+                  "p75": 3747.6,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 3651.1,
+                  "p25": 3196.2,
+                  "p75": 4040.8,
+                  "n": 15
+                },
+                "job_medians": [3503.4, 2780.9, 3656.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 862.6,
+                  "checkout": 543.1,
+                  "copy files": 0.9,
+                  "setup uv": 1643.8,
+                  "setup env": 6.5
+                }
+              }
+            },
+            {
+              "version": "0.1.7",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 209953.9,
+                "p25": 194298,
+                "p75": 218407.7,
+                "n": 3,
+                "steps": {
+                  "create image": 922.4,
+                  "mount": 505.6,
+                  "fetch": 108.6,
+                  "checkout": 12086.3,
+                  "copy files": 1.3,
+                  "warm uv": 3064.7,
+                  "warm deps": 168513.1,
+                  "index": 1658.1,
+                  "unmount": 1718.1
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3215.1,
+                  "p25": 2911.6,
+                  "p75": 3586.8,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 6304.7,
+                  "p25": 5574.1,
+                  "p75": 6723.7,
+                  "n": 30
+                },
+                "job_medians": [2943.9, 3249.9, 3444],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 870.9,
+                  "checkout": 613.4,
+                  "copy files": 1,
+                  "setup uv": 1536.9,
+                  "setup env": 5.4
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 2904.4,
+                  "p25": 2587.1,
+                  "p75": 3084.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 5808.1,
+                  "p25": 5585.7,
+                  "p75": 6259.9,
+                  "n": 15
+                },
+                "job_medians": [2991.2, 2608.7, 2729.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 760.8,
+                  "checkout": 595.4,
+                  "copy files": 0.9,
+                  "setup uv": 1333.9,
+                  "setup env": 4.6
+                }
+              }
+            },
+            {
+              "version": "0.1.8",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 238049.2,
+                "p25": 216903.3,
+                "p75": 266126.2,
+                "n": 3,
+                "steps": {
+                  "create image": 770.6,
+                  "mount": 440.2,
+                  "fetch": 116.4,
+                  "checkout": 11953.1,
+                  "copy files": 1.3,
+                  "warm uv": 3393.7,
+                  "warm deps": 203475.9,
+                  "index": 1839.4,
+                  "unmount": 2167.1
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4136.1,
+                  "p25": 3512.7,
+                  "p75": 4670.8,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7822.7,
+                  "p25": 7020.5,
+                  "p75": 8579,
+                  "n": 30
+                },
+                "job_medians": [4156.1, 4437.1, 3969],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1207.7,
+                  "checkout": 731.1,
+                  "copy files": 1.1,
+                  "setup uv": 1886.1,
+                  "setup env": 7.3
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4327.8,
+                  "p25": 3371.2,
+                  "p75": 5029.5,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7406.8,
+                  "p25": 7060.6,
+                  "p75": 7813.2,
+                  "n": 15
+                },
+                "job_medians": [4327.8, 4961.3, 3096.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1421.1,
+                  "checkout": 731.5,
+                  "copy files": 1.1,
+                  "setup uv": 1936.6,
+                  "setup env": 6.8
+                }
+              }
+            },
+            {
+              "version": "0.1.10",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 267452.5,
+                "p25": 227185.8,
+                "p75": 273125.7,
+                "n": 3,
+                "steps": {
+                  "create image": 746.7,
+                  "mount": 486.7,
+                  "fetch": 131.3,
+                  "checkout": 14200.8,
+                  "copy files": 0.9,
+                  "warm uv": 2587,
+                  "warm deps": 217241.5,
+                  "index": 1772.4,
+                  "unmount": 1804.1
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4734.9,
+                  "p25": 4164.2,
+                  "p75": 5223.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8062.2,
+                  "p25": 7617.8,
+                  "p75": 9468.2,
+                  "n": 30
+                },
+                "job_medians": [4875.9, 3927.5, 5137.6],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1452.5,
+                  "checkout": 895.9,
+                  "copy files": 1.8,
+                  "setup uv": 2071.6,
+                  "setup env": 7.1
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4888.8,
+                  "p25": 4139.1,
+                  "p75": 5464.5,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8581.6,
+                  "p25": 8190.5,
+                  "p75": 9993.3,
+                  "n": 15
+                },
+                "job_medians": [4504.3, 4193.5, 5609.6],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1326.3,
+                  "checkout": 912.2,
+                  "copy files": 1.8,
+                  "setup uv": 2217.1,
+                  "setup env": 7.4
+                }
+              }
+            },
+            {
+              "version": "0.1.11",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 319312.9,
+                "p25": 278128,
+                "p75": 352973.2,
+                "n": 3,
+                "steps": {
+                  "create image": 1544.1,
+                  "mount": 562.5,
+                  "fetch": 182.9,
+                  "checkout": 20425.5,
+                  "copy files": 1.2,
+                  "warm uv": 4088.2,
+                  "warm deps": 238765.6,
+                  "index": 1674,
+                  "unmount": 3207.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4422.1,
+                  "p25": 3241.3,
+                  "p75": 5324.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8079.6,
+                  "p25": 5802.8,
+                  "p75": 10455.1,
+                  "n": 30
+                },
+                "job_medians": [4512.8, 5447.4, 2795.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1176.1,
+                  "checkout": 862.2,
+                  "copy files": 1.7,
+                  "setup uv": 1991.6,
+                  "setup env": 6.9
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 3483.3,
+                  "p25": 3136.5,
+                  "p75": 4178.2,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7355.4,
+                  "p25": 6311.2,
+                  "p75": 8015.5,
+                  "n": 15
+                },
+                "job_medians": [3263.5, 5108.8, 3161.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 941.4,
+                  "checkout": 717.7,
+                  "copy files": 0.9,
+                  "setup uv": 1616,
+                  "setup env": 5
+                }
+              }
+            },
+            {
+              "version": "0.1.12",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 230884.1,
+                "p25": 193672.4,
+                "p75": 237994.4,
+                "n": 3,
+                "steps": {
+                  "create image": 727.7,
+                  "mount": 369,
+                  "fetch": 94,
+                  "checkout": 12449.4,
+                  "copy files": 0.8,
+                  "warm uv": 2401.2,
+                  "warm deps": 179832.7,
+                  "index": 1632.7,
+                  "unmount": 2060
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4229.5,
+                  "p25": 3831.2,
+                  "p75": 4824.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7362.8,
+                  "p25": 6602.9,
+                  "p75": 8242.6,
+                  "n": 30
+                },
+                "job_medians": [3700.7, 4458, 4270.2],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1050.3,
+                  "checkout": 1284.6,
+                  "copy files": 1.2,
+                  "setup uv": 1701.5,
+                  "setup env": 5.8
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 3984.1,
+                  "p25": 3541.3,
+                  "p75": 4833,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7287.4,
+                  "p25": 6897.9,
+                  "p75": 8244.1,
+                  "n": 15
+                },
+                "job_medians": [3621.6, 3997.6, 3984.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 936.2,
+                  "checkout": 1221.6,
+                  "copy files": 1.3,
+                  "setup uv": 1603.1,
+                  "setup env": 5.1
+                }
+              }
+            },
+            {
+              "version": "0.1.13",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 224803.5,
+                "p25": 208081.4,
+                "p75": 273641.3,
+                "n": 3,
+                "steps": {
+                  "create image": 995.3,
+                  "mount": 406.9,
+                  "fetch": 126.4,
+                  "checkout": 17677.3,
+                  "copy files": 1.7,
+                  "warm uv": 2718.1,
+                  "warm deps": 170971.9,
+                  "index": 3617.5,
+                  "unmount": 2747.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 5802.8,
+                  "p25": 5074.8,
+                  "p75": 6572.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9908.2,
+                  "p25": 8677.1,
+                  "p75": 10833.6,
+                  "n": 30
+                },
+                "job_medians": [6572.9, 6294.3, 4829.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1352.5,
+                  "checkout": 1885.1,
+                  "copy files": 1.7,
+                  "setup uv": 2145.4,
+                  "setup env": 7.9
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 6499.2,
+                  "p25": 4546.6,
+                  "p75": 6933.2,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 10854.9,
+                  "p25": 7776.9,
+                  "p75": 11273,
+                  "n": 15
+                },
+                "job_medians": [6555.7, 7197.9, 4192.3],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1564.8,
+                  "checkout": 2024.8,
+                  "copy files": 1.9,
+                  "setup uv": 2346.3,
+                  "setup env": 9.7
+                }
+              }
+            },
+            {
+              "version": "0.1.14",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 253639.5,
+                "p25": 235153.1,
+                "p75": 263532.3,
+                "n": 3,
+                "steps": {
+                  "create image": 984.7,
+                  "mount": 489.2,
+                  "fetch": 133.4,
+                  "checkout": 16733.5,
+                  "copy files": 1.1,
+                  "warm uv": 3191.7,
+                  "warm deps": 199549.3,
+                  "index": 2225.3,
+                  "unmount": 2134.8
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 5111.6,
+                  "p25": 4626.7,
+                  "p75": 5761.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9093.3,
+                  "p25": 8566.4,
+                  "p75": 10001.8,
+                  "n": 30
+                },
+                "job_medians": [5767.4, 4948, 4628.2],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1240.1,
+                  "checkout": 1590.6,
+                  "copy files": 1.3,
+                  "setup uv": 2006.2,
+                  "setup env": 6.9
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 5084.4,
+                  "p25": 4159.3,
+                  "p75": 5753.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8747.6,
+                  "p25": 7946.8,
+                  "p75": 9470.1,
+                  "n": 15
+                },
+                "job_medians": [5084.4, 5826.8, 4036],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1285.4,
+                  "checkout": 1542,
+                  "copy files": 1.3,
+                  "setup uv": 1937.5,
+                  "setup env": 5.9
+                }
+              }
+            },
+            {
+              "version": "0.1.16",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 260014.6,
+                "p25": 244907.2,
+                "p75": 305320.1,
+                "n": 3,
+                "steps": {
+                  "create image": 867.1,
+                  "mount": 554.6,
+                  "fetch": 210.1,
+                  "checkout": 14656.6,
+                  "copy files": 2.1,
+                  "warm uv": 2893.8,
+                  "warm deps": 220174,
+                  "index": 3043.2,
+                  "unmount": 1979.2
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 5535.5,
+                  "p25": 4652.9,
+                  "p75": 5902.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9097.7,
+                  "p25": 8159.4,
+                  "p75": 10799.6,
+                  "n": 30
+                },
+                "job_medians": [5940.2, 4889.7, 4951.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1290.8,
+                  "checkout": 1679.4,
+                  "copy files": 1.5,
+                  "setup uv": 2079.7,
+                  "setup env": 6.7
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4801.3,
+                  "p25": 4084.1,
+                  "p75": 5623.7,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7254.2,
+                  "p25": 6363.9,
+                  "p75": 9040.2,
+                  "n": 15
+                },
+                "job_medians": [4998.7, 4008.1, 5656.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1139.4,
+                  "checkout": 1615.4,
+                  "copy files": 1.3,
+                  "setup uv": 1996.2,
+                  "setup env": 5.6
+                }
+              }
+            },
+            {
+              "version": "0.1.18",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 264751.3,
+                "p25": 252636,
+                "p75": 316724.6,
+                "n": 3,
+                "steps": {
+                  "create image": 846.2,
+                  "mount": 387.8,
+                  "fetch": 121.4,
+                  "checkout": 15141.3,
+                  "copy files": 2.2,
+                  "warm uv": 3457.5,
+                  "warm deps": 211335,
+                  "index": 2393.3,
+                  "unmount": 1935.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4807.8,
+                  "p25": 4272.5,
+                  "p75": 5760.3,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9303.6,
+                  "p25": 8118.2,
+                  "p75": 11608.2,
+                  "n": 30
+                },
+                "job_medians": [4296.4, 6368.7, 4504.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1140.2,
+                  "checkout": 1579.1,
+                  "copy files": 1.6,
+                  "setup uv": 1861.7,
+                  "setup env": 7.8
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4793.8,
+                  "p25": 4356.2,
+                  "p75": 5914.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8268.4,
+                  "p25": 8158.6,
+                  "p75": 10173.4,
+                  "n": 15
+                },
+                "job_medians": [4108.3, 6405, 4793.8],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1260.8,
+                  "checkout": 1603.7,
+                  "copy files": 1.6,
+                  "setup uv": 1815.4,
+                  "setup env": 5.6
+                }
+              }
+            },
+            {
+              "version": "0.1.19",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 226238.4,
+                "p25": 221532.2,
+                "p75": 274592.8,
+                "n": 3,
+                "steps": {
+                  "create image": 943,
+                  "mount": 416.7,
+                  "fetch": 87.9,
+                  "checkout": 15072,
+                  "copy files": 1.4,
+                  "warm uv": 2588,
+                  "warm deps": 177283.6,
+                  "index": 2629.1,
+                  "unmount": 1974.9
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4888.5,
+                  "p25": 4020.2,
+                  "p75": 5593.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8393.2,
+                  "p25": 7508.4,
+                  "p75": 9011.6,
+                  "n": 30
+                },
+                "job_medians": [4514.5, 5320.2, 4517.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1212.3,
+                  "checkout": 1563.3,
+                  "copy files": 1.7,
+                  "setup uv": 1867.9,
+                  "setup env": 5.5
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 5158.5,
+                  "p25": 4519.6,
+                  "p75": 5503.8,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8729.5,
+                  "p25": 7816.4,
+                  "p75": 9220.2,
+                  "n": 15
+                },
+                "job_medians": [4351.6, 4939.7, 5741.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1223.6,
+                  "checkout": 1552.1,
+                  "copy files": 1.7,
+                  "setup uv": 1891.3,
+                  "setup env": 6.4
+                }
+              }
+            },
+            {
+              "version": "0.1.20",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 257019.3,
+                "p25": 238593.1,
+                "p75": 268114.4,
+                "n": 3,
+                "steps": {
+                  "create image": 1008.9,
+                  "mount": 541.7,
+                  "fetch": 135.7,
+                  "checkout": 16424.2,
+                  "copy files": 1.2,
+                  "warm uv": 2783.3,
+                  "warm deps": 195808.1,
+                  "index": 2790.8,
+                  "unmount": 1775.2
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4766.2,
+                  "p25": 4222.5,
+                  "p75": 5406.5,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8095.5,
+                  "p25": 7272,
+                  "p75": 8727.9,
+                  "n": 30
+                },
+                "job_medians": [4989.2, 5102.7, 4039.4],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1146,
+                  "checkout": 1523.9,
+                  "copy files": 1.6,
+                  "setup uv": 1878.9,
+                  "setup env": 6
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 4276.7,
+                  "p25": 3965.8,
+                  "p75": 5208.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6919,
+                  "p25": 6788.5,
+                  "p75": 8016.7,
+                  "n": 15
+                },
+                "job_medians": [3877.4, 5234.3, 4272.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1118.9,
+                  "checkout": 1427,
+                  "copy files": 1.3,
+                  "setup uv": 1651.2,
+                  "setup env": 4.9
+                }
+              }
+            },
+            {
+              "version": "0.1.21",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 245618.9,
+                "p25": 217198.6,
+                "p75": 291809.9,
+                "n": 3,
+                "steps": {
+                  "create image": 951.4,
+                  "mount": 602.2,
+                  "fetch": 126.6,
+                  "checkout": 20871.1,
+                  "copy files": 1.2,
+                  "warm uv": 3098.7,
+                  "warm deps": 182461.2,
+                  "index": 2223.8,
+                  "unmount": 1977.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 5341.5,
+                  "p25": 4666,
+                  "p75": 6269.4,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7792.7,
+                  "p25": 7360.3,
+                  "p75": 10588.8,
+                  "n": 30
+                },
+                "job_medians": [4522.6, 6580.6, 5204.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1224.4,
+                  "checkout": 1603,
+                  "copy files": 1.6,
+                  "setup uv": 2046.8,
+                  "setup env": 6.2
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 5133.1,
+                  "p25": 4673.1,
+                  "p75": 6647.8,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8233.7,
+                  "p25": 7776.6,
+                  "p75": 10525.9,
+                  "n": 15
+                },
+                "job_medians": [4234.2, 6986.5, 5133.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1372.6,
+                  "checkout": 1760.5,
+                  "copy files": 1.5,
+                  "setup uv": 2148.8,
+                  "setup env": 7.2
+                }
+              }
+            },
+            {
+              "version": "0.1.22",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 260728.1,
+                "p25": 224194.5,
+                "p75": 284960,
+                "n": 3,
+                "steps": {
+                  "create image": 1035.9,
+                  "mount": 544.3,
+                  "fetch": 147.8,
+                  "checkout": 16911.7,
+                  "copy files": 1.3,
+                  "warm uv": 2694.5,
+                  "warm deps": 184621.5,
+                  "index": 3205.4,
+                  "unmount": 2916.7
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 4567.1,
+                  "p25": 4018.9,
+                  "p75": 6474.1,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8105.7,
+                  "p25": 7477.3,
+                  "p75": 13204.2,
+                  "n": 30
+                },
+                "job_medians": [3772.1, 6723.6, 4547.2],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1051.7,
+                  "checkout": 1415,
+                  "copy files": 1.4,
+                  "setup uv": 1914.4,
+                  "setup env": 6.2
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 5056.9,
+                  "p25": 3920.9,
+                  "p75": 6118.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 8561.1,
+                  "p25": 7643.2,
+                  "p75": 10090.3,
+                  "n": 15
+                },
+                "job_medians": [4250.9, 6229.8, 4355.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1026.8,
+                  "checkout": 1541.6,
+                  "copy files": 1.4,
+                  "setup uv": 1887.5,
+                  "setup env": 7
+                }
+              }
+            },
+            {
+              "version": "0.1.23",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 162696.8,
+                "p25": 162078.5,
+                "p75": 191681.1,
+                "n": 3,
+                "steps": {
+                  "create image": 850.8,
+                  "mount": 391.2,
+                  "fetch": 86.5,
+                  "checkout": 12225.8,
+                  "copy files": 0.9,
+                  "warm uv": 2617.3,
+                  "warm deps": 126704,
+                  "index": 2001.3,
+                  "unmount": 1819
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 2542.5,
+                  "p25": 2130.6,
+                  "p75": 3337.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 6661,
+                  "p25": 6408.7,
+                  "p75": 7999.9,
+                  "n": 30
+                },
+                "job_medians": [3689.5, 1941.6, 2674.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 894,
+                  "checkout": 47.9,
+                  "copy files": 1.6,
+                  "setup uv": 1453.5,
+                  "setup env": 5.2
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 2733.5,
+                  "p25": 2519.8,
+                  "p75": 3425.7,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6097.3,
+                  "p25": 5443.9,
+                  "p75": 8747.9,
+                  "n": 15
+                },
+                "job_medians": [4454, 2485.1, 2733.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 885,
+                  "checkout": 537.9,
+                  "copy files": 1.1,
+                  "setup uv": 1315.8,
+                  "setup env": 5.2
+                }
+              }
+            },
+            {
+              "version": "0.1.24",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 225920.2,
+                "p25": 206813.3,
+                "p75": 259117.5,
+                "n": 3,
+                "steps": {
+                  "create image": 1096.1,
+                  "mount": 502.6,
+                  "fetch": 137.1,
+                  "checkout": 14344.7,
+                  "copy files": 1.6,
+                  "warm uv": 2044.4,
+                  "warm deps": 178876.8,
+                  "index": 3817.3,
+                  "unmount": 11514.4
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3553.8,
+                  "p25": 2701.4,
+                  "p75": 3821.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9078.4,
+                  "p25": 6700.2,
+                  "p75": 10296.6,
+                  "n": 30
+                },
+                "job_medians": [3951.4, 2365.1, 3503],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1262.1,
+                  "checkout": 63.4,
+                  "copy files": 1.3,
+                  "setup uv": 1936.2,
+                  "setup env": 6.5
+                }
+              },
+              "spare": null,
+              "moved": {
+                "new": {
+                  "median": 3907.9,
+                  "p25": 2646,
+                  "p75": 4210.9,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6910.8,
+                  "p25": 5628.8,
+                  "p75": 7424.7,
+                  "n": 15
+                },
+                "job_medians": [4018.9, 2477.6, 3974.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1073.9,
+                  "checkout": 753.7,
+                  "copy files": 0.9,
+                  "setup uv": 1813,
+                  "setup env": 6.3
+                }
+              }
+            },
+            {
+              "version": "0.1.25",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 281787.5,
+                "p25": 262634.8,
+                "p75": 295602.3,
+                "n": 3,
+                "steps": {
+                  "create image": 822.9,
+                  "mount": 414.4,
+                  "fetch": 157,
+                  "checkout": 14646,
+                  "copy files": 1,
+                  "warm uv": 2794.1,
+                  "warm deps": 231034,
+                  "index": 2526.6,
+                  "unmount": 2468.7
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 3016,
+                  "p25": 2763.2,
+                  "p75": 4151.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8897.9,
+                  "p25": 8195.2,
+                  "p75": 10994,
+                  "n": 30
+                },
+                "job_medians": [2929.6, 2728.2, 4332.4],
+                "steps": {
+                  "clone image": 0.2,
+                  "mount": 1080.2,
+                  "checkout": 71,
+                  "copy files": 1.7,
+                  "setup uv": 1758.9,
+                  "setup env": 7.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 2154.4,
+                  "p25": 1909.1,
+                  "p75": 2491.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 10846.8,
+                  "p25": 9400.9,
+                  "p75": 11790.2,
+                  "n": 30
+                },
+                "job_medians": [2027.9, 2208.6, 2278],
+                "steps": {
+                  "claim spare": 1.3,
+                  "checkout": 74.2,
+                  "copy files": 1.1,
+                  "setup uv": 1915.2,
+                  "setup env": 8.4
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 4084.9,
+                  "p25": 3771.2,
+                  "p75": 4597.7,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7332,
+                  "p25": 6713.3,
+                  "p75": 8777.2,
+                  "n": 15
+                },
+                "job_medians": [3715.2, 4391.4, 4682.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1223.4,
+                  "checkout": 781.5,
+                  "copy files": 1.9,
+                  "setup uv": 1856.1,
+                  "setup env": 6.5
+                }
+              }
+            },
+            {
+              "version": "0.1.26",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 205806.8,
+                "p25": 188089,
+                "p75": 225064.1,
+                "n": 3,
+                "steps": {
+                  "create image": 779.2,
+                  "mount": 424.7,
+                  "fetch": 79.5,
+                  "checkout": 11655.8,
+                  "copy files": 1.3,
+                  "warm uv": 2862.7,
+                  "warm deps": 163831.1,
+                  "index": 2357.8,
+                  "unmount": 1621.6
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 2970.6,
+                  "p25": 2762.7,
+                  "p75": 3200.3,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8141,
+                  "p25": 7106.5,
+                  "p75": 8524.3,
+                  "n": 30
+                },
+                "job_medians": [2929.6, 2883.3, 3124.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1064.8,
+                  "checkout": 55.3,
+                  "copy files": 1.7,
+                  "setup uv": 1672.3,
+                  "setup env": 6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 1759.5,
+                  "p25": 1661.8,
+                  "p75": 2020.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8724.7,
+                  "p25": 8184.9,
+                  "p75": 9048.8,
+                  "n": 30
+                },
+                "job_medians": [1832.3, 1699.9, 1925.2],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 57.9,
+                  "copy files": 0.9,
+                  "setup uv": 1580.3,
+                  "setup env": 5.8
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 3430.6,
+                  "p25": 3065.1,
+                  "p75": 3777.5,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 7197.9,
+                  "p25": 6877.2,
+                  "p75": 8102.5,
+                  "n": 15
+                },
+                "job_medians": [3139, 4296.3, 3430.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1038.1,
+                  "checkout": 636.5,
+                  "copy files": 0.9,
+                  "setup uv": 1532.5,
+                  "setup env": 6.3
+                }
+              }
+            },
+            {
+              "version": "0.1.27",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 192590.4,
+                "p25": 171125.7,
+                "p75": 224960,
+                "n": 3,
+                "steps": {
+                  "create image": 785.7,
+                  "mount": 531.1,
+                  "fetch": 80.9,
+                  "checkout": 13617.3,
+                  "copy files": 0.9,
+                  "warm uv": 2498.9,
+                  "warm deps": 151659.5,
+                  "index": 1547.5,
+                  "unmount": 1533.4
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 954.2,
+                  "p25": 866.4,
+                  "p75": 1115.1,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 6571.3,
+                  "p25": 6114.9,
+                  "p75": 7089.2,
+                  "n": 30
+                },
+                "job_medians": [1125.8, 850.6, 1028.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 751.5,
+                  "checkout": 46,
+                  "copy files": 1,
+                  "move venvs": 36.3,
+                  "setup env": 6.2
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 217.5,
+                  "p25": 193.6,
+                  "p75": 262.4,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8051.3,
+                  "p25": 6830,
+                  "p75": 8637.4,
+                  "n": 30
+                },
+                "job_medians": [277.3, 185.5, 226.7],
+                "steps": {
+                  "claim spare": 0.7,
+                  "checkout": 58,
+                  "copy files": 0.6,
+                  "move venvs": 44.8,
+                  "setup env": 7.7
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 1388.7,
+                  "p25": 1302.3,
+                  "p75": 1530.1,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 5655.5,
+                  "p25": 5458.4,
+                  "p75": 5950.1,
+                  "n": 15
+                },
+                "job_medians": [1545.8, 1262.4, 1355.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 706.2,
+                  "checkout": 536.1,
+                  "copy files": 0.7,
+                  "move venvs": 27.8,
+                  "setup env": 6
+                }
+              }
+            },
+            {
+              "version": "0.1.28",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 246218.1,
+                "p25": 245683.2,
+                "p75": 281279.4,
+                "n": 3,
+                "steps": {
+                  "create image": 793,
+                  "mount": 529.9,
+                  "fetch": 128.2,
+                  "checkout": 15425.3,
+                  "copy files": 1.9,
+                  "warm uv": 2863.4,
+                  "warm deps": 198970.1,
+                  "index": 1854.7,
+                  "unmount": 8085.2
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1376.2,
+                  "p25": 1143.2,
+                  "p75": 1580.6,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8016.1,
+                  "p25": 6989.6,
+                  "p75": 9086.4,
+                  "n": 30
+                },
+                "job_medians": [1228.7, 1716.7, 1146.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1078.6,
+                  "checkout": 55.7,
+                  "copy files": 1.8,
+                  "move venvs": 46.8,
+                  "setup env": 7.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 276.7,
+                  "p25": 238.3,
+                  "p75": 310.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 10023.8,
+                  "p25": 7807.2,
+                  "p75": 10652.5,
+                  "n": 30
+                },
+                "job_medians": [222.4, 312.3, 270.7],
+                "steps": {
+                  "claim spare": 1,
+                  "checkout": 71,
+                  "copy files": 1.3,
+                  "move venvs": 55.7,
+                  "setup env": 9
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 1870,
+                  "p25": 1697.1,
+                  "p75": 1960.2,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6721.1,
+                  "p25": 6305.2,
+                  "p75": 7416.4,
+                  "n": 15
+                },
+                "job_medians": [1756.3, 1957.1, 1711.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 961.8,
+                  "checkout": 729.2,
+                  "copy files": 1.3,
+                  "move venvs": 33,
+                  "setup env": 7.9
+                }
+              }
+            },
+            {
+              "version": "0.1.29",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 236963,
+                "p25": 231903.7,
+                "p75": 241027.6,
+                "n": 3,
+                "steps": {
+                  "create image": 892.2,
+                  "mount": 557.1,
+                  "fetch": 115.2,
+                  "checkout": 18352.8,
+                  "copy files": 2.7,
+                  "warm uv": 2826.2,
+                  "warm deps": 179960.8,
+                  "index": 2342.1,
+                  "unmount": 2240.2
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1435.9,
+                  "p25": 1203.1,
+                  "p75": 1509.1,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7930.2,
+                  "p25": 7511.6,
+                  "p75": 8950.8,
+                  "n": 30
+                },
+                "job_medians": [1195.6, 1461.9, 1501.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1078.7,
+                  "checkout": 61.5,
+                  "copy files": 2.1,
+                  "move venvs": 52.3,
+                  "setup env": 8.3
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 327.9,
+                  "p25": 287.6,
+                  "p75": 352.1,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 10046.7,
+                  "p25": 7828.2,
+                  "p75": 10650,
+                  "n": 30
+                },
+                "job_medians": [277.2, 329, 361.8],
+                "steps": {
+                  "claim spare": 1,
+                  "checkout": 69.1,
+                  "copy files": 1.1,
+                  "move venvs": 55.4,
+                  "setup env": 8.3
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 1947.9,
+                  "p25": 1554.1,
+                  "p75": 2230.1,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6746.1,
+                  "p25": 5815.6,
+                  "p75": 8230,
+                  "n": 15
+                },
+                "job_medians": [1424.4, 1931.4, 2198.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 931.8,
+                  "checkout": 713.7,
+                  "copy files": 1.5,
+                  "move venvs": 37.8,
+                  "setup env": 8
+                }
+              }
+            },
+            {
+              "version": "0.1.30",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 205956.4,
+                "p25": 205892,
+                "p75": 220740.4,
+                "n": 3,
+                "steps": {
+                  "create image": 789.1,
+                  "mount": 510.3,
+                  "fetch": 116.4,
+                  "checkout": 14876.7,
+                  "copy files": 0.8,
+                  "warm uv": 2562.2,
+                  "warm deps": 161634.3,
+                  "index": 2153,
+                  "unmount": 1787.9
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1307.4,
+                  "p25": 1190.8,
+                  "p75": 1451.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7857.9,
+                  "p25": 7133.9,
+                  "p75": 8604.6,
+                  "n": 30
+                },
+                "job_medians": [1353.5, 1262, 1268.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 984.3,
+                  "checkout": 58,
+                  "copy files": 1.9,
+                  "move venvs": 44.2,
+                  "setup env": 7.4
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 290.5,
+                  "p25": 257.7,
+                  "p75": 316.7,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8476.9,
+                  "p25": 7444.3,
+                  "p75": 8814.2,
+                  "n": 30
+                },
+                "job_medians": [311.6, 301.8, 270.7],
+                "steps": {
+                  "claim spare": 0.7,
+                  "checkout": 62.3,
+                  "copy files": 1,
+                  "move venvs": 45.5,
+                  "setup env": 7.2
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 1840.7,
+                  "p25": 1776.6,
+                  "p75": 2143.5,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6751.6,
+                  "p25": 6411.1,
+                  "p75": 7578.3,
+                  "n": 15
+                },
+                "job_medians": [1930.7, 1826.9, 2136.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 912.4,
+                  "checkout": 752.3,
+                  "copy files": 1.2,
+                  "move venvs": 36.5,
+                  "setup env": 8.3
+                }
+              }
+            },
+            {
+              "version": "0.1.31",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 246550.4,
+                "p25": 245846.6,
+                "p75": 260586.1,
+                "n": 3,
+                "steps": {
+                  "create image": 928.5,
+                  "mount": 556.3,
+                  "fetch": 127.8,
+                  "checkout": 16635.1,
+                  "copy files": 1.2,
+                  "warm uv": 2829.1,
+                  "warm deps": 191787.7,
+                  "index": 2954.6,
+                  "unmount": 2334.4
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1406.5,
+                  "p25": 1170.5,
+                  "p75": 1572.4,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8134.7,
+                  "p25": 7358.2,
+                  "p75": 8507.8,
+                  "n": 30
+                },
+                "job_medians": [1534, 1348.3, 1170.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1070.4,
+                  "checkout": 54,
+                  "copy files": 2,
+                  "move venvs": 50.1,
+                  "setup env": 7.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 319.5,
+                  "p25": 290.1,
+                  "p75": 368.9,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 9333.3,
+                  "p25": 7444.6,
+                  "p75": 10316.2,
+                  "n": 30
+                },
+                "job_medians": [335.3, 285.6, 366.4],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 72,
+                  "copy files": 1.1,
+                  "move venvs": 52.6,
+                  "setup env": 7.4
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 2049.1,
+                  "p25": 1715.3,
+                  "p75": 2367.6,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6904.4,
+                  "p25": 6299.7,
+                  "p75": 8209.1,
+                  "n": 15
+                },
+                "job_medians": [2310.8, 1993.1, 1903.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1079.7,
+                  "checkout": 796.4,
+                  "copy files": 0.9,
+                  "move venvs": 34.9,
+                  "setup env": 7.8
+                }
+              }
+            },
+            {
+              "version": "0.1.32",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 221652.4,
+                "p25": 220955.7,
+                "p75": 250100.4,
+                "n": 3,
+                "steps": {
+                  "create image": 814.8,
+                  "mount": 429.8,
+                  "fetch": 100.6,
+                  "checkout": 14060.1,
+                  "copy files": 1.2,
+                  "warm uv": 2659.9,
+                  "warm deps": 172671.9,
+                  "index": 2175.2,
+                  "unmount": 2316.9
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1216,
+                  "p25": 1133.4,
+                  "p75": 1327.6,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 7053.6,
+                  "p25": 6630.8,
+                  "p75": 7624,
+                  "n": 30
+                },
+                "job_medians": [1157.9, 1206.1, 1381.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 920.9,
+                  "checkout": 49.6,
+                  "copy files": 1.7,
+                  "move venvs": 41.4,
+                  "setup env": 6.8
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 313.9,
+                  "p25": 291.1,
+                  "p75": 360,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 8213.3,
+                  "p25": 7628.7,
+                  "p75": 10865.7,
+                  "n": 30
+                },
+                "job_medians": [288, 305, 404.8],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 66.9,
+                  "copy files": 1.1,
+                  "move venvs": 54.5,
+                  "setup env": 8
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 2047.6,
+                  "p25": 1838.9,
+                  "p75": 2165,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 6656,
+                  "p25": 6555.6,
+                  "p75": 7212.7,
+                  "n": 15
+                },
+                "job_medians": [1829.1, 2111.1, 2162.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1050.4,
+                  "checkout": 705.8,
+                  "copy files": 1,
+                  "move venvs": 36.6,
+                  "setup env": 7.2
+                }
+              }
+            },
+            {
+              "version": "0.1.33",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 264115.6,
+                "p25": 262549.2,
+                "p75": 268286.7,
+                "n": 3,
+                "steps": {
+                  "create image": 926.7,
+                  "mount": 508.8,
+                  "fetch": 90,
+                  "checkout": 17252.8,
+                  "copy files": 10.2,
+                  "warm uv": 3939.1,
+                  "warm deps": 206096.3,
+                  "index": 2087.6,
+                  "unmount": 1961
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1294.3,
+                  "p25": 1190.8,
+                  "p75": 1396.2,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 4270.4,
+                  "p25": 3966.9,
+                  "p75": 4737.2,
+                  "n": 30
+                },
+                "job_medians": [1204.9, 1273.4, 1415],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 962.9,
+                  "checkout": 52.5,
+                  "copy files": 1.4,
+                  "move venvs": 45,
+                  "setup env": 7.2
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 341.7,
+                  "p25": 304,
+                  "p75": 388.5,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 5408.5,
+                  "p25": 5114.7,
+                  "p75": 5726,
+                  "n": 30
+                },
+                "job_medians": [330.7, 368.2, 313],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 57.3,
+                  "copy files": 1,
+                  "move venvs": 52,
+                  "setup env": 7.6
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 2139,
+                  "p25": 1865.7,
+                  "p75": 2367.2,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4155.6,
+                  "p25": 3589.2,
+                  "p75": 4573.8,
+                  "n": 15
+                },
+                "job_medians": [2125.6, 2357.5, 1827.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1060.5,
+                  "checkout": 760.1,
+                  "copy files": 1,
+                  "move venvs": 37.9,
+                  "setup env": 9.4
+                }
+              }
+            },
+            {
+              "version": "0.1.34",
+              "date": "2026-11-29",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46391129688",
+              "jobs": 3,
+              "init": {
+                "median": 262098,
+                "p25": 242143.2,
+                "p75": 265650.7,
+                "n": 3,
+                "steps": {
+                  "create image": 790.7,
+                  "mount": 509.8,
+                  "fetch": 92.8,
+                  "checkout": 18564.2,
+                  "copy files": 0.9,
+                  "warm uv": 2968.7,
+                  "warm deps": 200763.1,
+                  "index": 2168.5,
+                  "unmount": 1965.4
+                }
+              },
+              "cold": {
+                "new": {
+                  "median": 1514.5,
+                  "p25": 1450.8,
+                  "p75": 1688.5,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 5163.8,
+                  "p25": 4568.3,
+                  "p75": 5575.6,
+                  "n": 30
+                },
+                "job_medians": [1709, 1470.9, 1488.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1127.4,
+                  "checkout": 66,
+                  "copy files": 1.6,
+                  "move venvs": 53.4,
+                  "setup env": 8.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 399.4,
+                  "p25": 370,
+                  "p75": 422.5,
+                  "n": 30
+                },
+                "rm": {
+                  "median": 5756.8,
+                  "p25": 5474.1,
+                  "p75": 6327.1,
+                  "n": 30
+                },
+                "job_medians": [406.3, 388.9, 388.3],
+                "steps": {
+                  "claim spare": 1,
+                  "checkout": 69.7,
+                  "copy files": 1.3,
+                  "move venvs": 55.2,
+                  "setup env": 9.4
+                }
+              },
+              "moved": {
+                "new": {
+                  "median": 2238.9,
+                  "p25": 2138,
+                  "p75": 2358.3,
+                  "n": 15
+                },
+                "rm": {
+                  "median": 4524.5,
+                  "p25": 4121.2,
+                  "p75": 4929.7,
+                  "n": 15
+                },
+                "job_medians": [2358, 2267.6, 2121.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 1095.6,
+                  "checkout": 782.4,
+                  "copy files": 1.3,
+                  "move venvs": 37.5,
+                  "setup env": 10
+                }
+              }
+            }
+          ],
+          "skipped": [
+            {
+              "version": "0.1.9",
+              "reason": "tag without a release"
+            },
+            {
+              "version": "0.1.17",
+              "reason": "tag without a release"
+            }
+          ]
+        },
+        "small": {
+          "method": {
+            "files": 5000,
+            "ignored": 20000,
+            "cycles": 10,
+            "warmup": 1,
+            "runner": "macos-26",
+            "machine": "VirtualMac2,1, Apple M1 (Virtual), 7 GB, macOS 26.7.2",
+            "git": "the runner's default"
+          },
+          "releases": [
+            {
+              "version": "0.1.0",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13787.2,
+                "p25": 13320.6,
+                "p75": 14578.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 600.9,
+                  "p25": 551.9,
+                  "p75": 692.6,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 268.6,
+                  "p25": 252.7,
+                  "p75": 300.7,
+                  "n": 60
+                },
+                "job_medians": [703.1, 744.9, 489.2, 591.2, 566, 573.3],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 413,
+                  "checkout": 87.8,
+                  "copy files": 1.1,
+                  "setup env": 8.5
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.1",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12939.6,
+                "p25": 10777.8,
+                "p75": 15498.4,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 622.6,
+                  "p25": 560.8,
+                  "p75": 660.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 266.8,
+                  "p25": 242.3,
+                  "p75": 297.3,
+                  "n": 60
+                },
+                "job_medians": [628, 540.3, 615.1, 661.1, 512.3, 638.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 430.6,
+                  "checkout": 92.1,
+                  "copy files": 1.1,
+                  "setup env": 8.1
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.2",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13421.4,
+                "p25": 12523.3,
+                "p75": 14802,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 606.3,
+                  "p25": 561.9,
+                  "p75": 649.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 274.7,
+                  "p25": 262.1,
+                  "p75": 286.5,
+                  "n": 60
+                },
+                "job_medians": [576, 616.6, 653.2, 580.1, 578.1, 607.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 437.2,
+                  "checkout": 91.7,
+                  "copy files": 1.1,
+                  "setup env": 8.5
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.3",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13762.2,
+                "p25": 12954.8,
+                "p75": 14059.5,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 575.8,
+                  "p25": 540.1,
+                  "p75": 618.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 269.4,
+                  "p25": 249.3,
+                  "p75": 295.9,
+                  "n": 60
+                },
+                "job_medians": [594.9, 558, 542, 597.9, 553.5, 650.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 395.8,
+                  "checkout": 85.8,
+                  "copy files": 1.1,
+                  "setup env": 8
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.4",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13026.5,
+                "p25": 10597,
+                "p75": 14100.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 555.9,
+                  "p25": 492.6,
+                  "p75": 660,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 255.9,
+                  "p25": 239,
+                  "p75": 305.1,
+                  "n": 60
+                },
+                "job_medians": [681.3, 483.7, 602.5, 669.3, 520.6, 461.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 408.4,
+                  "checkout": 76.7,
+                  "copy files": 0.8,
+                  "setup env": 6.5
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.5",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12963.8,
+                "p25": 11249.2,
+                "p75": 14010.7,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 632.5,
+                  "p25": 495,
+                  "p75": 677.9,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 274.7,
+                  "p25": 239.5,
+                  "p75": 306.9,
+                  "n": 60
+                },
+                "job_medians": [652.6, 425.7, 551.5, 656.7, 718.2, 636.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 460.5,
+                  "checkout": 85.7,
+                  "copy files": 0.9,
+                  "setup env": 7.4
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.6",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13303.1,
+                "p25": 11967.7,
+                "p75": 14517.8,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 574.2,
+                  "p25": 500.9,
+                  "p75": 650.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 270.3,
+                  "p25": 247.3,
+                  "p75": 308.8,
+                  "n": 60
+                },
+                "job_medians": [563.3, 468.3, 487.4, 595.7, 646.8, 721],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 412.6,
+                  "checkout": 75.8,
+                  "copy files": 0.8,
+                  "setup env": 7
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.7",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12417.6,
+                "p25": 11690.2,
+                "p75": 12980.4,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 589.3,
+                  "p25": 545.9,
+                  "p75": 644.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 350.8,
+                  "p25": 318.3,
+                  "p75": 366.8,
+                  "n": 60
+                },
+                "job_medians": [646.3, 574.6, 629.9, 549.2, 537.9, 632.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 423.2,
+                  "checkout": 84.3,
+                  "copy files": 0.9,
+                  "setup env": 7.6
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.8",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14317.9,
+                "p25": 12019.3,
+                "p75": 18195.9,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 628.6,
+                  "p25": 535.5,
+                  "p75": 733.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 366.1,
+                  "p25": 332.2,
+                  "p75": 428.1,
+                  "n": 60
+                },
+                "job_medians": [651, 599.4, 532.5, 899.8, 710.3, 471.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 456.6,
+                  "checkout": 83.2,
+                  "copy files": 0.9,
+                  "setup env": 8.1
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.10",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 11815.3,
+                "p25": 11628.4,
+                "p75": 12180.4,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 556.6,
+                  "p25": 485.7,
+                  "p75": 597.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 339.2,
+                  "p25": 304.7,
+                  "p75": 361.2,
+                  "n": 60
+                },
+                "job_medians": [576.3, 547, 490.5, 590.7, 576.7, 458],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 380.7,
+                  "checkout": 86.7,
+                  "copy files": 0.8,
+                  "setup env": 6.9
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.11",
+              "date": "2026-11-25",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12770.4,
+                "p25": 11915.1,
+                "p75": 15674.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 621,
+                  "p25": 559.2,
+                  "p75": 667.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 358,
+                  "p25": 334.4,
+                  "p75": 389.1,
+                  "n": 60
+                },
+                "job_medians": [662.3, 648.6, 670.2, 603.1, 544.3, 541.5],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 433.4,
+                  "checkout": 95.7,
+                  "copy files": 0.8,
+                  "setup env": 8.4
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.12",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13076.1,
+                "p25": 12950.9,
+                "p75": 13375.7,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 608.3,
+                  "p25": 573.3,
+                  "p75": 652.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 424.4,
+                  "p25": 399.9,
+                  "p75": 461.5,
+                  "n": 60
+                },
+                "job_medians": [657.2, 586.7, 631.3, 618.2, 597.3, 586.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 407.8,
+                  "checkout": 120.7,
+                  "copy files": 0.9,
+                  "setup env": 7
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.13",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12497.4,
+                "p25": 11886.2,
+                "p75": 12788,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 577.9,
+                  "p25": 479,
+                  "p75": 632.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 414.6,
+                  "p25": 381.3,
+                  "p75": 444.2,
+                  "n": 60
+                },
+                "job_medians": [593.6, 500.8, 434.4, 661.2, 598.3, 542.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 391,
+                  "checkout": 96.6,
+                  "copy files": 0.8,
+                  "setup env": 7.2
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.14",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14559.3,
+                "p25": 11219.8,
+                "p75": 15973.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 583.7,
+                  "p25": 507.9,
+                  "p75": 682.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 446.6,
+                  "p25": 389.6,
+                  "p75": 492.6,
+                  "n": 60
+                },
+                "job_medians": [665.1, 471.7, 493.4, 730.3, 624.1, 527.1],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 411.2,
+                  "checkout": 100.7,
+                  "copy files": 0.9,
+                  "setup env": 7.4
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.16",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12430.9,
+                "p25": 11810.4,
+                "p75": 12574.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 567.2,
+                  "p25": 494.1,
+                  "p75": 642.3,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 428.1,
+                  "p25": 395.8,
+                  "p75": 464.6,
+                  "n": 60
+                },
+                "job_medians": [632.1, 490.4, 518.9, 567.2, 571.5, 651],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 407.4,
+                  "checkout": 97.9,
+                  "copy files": 0.8,
+                  "setup env": 7.3
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.18",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 11659.5,
+                "p25": 10782.5,
+                "p75": 13679.8,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 600.2,
+                  "p25": 515.6,
+                  "p75": 681.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 441,
+                  "p25": 407.5,
+                  "p75": 518.1,
+                  "n": 60
+                },
+                "job_medians": [603.5, 656.8, 435.9, 515.5, 612.7, 816.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 397.1,
+                  "checkout": 110.2,
+                  "copy files": 0.7,
+                  "setup env": 7.2
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.19",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14043.1,
+                "p25": 13887.6,
+                "p75": 14525,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 617,
+                  "p25": 562.1,
+                  "p75": 672.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 446.4,
+                  "p25": 399.8,
+                  "p75": 501.2,
+                  "n": 60
+                },
+                "job_medians": [680.4, 601.3, 631.3, 685.7, 598.7, 469.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 433.3,
+                  "checkout": 117.9,
+                  "copy files": 0.8,
+                  "setup env": 7.2
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.20",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12435.5,
+                "p25": 11980.1,
+                "p75": 14358.1,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 641,
+                  "p25": 587.5,
+                  "p75": 685.9,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 445.2,
+                  "p25": 406.6,
+                  "p75": 487.5,
+                  "n": 60
+                },
+                "job_medians": [670.5, 643, 576.6, 802.3, 579, 627.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 444,
+                  "checkout": 116.6,
+                  "copy files": 0.9,
+                  "setup env": 7.7
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.21",
+              "date": "2026-11-26",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13769,
+                "p25": 12536.5,
+                "p75": 14465.1,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 656.9,
+                  "p25": 560.3,
+                  "p75": 756.1,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 493.5,
+                  "p25": 416.1,
+                  "p75": 580.8,
+                  "n": 60
+                },
+                "job_medians": [642.9, 560.5, 750.1, 765.6, 491.5, 771.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 456,
+                  "checkout": 129.7,
+                  "copy files": 1,
+                  "setup env": 8
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.22",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12164.3,
+                "p25": 10528.5,
+                "p75": 13435.7,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 556.9,
+                  "p25": 453.9,
+                  "p75": 646.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 413.3,
+                  "p25": 368,
+                  "p75": 476.9,
+                  "n": 60
+                },
+                "job_medians": [666, 551.1, 415.4, 565.8, 453.1, 625.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 386.3,
+                  "checkout": 93.2,
+                  "copy files": 0.7,
+                  "setup env": 6.2
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.23",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13325.2,
+                "p25": 11894.3,
+                "p75": 15170.7,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 583.6,
+                  "p25": 486.9,
+                  "p75": 661.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 519.8,
+                  "p25": 453.7,
+                  "p75": 582.2,
+                  "n": 60
+                },
+                "job_medians": [597.9, 596.9, 373.1, 659.9, 736.4, 507],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 427.3,
+                  "checkout": 68.7,
+                  "copy files": 0.9,
+                  "setup env": 7.4
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.24",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12009.1,
+                "p25": 11408.4,
+                "p75": 13503.3,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 576.1,
+                  "p25": 533,
+                  "p75": 654.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 514.7,
+                  "p25": 468.4,
+                  "p75": 595.5,
+                  "n": 60
+                },
+                "job_medians": [553.7, 471.8, 526.2, 677.7, 611, 658.2],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 430.5,
+                  "checkout": 71.7,
+                  "copy files": 1,
+                  "setup env": 7.6
+                }
+              },
+              "spare": null
+            },
+            {
+              "version": "0.1.25",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13440.1,
+                "p25": 11679,
+                "p75": 14451.1,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 600,
+                  "p25": 544.1,
+                  "p75": 646.3,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 535.7,
+                  "p25": 476,
+                  "p75": 611.3,
+                  "n": 60
+                },
+                "job_medians": [577.4, 610.6, 443.2, 682.3, 556.2, 646.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 433.9,
+                  "checkout": 72.9,
+                  "copy files": 1,
+                  "setup env": 7.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 151.7,
+                  "p25": 134.2,
+                  "p75": 184.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 473.8,
+                  "p25": 434.9,
+                  "p75": 548.8,
+                  "n": 60
+                },
+                "job_medians": [145.3, 139.4, 177.9, 211.3, 154.2, 115.2],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 79.2,
+                  "copy files": 0.7,
+                  "setup env": 9.2
+                }
+              }
+            },
+            {
+              "version": "0.1.26",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14057.2,
+                "p25": 12498.1,
+                "p75": 14851.8,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 540.6,
+                  "p25": 479.1,
+                  "p75": 617.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 520.4,
+                  "p25": 487.2,
+                  "p75": 590.2,
+                  "n": 60
+                },
+                "job_medians": [579.5, 469.8, 659.8, 488.2, 485.2, 610.6],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 406,
+                  "checkout": 67.8,
+                  "copy files": 0.9,
+                  "setup env": 7.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 144.8,
+                  "p25": 132.9,
+                  "p75": 166.3,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 477.4,
+                  "p25": 450.8,
+                  "p75": 550.2,
+                  "n": 60
+                },
+                "job_medians": [153.8, 149.6, 133.4, 135.3, 146.8, 156.5],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 76,
+                  "copy files": 0.6,
+                  "setup env": 8.2
+                }
+              }
+            },
+            {
+              "version": "0.1.27",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12862.5,
+                "p25": 11718.5,
+                "p75": 13908.8,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 574.3,
+                  "p25": 514.6,
+                  "p75": 619.6,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 528.4,
+                  "p25": 488.2,
+                  "p75": 597.8,
+                  "n": 60
+                },
+                "job_medians": [607.9, 613.2, 509.9, 509.3, 535.7, 644.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 436.2,
+                  "checkout": 68.7,
+                  "copy files": 0.9,
+                  "setup env": 8
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 138.1,
+                  "p25": 127.2,
+                  "p75": 157.8,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 453.6,
+                  "p25": 436.3,
+                  "p75": 505.1,
+                  "n": 60
+                },
+                "job_medians": [149.4, 133.8, 124.8, 134.2, 134.6, 147.3],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 74.7,
+                  "copy files": 0.6,
+                  "setup env": 7.6
+                }
+              }
+            },
+            {
+              "version": "0.1.28",
+              "date": "2026-11-27",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12767.2,
+                "p25": 10823.8,
+                "p75": 15209.1,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 550.2,
+                  "p25": 465.3,
+                  "p75": 646.5,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 489,
+                  "p25": 459.8,
+                  "p75": 605.7,
+                  "n": 60
+                },
+                "job_medians": [654.3, 479.5, 434, 700.7, 550.2, 469.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 417.8,
+                  "checkout": 69.2,
+                  "copy files": 0.9,
+                  "setup env": 7.1
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 162.7,
+                  "p25": 135.8,
+                  "p75": 196.8,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 529.3,
+                  "p25": 446.5,
+                  "p75": 651.1,
+                  "n": 60
+                },
+                "job_medians": [186.9, 131.1, 180.4, 205.6, 152, 135.1],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 84,
+                  "copy files": 0.7,
+                  "setup env": 9.1
+                }
+              }
+            },
+            {
+              "version": "0.1.29",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 11286.8,
+                "p25": 10426.1,
+                "p75": 12515.5,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 584.3,
+                  "p25": 472.7,
+                  "p75": 668.4,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 542.4,
+                  "p25": 443.3,
+                  "p75": 664.1,
+                  "n": 60
+                },
+                "job_medians": [664.3, 504.7, 493.5, 668.5, 453.8, 668.4],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 441.8,
+                  "checkout": 64.7,
+                  "copy files": 0.9,
+                  "setup env": 7.1
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 152.1,
+                  "p25": 136.8,
+                  "p75": 178.7,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 503.6,
+                  "p25": 437.1,
+                  "p75": 555.9,
+                  "n": 60
+                },
+                "job_medians": [168.9, 136, 154.6, 165.3, 132, 181.3],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 81,
+                  "copy files": 0.6,
+                  "setup env": 8.4
+                }
+              }
+            },
+            {
+              "version": "0.1.30",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 13599.8,
+                "p25": 13206.5,
+                "p75": 22257.3,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 581,
+                  "p25": 530.6,
+                  "p75": 663.9,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 537.5,
+                  "p25": 491.8,
+                  "p75": 607.6,
+                  "n": 60
+                },
+                "job_medians": [560.7, 717.1, 631, 498.4, 554.8, 594.8],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 427,
+                  "checkout": 73.6,
+                  "copy files": 1.3,
+                  "setup env": 8.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 170.7,
+                  "p25": 155,
+                  "p75": 193.8,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 530.8,
+                  "p25": 496.6,
+                  "p75": 596.8,
+                  "n": 60
+                },
+                "job_medians": [154.4, 204.3, 176.3, 144.9, 167.5, 178.9],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 94.9,
+                  "copy files": 0.6,
+                  "setup env": 9.1
+                }
+              }
+            },
+            {
+              "version": "0.1.31",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14734.2,
+                "p25": 13255.8,
+                "p75": 15922.9,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 589.1,
+                  "p25": 551,
+                  "p75": 639.6,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 538.2,
+                  "p25": 495.3,
+                  "p75": 620.3,
+                  "n": 60
+                },
+                "job_medians": [604.2, 511.8, 782.3, 558.7, 548.8, 608.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 445.5,
+                  "checkout": 73.8,
+                  "copy files": 1,
+                  "setup env": 8.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 157.5,
+                  "p25": 147,
+                  "p75": 179.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 580,
+                  "p25": 524.3,
+                  "p75": 626.3,
+                  "n": 60
+                },
+                "job_medians": [156.9, 138.8, 175, 165.2, 131.6, 182.6],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 84.9,
+                  "copy files": 0.7,
+                  "setup env": 8.1
+                }
+              }
+            },
+            {
+              "version": "0.1.32",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 11688.5,
+                "p25": 11043.3,
+                "p75": 13102.6,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 582.5,
+                  "p25": 528.9,
+                  "p75": 696.1,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 561.8,
+                  "p25": 483.2,
+                  "p75": 654.5,
+                  "n": 60
+                },
+                "job_medians": [761.3, 592.2, 546.2, 515.8, 544.1, 681.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 444.5,
+                  "checkout": 71.7,
+                  "copy files": 1.3,
+                  "setup env": 8.5
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 152.8,
+                  "p25": 139.1,
+                  "p75": 178.2,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 550.5,
+                  "p25": 498.5,
+                  "p75": 680.6,
+                  "n": 60
+                },
+                "job_medians": [184.5, 138.7, 144, 140.5, 167.6, 178.2],
+                "steps": {
+                  "claim spare": 0.9,
+                  "checkout": 79.9,
+                  "copy files": 0.6,
+                  "setup env": 8.4
+                }
+              }
+            },
+            {
+              "version": "0.1.33",
+              "date": "2026-11-28",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 14889.9,
+                "p25": 13192.4,
+                "p75": 16649.9,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 628.1,
+                  "p25": 598.3,
+                  "p75": 682.6,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 543,
+                  "p25": 494.3,
+                  "p75": 603.7,
+                  "n": 60
+                },
+                "job_medians": [610.4, 613.1, 693.9, 699.7, 568.7, 662.9],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 440.3,
+                  "checkout": 80.3,
+                  "copy files": 3,
+                  "setup env": 12.6
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 195.1,
+                  "p25": 174,
+                  "p75": 215.3,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 498.4,
+                  "p25": 477.9,
+                  "p75": 553.4,
+                  "n": 60
+                },
+                "job_medians": [200.4, 160.9, 189.4, 215.1, 187.5, 197.7],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 77.5,
+                  "copy files": 2.7,
+                  "setup env": 13.1
+                }
+              }
+            },
+            {
+              "version": "0.1.34",
+              "date": "2026-11-29",
+              "runner": "macos-26",
+              "run": "https://github.com/pierre-borckmans/clove/actions/runs/46383382200",
+              "jobs": 6,
+              "init": {
+                "median": 12770.4,
+                "p25": 10334.5,
+                "p75": 13361.5,
+                "n": 6,
+                "steps": {}
+              },
+              "cold": {
+                "new": {
+                  "median": 602.8,
+                  "p25": 558.3,
+                  "p75": 649.3,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 534.3,
+                  "p25": 489.6,
+                  "p75": 579.4,
+                  "n": 60
+                },
+                "job_medians": [644.4, 563.5, 573, 610.6, 624.3, 594.7],
+                "steps": {
+                  "clone image": 0.1,
+                  "mount": 407.1,
+                  "checkout": 71.2,
+                  "copy files": 3,
+                  "setup env": 9.2
+                }
+              },
+              "spare": {
+                "new": {
+                  "median": 204.7,
+                  "p25": 183.4,
+                  "p75": 218.5,
+                  "n": 60
+                },
+                "rm": {
+                  "median": 535.9,
+                  "p25": 485.7,
+                  "p75": 587.9,
+                  "n": 60
+                },
+                "job_medians": [214, 208, 180.9, 184.9, 199, 215.1],
+                "steps": {
+                  "claim spare": 0.8,
+                  "checkout": 77.6,
+                  "copy files": 8.1,
+                  "setup env": 8.6
+                }
+              }
+            }
+          ],
+          "skipped": [
+            {
+              "version": "0.1.9",
+              "reason": "tag without a release"
+            },
+            {
+              "version": "0.1.17",
+              "reason": "tag without a release"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

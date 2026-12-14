@@ -52,6 +52,7 @@ exit: 0
   },
   "copied": [
     ".env"
-  ]
+  ],
+  "failed_steps": []
 }
 --- stderr

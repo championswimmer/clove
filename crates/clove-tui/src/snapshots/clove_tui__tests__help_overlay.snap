@@ -17,20 +17,20 @@ expression: s
 │                    ││             J   agent sessions in it · join one      │                     │
 │                    ││             t   how fast clones come (timings)       │                     │
 │                    ││             N   rename (its branch may follow)       │                     │
+│                    ││             G   move to a group (marked ones too)    │                     │
+│                    ││             C   close PR and remove (asks first)     │                     │
 │                    ││             /   filter by name or branch             │                     │
-│                    ││         ↑↓ jk   move · wheel scrolls                 │                     │
-│                    ││                                                      │                     │
-│                    ││  CHECKPOINTS AND FORKS                               │─────────────────────╯
-│                    ││             c   checkpoint · worktree: make a clone  │─────────────────────╮
+│                    ││         ↑↓ jk   move · wheel scrolls                 │─────────────────────╯
+│                    ││                                                      │─────────────────────╮
+│                    ││  CHECKPOINTS AND FORKS                               │                     │
+│                    ││             c   checkpoint · worktree: make a clone  │                     │
 │                    ││             b   rewind to a checkpoint               │                     │
 │                    ││             f   fork: a new clone, a copy of it now  │                     │
 │                    ││         ← → *   fold / unfold forks · * all          │                     │
-│                    ││                                                      │                     │
-│                    ││  GOLDEN IMAGE                                        │                     │
-│ ────────────────── ││             r   refresh to latest base               │                     │
-│ s settings         ││             i   build it (first time)                │                     │
-│ g cleanup          ││             l   watch the last operation             │               3.2s  │
-│ D doctor           ││                                                      │                6ms  │
-│ S service          ││  ANYWHERE                                            │                     │
+│ ────────────────── ││                                                      │                     │
+│ s settings         ││  GOLDEN IMAGE                                        │                     │
+│ g cleanup          ││             r   refresh to latest base               │               3.2s  │
+│ D doctor           ││             x   cancel the running refresh           │                6ms  │
+│ S service          ││             i   build it (first time)                │                     │
 ╰────────────────────╯│                                                      │─────────────────────╯
  esc close            ╰──────────────────────────────────────────────────────╯

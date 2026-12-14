@@ -4,5 +4,5 @@ source: crates/clove-cli/tests/cli.rs
 $ clove rm feat-a-y --json
 exit: 1
 --- stdout
-{"error":"`feat-a-y` has uncommitted changes; commit them, or `clove rm --force feat-a-y` to discard"}
+{"error":"`feat-a-y` has uncommitted changes; commit them, or `clove rm --force feat-a-y`: they go to the trash with the clone (restorable for [T])"}
 --- stderr

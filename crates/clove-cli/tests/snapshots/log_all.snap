@@ -4,7 +4,7 @@ source: crates/clove-cli/tests/cli.rs
 $ clove log --all-repos -n 2
 exit: 0
 --- stdout
-WHEN  WHAT  REPO  NAME  BRANCH  WHY  BRANCH BACK
+WHEN  WHAT  REPO  NAME  BRANCH  WHY  GET IT BACK
 just now  removed  app  plain (git worktree)  plain  git branch plain [REV]
-just now  removed  app  feat-a  feat/a  git branch feat/a [REV]
+just now  removed  app  feat-a  feat/a  clove restore feat-a
 --- stderr

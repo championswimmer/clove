@@ -38,14 +38,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - { target: aarch64-apple-darwin, os: macos-15 }
-          - { target: x86_64-apple-darwin, os: macos-15 }
+          - { target: aarch64-apple-darwin, os: namespace-profile-clove }
+          - { target: x86_64-apple-darwin, os: namespace-profile-clove }
           # 22.04 for an older glibc, so the binary runs on more distributions.
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
     runs-on: ${{ matrix.os }}
     env:
-      SIGN: ${{ needs.signing.outputs.on == 'true' && startsWith(matrix.os, 'macos') }}
+      SIGN: ${{ needs.signing.outputs.on == 'true' && endsWith(matrix.target, 'apple-darwin') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -92,9 +92,10 @@ jobs:
 
   notarized:
     # Apple's verdicts on the CLI binaries; red here means a rejection.
+    # Through Apple's web API, so it doesn't wait for one of the few macOS runners.
     needs: [signing, release]
     if: needs.signing.outputs.on == 'true'
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -105,17 +106,13 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: |
-          for f in notary-*.id; do
-            echo "== ${f#notary-}"
-            scripts/ci/notarize.sh wait "$(cat "$f")"
-          done
+        run: scripts/ci/notary-wait.py $(cat notary-*.id)
 
   app:
     # After the release, so a slow notarization delays only the app.
     needs: [signing, release]
     if: needs.signing.outputs.on == 'true'
-    runs-on: macos-15
+    runs-on: namespace-profile-clove
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -1,0 +1,34 @@
+---
+source: crates/clove-tui/src/tests.rs
+expression: s
+---
+╭ clove ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ app  /work/app                                                                                  5 clones · 4 mounted │
+│ golden  ⠴ refreshing in the background · 6/8 · warm generate · 42s · l to watch · x cancels                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ repos ─────────────╮╭ clones 5 ──────────────────────────────────────────────────────────────────────────────────────╮
+│ ▌ app          5 ● ││   NAME                    BRANCH                     CHANGES       AGE    SIZE  PATH           │
+│   mono         2 ● ││ ● feat-login              feat/login                 dirty ↑2       5m     14M  …eat-login/app │
+│   web       set up ││ ● fix-race                fix/race                   ↑1 ↓3          3h    230M  …/fix-race/app │
+│ + add repo         ││ ○ spike-cache             spike/cache                unmounted      3h     14M  …ike-cache/app │
+│   ╭ ⠴ refreshing in the background  app · step 6 of 8 · 1m14s ───────────────────────────────────────────────────╮pp │
+│   │                                                                                                              │pp │
+│   │  ✓ clone golden                          1.2s  ╭ log ─────────────────────────────────────────────────────╮  │   │
+│   │  ✓ mount                                 90ms  │ app: `clove refresh --all-repos --if-stale --prs` (pid … │  │   │
+│   │  ✓ fetch                                 2.1s  │   ✓ checkout                    800ms                    │  │   │
+│   │  ✓ checkout                             800ms  │   · warm pnpm                 unchanged since gen 41     │  │   │
+│   │  – warm pnpm           unchanged since gen 41  │     │ generating client                                  │  │   │
+│   │  ⠴ warm generate                        42.0s  │     │ wrote 412 files                                    │  │   │
+│   │  ○ index                                       │                                                          │  │   │
+│   │  ○ unmount                                     ╰──────────────────────────────────────────────────────────╯  │   │
+│   │                                                                                                              │   │
+│   ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────╯   │
+│                    ││                                                                                                │
+│                    ││                                                                                                │
+│ ────────────────── ││                                                                                                │
+│ s settings         ││                                                                                                │
+│ g cleanup          ││                                                                                                │
+│ D doctor           ││                                                                                                │
+│ S service          ││                                                                                                │
+╰────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+ x cancel  esc hide

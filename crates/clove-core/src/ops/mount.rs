@@ -17,10 +17,15 @@ impl Clove {
             .store()?
             .clone_attach(&self.layout(), name, &meta.mount)?;
         // Clones made before these existed get them on their next mount.
-        let _ = self.write_clone_env(&meta.path, name);
+        let _ = self.write_clone_env(&meta.mount, &meta.path, name);
         let admin = self.clone_admin(name);
         if admin.exists() {
             let _ = std::fs::write(admin.join("locked"), lock_reason(name));
+            // A clone restored under another name while unmounted still points at the old one.
+            let want = format!("gitdir: {}\n", admin.display());
+            if std::fs::read_to_string(meta.path.join(".git")).is_ok_and(|s| s != want) {
+                let _ = crate::rename::link_admin(&admin, &meta.path, name);
+            }
         }
         Ok(meta.path)
     }

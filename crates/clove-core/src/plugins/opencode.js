@@ -107,7 +107,7 @@ const TOOLS = [
       type: "object",
       properties: {
         name: { type: "string", description: "Clone name, as clove_list shows it." },
-        force: { type: "boolean", description: "Discard uncommitted changes. Only when the user explicitly asked for that." },
+        force: { type: "boolean", description: "Remove even with uncommitted changes; they go to the trash with the clone (`clove restore` brings them back). Only when the user explicitly asked for that." },
       },
       required: ["name"],
       additionalProperties: false,

@@ -11,6 +11,7 @@ import {
   FolderPlus,
   GitBranch,
   GitPullRequest,
+  HardDrive,
   History,
   Plus,
   Power,
@@ -19,9 +20,10 @@ import {
   Settings2,
   SquareTerminal,
   Stethoscope,
+  Trash2,
+  Unplug,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   CommandDialog,
   CommandEmpty,
@@ -34,18 +36,21 @@ import {
 import { useCloneActions } from "@/hooks/use-clone-actions";
 import { api } from "@/lib/api";
 import type { CloneActionId } from "@/lib/clone-actions";
+import { useMachine } from "@/lib/machine";
 import { startOp } from "@/lib/ops";
 import { MOD } from "@/lib/platform";
-import { APP_LABELS, EDITORS, setPrefs, TERMINALS, usePrefs } from "@/lib/prefs";
+import { APP_LABELS, EDITORS, offeredApps, setPrefs, TERMINALS, usePrefs } from "@/lib/prefs";
 import {
   checkPrs,
   keys,
+  openIn,
   useCheckUpgradeNow,
   useInstalledApps,
   useRepos,
   useService,
   useServiceToggle,
 } from "@/lib/queries";
+import { toast } from "@/lib/toast";
 import type { CloneInfo, RepoSummary } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
 import { RepoMark } from "./sidebar";
@@ -76,7 +81,8 @@ export function CommandPalette() {
       title="Command palette"
       description="Jump to a repository or clone, or run an action"
       showCloseButton={false}
-      className="top-[16%] max-w-[620px] translate-y-0 rounded-xl shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)] sm:max-w-[620px] [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:!size-4"
+      width="lg"
+      className="top-[16%] max-h-[calc(84dvh-1rem)] translate-y-0 shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)] [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:!size-4"
     >
       <div
         onKeyDownCapture={(e) => {
@@ -158,11 +164,19 @@ function RootPage({ go, close }: { go: (p: Page) => void; close: () => void }) {
               () =>
                 void checkPrs(qc, current.root, true).then(
                   () => toast.success(`Checked ${current.name}'s PRs`),
-                  (e) => toast.error(`Couldn't check PRs: ${e}`),
+                  (e) => toast.error("Couldn't check PRs", { description: String(e) }),
                 ),
             )}
           >
             <GitPullRequest /> Check PRs of {current.name} now<CommandShortcut>{MOD}R</CommandShortcut>
+          </CommandItem>
+        )}
+        {current && (
+          <CommandItem
+            value={`remove ${current.name} from clove deinit stop using`}
+            onSelect={run(() => setUi({ removeRepo: { root: current.root, name: current.name } }))}
+          >
+            <Unplug /> Remove {current.name} from clove…
           </CommandItem>
         )}
         <CommandItem onSelect={run(() => setUi({ addRepo: true }))}>
@@ -194,6 +208,15 @@ function RootPage({ go, close }: { go: (p: Page) => void; close: () => void }) {
           <History /> What clove removed
         </CommandItem>
         <CommandItem
+          value="trash restore undo removed clone deleted files empty"
+          onSelect={run(() => void navigate({ to: "/trash" }))}
+        >
+          <Trash2 /> Trash: restore a removed clone
+        </CommandItem>
+        <CommandItem value="disk usage space du size storage free" onSelect={run(() => void navigate({ to: "/disk" }))}>
+          <HardDrive /> Disk usage: what clove takes
+        </CommandItem>
+        <CommandItem
           value="service background refresh launchd systemd toggle"
           onSelect={run(() => service.mutate(!serviceOn))}
         >
@@ -210,8 +233,16 @@ function RootPage({ go, close }: { go: (p: Page) => void; close: () => void }) {
             <Cpu /> Processes using {current.name}'s clones…
           </CommandItem>
         )}
+        {current && (
+          <CommandItem
+            value={`open ${current.name} in editor ${APP_LABELS[prefs.editor]}`}
+            onSelect={run(() => void openIn(current.root, prefs.editor))}
+          >
+            <Code /> Open {current.name} in {APP_LABELS[prefs.editor]}
+          </CommandItem>
+        )}
         <CommandItem value="open with editor terminal preferences" onSelect={() => go({ kind: "apps" })}>
-          <Settings2 /> Open clones with…
+          <Settings2 /> Open with…
           <CommandShortcut className="tracking-normal">
             {APP_LABELS[prefs.editor]}, {APP_LABELS[prefs.terminal]}
           </CommandShortcut>
@@ -264,6 +295,7 @@ function RootPage({ go, close }: { go: (p: Page) => void; close: () => void }) {
 const KEYWORDS: Partial<Record<CloneActionId, string>> = {
   sessions: "agent sessions claude codex conversation resume transcript",
   processes: "processes in use running shells servers ports stop kill",
+  close: "pull request pr abandon give up delete branch",
 };
 
 function ClonePage({ repo, clone: c, close }: { repo: RepoSummary; clone: CloneInfo; close: () => void }) {
@@ -290,11 +322,11 @@ function ClonePage({ repo, clone: c, close }: { repo: RepoSummary; clone: CloneI
 function AppsPage({ close }: { close: () => void }) {
   const prefs = usePrefs();
   const { data: installed } = useInstalledApps();
-  const has = (a: string) => !installed || installed.includes(a as never);
+  const machine = useMachine();
   return (
     <>
       <CommandGroup heading="Editor">
-        {EDITORS.filter(has).map((a) => (
+        {offeredApps(EDITORS, installed, machine).map((a) => (
           <CommandItem
             key={a}
             value={`editor ${a}`}
@@ -309,7 +341,7 @@ function AppsPage({ close }: { close: () => void }) {
         ))}
       </CommandGroup>
       <CommandGroup heading="Terminal">
-        {TERMINALS.filter(has).map((a) => (
+        {offeredApps(TERMINALS, installed, machine).map((a) => (
           <CommandItem
             key={a}
             value={`terminal ${a}`}

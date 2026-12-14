@@ -4,6 +4,7 @@
 // SVG registered, which set attributes directly. React renders the scene's
 // structure only when what's on it changes, never per frame.
 
+import type { BandShape } from "./layout";
 import type { Pull } from "./pull";
 
 /** A value that eases toward its target: critically damped, a touch under. */
@@ -87,8 +88,25 @@ export type Ghost = {
 
 type Writer = (now: number) => void;
 
+/** A group's band on the map: its shape's numbers on springs, so it moves with its cloves. */
+export type BandState = {
+  id: string;
+  /** What it shows: kept while a band that's going fades out. */
+  name: string;
+  count: number;
+  top: boolean;
+  springs: Record<BandKey, Spring>;
+  o: Spring;
+  leaving: boolean;
+};
+type BandKey = "a0" | "a1" | "inner" | "outer" | "t0" | "t1" | "textOut" | "midOut";
+const BAND_KEYS: BandKey[] = ["a0", "a1", "inner", "outer", "t0", "t1", "textOut", "midOut"];
+const isAngle = (k: BandKey) => k === "a0" || k === "a1" || k === "t0" || k === "t1";
+export type BandTarget = { id: string; name: string; count: number; shape: BandShape };
+
 export class Scene<D> {
   nodes = new Map<string, NodeState<D>>();
+  bands = new Map<string, BandState>();
   core = { x: spring(0), y: spring(0) };
   rings = new Map<string, Spring>();
   ghost: Ghost = { x: spring(0), y: spring(0), s: spring(0), o: spring(0), pull: null };
@@ -115,10 +133,14 @@ export class Scene<D> {
   };
   /** The cloves on the map, leaving ones included; a new array only when that changes. */
   members = () => this.list;
+  /** The bands on the map, going ones included; a new array only when that changes. */
+  bandMembers = () => this.bandList;
+  private bandList: BandState[] = [];
   getVersion = () => this.version;
   private changed() {
     this.version++;
     this.list = [...this.nodes.values()];
+    this.bandList = [...this.bands.values()];
     for (const s of this.subs) s();
   }
 
@@ -322,6 +344,59 @@ export class Scene<D> {
     }
   }
 
+  /**
+   * Groups' bands. One that stays eases to its new shape on the cloves'
+   * springs; a new one grows from its middle and fades in; a gone one shrinks
+   * to its middle and fades out. The first layout shows as is.
+   */
+  setBands(targets: BandTarget[], first: boolean) {
+    let structural = false;
+    const seen = new Set<string>();
+    for (const t of targets) {
+      seen.add(t.id);
+      const b = this.bands.get(t.id);
+      if (b) {
+        if (b.leaving) structural = true;
+        b.leaving = false;
+        b.o.to = 1;
+        // The ring wraps: keep the angles within a turn of where they are, so it never spins round.
+        const turn = Math.round((b.springs.a0.v - t.shape.a0) / (Math.PI * 2)) * Math.PI * 2;
+        for (const k of BAND_KEYS) b.springs[k].to = t.shape[k] + (isAngle(k) ? turn : 0);
+        if (b.name !== t.name || b.count !== t.count || b.top !== t.shape.top) structural = true;
+        b.name = t.name;
+        b.count = t.count;
+        b.top = t.shape.top;
+        continue;
+      }
+      structural = true;
+      const mid = (t.shape.a0 + t.shape.a1) / 2;
+      const tmid = (t.shape.t0 + t.shape.t1) / 2;
+      const from: Partial<Record<BandKey, number>> = first ? {} : { a0: mid, a1: mid, t0: tmid, t1: tmid };
+      this.bands.set(t.id, {
+        id: t.id,
+        name: t.name,
+        count: t.count,
+        top: t.shape.top,
+        springs: Object.fromEntries(BAND_KEYS.map((k) => [k, spring(from[k] ?? t.shape[k], t.shape[k])])) as Record<
+          BandKey,
+          Spring
+        >,
+        o: spring(first ? 1 : 0, 1),
+        leaving: false,
+      });
+    }
+    for (const b of this.bands.values()) {
+      if (seen.has(b.id) || b.leaving) continue;
+      b.leaving = true;
+      b.o.to = 0;
+      const mid = (b.springs.a0.to + b.springs.a1.to) / 2;
+      b.springs.a0.to = mid;
+      b.springs.a1.to = mid;
+    }
+    if (structural) this.changed();
+    this.kick();
+  }
+
   /** A clove let go mid-pull: it carries on from where it was dropped, on the same springs. */
   absorb(id: string, dx: number, dy: number) {
     for (const m of this.lineage(id)) {
@@ -522,6 +597,10 @@ export class Scene<D> {
       step(this.core.x, h);
       step(this.core.y, h);
       for (const r of this.rings.values()) step(r, h);
+      for (const b of this.bands.values()) {
+        step(b.o, h);
+        for (const k of BAND_KEYS) step(b.springs[k], h);
+      }
       for (const n of this.nodes.values()) {
         if (n.fly) continue;
         step(n.x, h);
@@ -584,6 +663,18 @@ export class Scene<D> {
     }
     if (!(settled(this.core.x) && settled(this.core.y))) moving = true;
     for (const r of this.rings.values()) if (!settled(r)) moving = true;
+    let bandsGone = false;
+    for (const b of this.bands.values()) {
+      if (b.leaving && b.o.v < 0.02) {
+        this.bands.delete(b.id);
+        bandsGone = true;
+        continue;
+      }
+      // Angles settle to a thousandth of a radian, offsets to a twentieth of a pixel.
+      if (!settled(b.o, 0.005) || BAND_KEYS.some((k) => !settled(b.springs[k], isAngle(k) ? 0.001 : 0.05)))
+        moving = true;
+    }
+    if (bandsGone) this.changed();
     const g = this.ghost;
     if (this.pull || !settled(g.o, 0.005) || !settled(g.s, 0.005)) moving = true;
     if (this.peeling.size || this.breathing || this.deferred) moving = true;

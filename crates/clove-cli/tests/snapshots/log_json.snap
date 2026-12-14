@@ -16,7 +16,8 @@ exit: 0
     "reason": null,
     "branch_deleted": true,
     "repo": "app",
-    "restore": "git branch plain [REV]"
+    "restore": "git branch plain [REV]",
+    "restore_clone": null
   },
   {
     "at": [N],
@@ -28,8 +29,10 @@ exit: 0
     "by": "hand",
     "reason": null,
     "branch_deleted": true,
+    "trash": "feat-a-[REV]",
     "repo": "app",
-    "restore": "git branch feat/a [REV]"
+    "restore": "git branch feat/a [REV]",
+    "restore_clone": "clove restore feat-a"
   },
   {
     "at": [N],
@@ -41,8 +44,10 @@ exit: 0
     "by": "hand",
     "reason": null,
     "branch_deleted": true,
+    "trash": "feat-a-x-[REV]",
     "repo": "app",
-    "restore": "git branch feat/a-x [REV]"
+    "restore": "git branch feat/a-x [REV]",
+    "restore_clone": "clove restore feat-a-x"
   },
   {
     "at": [N],
@@ -54,8 +59,10 @@ exit: 0
     "by": "hand",
     "reason": null,
     "branch_deleted": true,
+    "trash": "feat-a-y-[REV]",
     "repo": "app",
-    "restore": "git branch feat/a-y [REV]"
+    "restore": "git branch feat/a-y [REV]",
+    "restore_clone": "clove restore feat-a-y"
   }
 ]
 --- stderr

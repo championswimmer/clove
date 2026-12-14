@@ -9,9 +9,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "screenshots": "scripts/screenshots.sh"
+    "screenshots": "scripts/screenshots.sh",
+    "bench:data": "python3 ../scripts/bench/run site"
   },
   "dependencies": {
+    "asciinema-player": "3.18.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

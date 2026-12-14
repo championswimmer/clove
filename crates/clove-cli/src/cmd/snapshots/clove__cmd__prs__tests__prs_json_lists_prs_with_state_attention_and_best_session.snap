@@ -1,0 +1,55 @@
+---
+source: crates/clove-cli/src/cmd/prs.rs
+expression: "serde_json::to_string_pretty(&rows).unwrap()"
+---
+[
+  {
+    "repo": "app",
+    "clone": "a",
+    "branch": "feat/a",
+    "number": 1,
+    "state": "open",
+    "title": "pr 1",
+    "url": "https://github.com/o/r/pull/1",
+    "attention": {
+      "reasons": [
+        {
+          "kind": "conflicts"
+        }
+      ],
+      "summary": "merge conflicts"
+    },
+    "new": true,
+    "session": {
+      "source": "claude",
+      "id": "sub1",
+      "title": "session sub1",
+      "link": "made",
+      "live": false
+    }
+  },
+  {
+    "repo": "app",
+    "clone": "b",
+    "branch": "feat/b",
+    "number": 2,
+    "state": "open",
+    "title": "pr 2",
+    "url": "https://github.com/o/r/pull/2",
+    "attention": null,
+    "new": false,
+    "session": null
+  },
+  {
+    "repo": "app",
+    "clone": "c",
+    "branch": "feat/c",
+    "number": 3,
+    "state": "merged",
+    "title": "pr 3",
+    "url": "https://github.com/o/r/pull/3",
+    "attention": null,
+    "new": false,
+    "session": null
+  }
+]

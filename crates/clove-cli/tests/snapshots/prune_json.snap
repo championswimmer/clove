@@ -44,7 +44,7 @@ exit: 0
     }
   ],
   "worktrees": [],
-  "warning": "no GitHub remote (or no `gh`): squash-merged PRs can't be detected",
+  "warning": "no GitHub remote: squash-merged PRs can't be detected",
   "removed": [],
   "removed_worktrees": []
 }

@@ -7,8 +7,8 @@ use crate::fmt::{self, pad, trunc, trunc_left, width};
 use crate::keys::Hint;
 use crate::layout::{Cells, Cols, columns, empty_state, key_hit, kv, line_width, panel, put, row, scrollbar};
 use crate::modals::{
-    adopt, doctor, fork, gc, help, job, log, new, procs, remove, rename, resolve, rewind, sessions, settings,
-    stats,
+    adopt, close, doctor, fork, gc, help, job, log, new, procs, remove, rename, resolve, rewind, sessions,
+    settings, stats, trash,
 };
 use crate::model::*;
 use crate::theme::*;
@@ -17,7 +17,7 @@ use clove_core::{CloneInfo, OtherWorktree, StatusPart};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::layout::{Constraint, Layout, Margin, Position, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
 
@@ -470,6 +470,42 @@ fn golden_line<'a>(app: &App, data: Option<&RepoData>, w: usize) -> (Line<'a>, S
         ]);
         return (line, tips);
     }
+    if let Some(p) = app.background_build() {
+        let verb = if data.is_some_and(|d| d.status.golden.is_none()) {
+            "building"
+        } else {
+            "refreshing"
+        };
+        let mut step = p.step.clone().unwrap_or_else(|| "starting".into());
+        if let Some((at, of)) = p.position() {
+            step = format!("{at}/{of} · {step}");
+        }
+        let (step, _) = cut(&step, w.saturating_sub(60).max(8));
+        let elapsed = p
+            .step_since
+            .or(p.since)
+            .map(|at| clove_core::util::human_age(app.now_unix.saturating_sub(at)));
+        let tail = match (p.cancelling, elapsed) {
+            (true, _) => " · cancelling…".to_string(),
+            (false, Some(e)) => format!(" · {e} · l to watch · x cancels"),
+            (false, None) => " · l to watch · x cancels".to_string(),
+        };
+        tips.add(
+            0,
+            2,
+            Some(
+                Tip::new(format!("{}.", p.describe()))
+                    .note("clones keep coming from the current image; a cancel leaves it as it is"),
+            ),
+        );
+        let line = Line::from(vec![
+            label,
+            Span::styled(format!("{} ", spinner(app.now_ms)), fg(BOTTLE)),
+            Span::styled(format!("{verb} in the background · {step}"), bold()),
+            Span::styled(tail, muted()),
+        ]);
+        return (line, tips);
+    }
     if let Some(e) = app.current_error() {
         let (shown, t) = cut(&format!("✗ {e}"), w.saturating_sub(8));
         tips.add(0, 1, t);
@@ -567,6 +603,21 @@ fn golden_line<'a>(app: &App, data: Option<&RepoData>, w: usize) -> (Line<'a>, S
         );
         spans.push(Span::styled("dirty warm", fg(AMBER)));
     }
+    if !g.meta.failed_steps.is_empty() {
+        spans.push(sep());
+        tips.add(
+            0,
+            spans.len(),
+            Some(Tip::new(format!(
+                "Built without {}: their warm failed. Clones lack their dependencies; see clove doctor.",
+                g.meta.failed_steps.join(", ")
+            ))),
+        );
+        spans.push(Span::styled(
+            format!("{} warm failed", g.meta.failed_steps.len()),
+            fg(AMBER),
+        ));
+    }
     (Line::from(spans), tips)
 }
 
@@ -632,7 +683,8 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
             Some(false) => Span::styled("○ off", muted()),
             None => Span::styled("", muted()),
         };
-        vec![
+        let tips = app.setup_report().map_or(0, |r| r.suggestions.len());
+        let mut v = vec![
             ('s', "settings", Line::from("")),
             (
                 'g',
@@ -645,7 +697,22 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
             ),
             ('D', "doctor", Line::from("")),
             ('S', "service", Line::from(svc)),
-        ]
+        ];
+        // Only when there is something to see, so the sidebar stays short.
+        if tips > 0 {
+            v.insert(
+                3,
+                (
+                    'I',
+                    "setup",
+                    Line::from(Span::styled(
+                        format!("{tips} suggestion{}", if tips == 1 { "" } else { "s" }),
+                        fg(AMBER),
+                    )),
+                ),
+            );
+        }
+        v
     };
     let tools_h = tools.len() as u16 + 1;
     // One row under the repos for "+ add repo".
@@ -659,6 +726,9 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         let (state, state_style) = match &r.summary {
             _ if busy => (spinner(app.now_ms).to_string(), fg(BOTTLE)),
             None => (String::new(), muted()),
+            Some(s) if s.generation.is_none() && s.refreshing => {
+                (spinner(app.now_ms).to_string(), fg(BOTTLE))
+            }
             Some(s) if s.generation.is_none() => ("set up".into(), fg(AMBER)),
             Some(s) if s.refreshing => (format!("{} {}", spinner(app.now_ms), s.clones), fg(BOTTLE)),
             Some(s) if s.stale => (format!("{} ●", s.clones), fg(AMBER)),
@@ -667,6 +737,9 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         let state_tip = match &r.summary {
             _ if busy => Some(Tip::new("An operation is running in this repo.")),
             None => None,
+            Some(s) if s.generation.is_none() && s.refreshing => {
+                Some(Tip::new("No golden image yet: one is building."))
+            }
             Some(s) if s.generation.is_none() => Some(Tip::new("No golden image yet: i builds it.")),
             Some(s) => {
                 let clones = format!("{} clone{}", s.clones, if s.clones == 1 { "" } else { "s" });
@@ -753,6 +826,9 @@ fn draw_sidebar(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
             put(f, rr, right);
             let t = match (k, app.service) {
                 ('g', _) => Some(Tip::new("Clones whose PR is merged: cleanup removes them.")),
+                ('I', _) => Some(Tip::new(
+                    "Installs, builds or codegen agents ran by hand in 2 clones or more: steps the golden image could run.",
+                )),
                 ('S', Some(true)) => Some(Tip::new(
                     "Background service on: refreshes stale images when you pull, remounts clones at login.",
                 )),
@@ -881,7 +957,6 @@ fn draw_list(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, inline_wts: 
         return;
     };
     if data.status.golden.is_none() && total == 0 {
-        let building = app.golden_job().is_some();
         let mut lines = vec![
             Line::from(Span::styled("◆", fg(BOTTLE))),
             Line::from(Span::styled(
@@ -890,13 +965,29 @@ fn draw_list(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, inline_wts: 
             )),
             Line::from(""),
         ];
-        if building {
+        if app.golden_job().is_some() {
             lines.push(Line::from(vec![
                 Span::styled(format!("{} ", spinner(app.now_ms)), fg(BOTTLE)),
                 Span::styled("building it now · ", muted()),
                 Span::styled("l", key()),
                 Span::styled(" to watch", muted()),
             ]));
+        } else if let Some(p) = app.background_build() {
+            let mut step = p.step.clone().unwrap_or_else(|| "starting".into());
+            if let Some((at, of)) = p.position() {
+                step = format!("{at}/{of} · {step}");
+            }
+            let who = match (p.command.is_empty(), p.pid) {
+                (true, _) => "another clove".to_string(),
+                (false, 0) => format!("`{}`", p.command),
+                (false, pid) => format!("`{}` (pid {pid})", p.command),
+            };
+            lines.push(Line::from(vec![
+                Span::styled(format!("{} ", spinner(app.now_ms)), fg(BOTTLE)),
+                Span::styled("building it in the background · ", muted()),
+                Span::raw(step),
+            ]));
+            lines.push(Line::from(Span::styled(format!("started by {who}"), muted())));
         } else {
             lines.push(Line::from(vec![
                 Span::styled("press ", muted()),
@@ -967,6 +1058,46 @@ fn draw_list(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, inline_wts: 
     draw_table(f, app, out, area, inner, &clones, &wts, &tree, cols);
 }
 
+/// Per listed clone, the heading before it when it starts a group's section:
+/// (group, colour, clones listed in it). Empty when no clone has a group.
+/// A fork lists under its parent, so a section follows its roots' groups.
+#[allow(clippy::type_complexity)]
+fn group_heads(app: &App) -> Vec<Option<(Option<String>, Color, usize)>> {
+    let Some(d) = app.current() else { return vec![] };
+    if d.clones.iter().all(|c| c.group.is_none()) {
+        return vec![];
+    }
+    let rows = app.tree();
+    let mut sect: Vec<Option<String>> = vec![];
+    let mut cur = None;
+    for r in &rows {
+        if r.depth == 0 {
+            cur = r.clone.group.clone();
+        }
+        sect.push(cur.clone());
+    }
+    let mut out = vec![];
+    for (i, s) in sect.iter().enumerate() {
+        if i > 0 && sect[i - 1] == *s {
+            out.push(None);
+            continue;
+        }
+        let n = sect[i..].iter().take_while(|x| *x == s).count();
+        let color = match s {
+            Some(g) => group_color(d.group_colors.get(g).map(String::as_str), g),
+            None => MUTED,
+        };
+        out.push(Some((s.clone(), color, n)));
+    }
+    out
+}
+
+/// A group's colour for the terminal: the picked one, else the derived one.
+pub fn group_color(picked: Option<&str>, name: &str) -> Color {
+    let (r, g, b) = clove_core::groups::rgb(picked.unwrap_or(clove_core::groups::default_color(name)));
+    Color::Rgb(r, g, b)
+}
+
 /// Where a clone sits in the fork tree: connectors before its name, and
 /// `+N forks` after a folded parent's.
 struct TreeMark {
@@ -986,11 +1117,28 @@ fn tree_marks(app: &App) -> Vec<TreeMark> {
     if !app.has_forks() {
         return vec![];
     }
+    // A fork filed apart from its top clone lists under it, so it says where it's filed.
+    let mut top: Option<String> = None;
     app.tree()
         .iter()
-        .map(|r| TreeMark {
-            gutter: r.gutter(),
-            note: crate::lineage::folded_note(r),
+        .map(|r| {
+            if r.depth == 0 {
+                top = r.clone.group.clone();
+            }
+            let apart = (r.depth > 0 && r.clone.group != top)
+                .then(|| match &r.clone.group {
+                    Some(g) => format!("in {g}"),
+                    None => "no group".into(),
+                })
+                .filter(|_| top.is_some() || r.clone.group.is_some());
+            let note = match (crate::lineage::folded_note(r), apart) {
+                (Some(a), Some(b)) => Some(format!("{a} · {b}")),
+                (a, b) => a.or(b),
+            };
+            TreeMark {
+                gutter: r.gutter(),
+                note,
+            }
         })
         .collect()
 }
@@ -1097,6 +1245,8 @@ fn draw_worktrees(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
 /// before it), or a plain worktree.
 enum ListLine<'a> {
     Clone(usize, &'a CloneInfo),
+    /// A group's heading: its name, colour and clone count; None for the ungrouped.
+    Group(Option<String>, Color, usize),
     Gap,
     Heading,
     Worktree(usize, &'a OtherWorktree),
@@ -1135,11 +1285,14 @@ fn draw_table(
         Line::from(Span::styled(head, muted().add_modifier(Modifier::BOLD))),
     );
 
-    let mut lines: Vec<ListLine> = clones
-        .iter()
-        .enumerate()
-        .map(|(i, c)| ListLine::Clone(i, c))
-        .collect();
+    let heads = group_heads(app);
+    let mut lines: Vec<ListLine> = vec![];
+    for (i, c) in clones.iter().enumerate() {
+        if let Some(Some((g, color, n))) = heads.get(i) {
+            lines.push(ListLine::Group(g.clone(), *color, *n));
+        }
+        lines.push(ListLine::Clone(i, c));
+    }
     if !wts.is_empty() {
         if !clones.is_empty() {
             lines.push(ListLine::Gap);
@@ -1171,6 +1324,22 @@ fn draw_table(
         let r = row(inner, 1 + (li - off) as u16);
         let vi = match l {
             ListLine::Gap => continue,
+            ListLine::Group(g, color, n) => {
+                let (mark, name) = match g {
+                    Some(g) => ("■ ", Span::styled(g.clone(), bold())),
+                    None => ("□ ", Span::styled("no group", muted())),
+                };
+                put(
+                    f,
+                    r,
+                    Line::from(vec![
+                        Span::styled(mark, fg(*color)),
+                        name,
+                        Span::styled(format!("  {n}"), muted()),
+                    ]),
+                );
+                continue;
+            }
             ListLine::Heading => {
                 put(
                     f,
@@ -1886,6 +2055,54 @@ fn draw_detail(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         ));
     }
     lines.push(kv("from", golden));
+    if let Some(o) = c.port_offset {
+        tips.add(
+            lines.len(),
+            1,
+            Some(Tip::new(format!(
+                "CLOVE_PORT_OFFSET={o}: add it to your dev servers' ports so clones don't clash. `clove env {}` prints every CLOVE_ variable.",
+                c.name
+            ))),
+        );
+        lines.push(kv(
+            "ports",
+            vec![
+                Span::raw(format!("+{o}")),
+                sep(),
+                Span::styled("CLOVE_PORT_OFFSET", muted()),
+            ],
+        ));
+    }
+    if let Some(id) = &c.id {
+        tips.add(
+            lines.len(),
+            1,
+            Some(Tip::new(format!(
+                "CLOVE_ID={id}: unlike the name it survives renames and the trash, so name containers after it (docker compose -p clove-$CLOVE_ID)."
+            ))),
+        );
+        lines.push(kv(
+            "id",
+            vec![Span::raw(id.clone()), sep(), Span::styled("CLOVE_ID", muted())],
+        ));
+    }
+    if let Some(g) = &c.group {
+        let color = group_color(
+            app.current()
+                .and_then(|d| d.group_colors.get(g))
+                .map(String::as_str),
+            g,
+        );
+        lines.push(kv(
+            "group",
+            vec![
+                Span::styled("■ ", fg(color)),
+                Span::raw(g.clone()),
+                sep(),
+                Span::styled("G moves it", muted()),
+            ],
+        ));
+    }
     // Lineage and checkpoints, only when there are some.
     if let Some(p) = &c.forked_from {
         let (p, t) = cut(p, vw.saturating_sub(5));
@@ -2004,9 +2221,11 @@ fn draw_detail(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect) {
         v.push(Span::styled(" lists", muted()));
         lines.push(kv("agents", v));
     }
-    let (path, path_tip) = cut_left(&fmt::tilde(&c.path), vw);
+    // A clone made with `new --path` sits where the tool that made it chose.
+    let note = if c.placed { " (--path)" } else { "" };
+    let (path, path_tip) = cut_left(&fmt::tilde(&c.path), vw.saturating_sub(note.len()));
     tips.add(lines.len(), 1, path_tip);
-    lines.push(kv("path", vec![Span::raw(path)]));
+    lines.push(kv("path", vec![Span::raw(path), Span::styled(note, muted())]));
 
     if !c.timings.is_empty() || !c.failed_steps.is_empty() {
         lines.push(Line::from(""));
@@ -2059,13 +2278,21 @@ pub(crate) fn hints(app: &App) -> Vec<Hint> {
         Some(Modal::Sessions(_)) => sessions::hints(),
         Some(Modal::Adopt(a)) => adopt::hints(a),
         Some(Modal::Rename(f)) => rename::hints(f),
+        Some(Modal::Close(f)) => close::hints(f),
+        Some(Modal::Deinit(v)) => crate::modals::deinit::hints(v),
         Some(Modal::Remove(f)) => remove::hints(f),
-        Some(Modal::Job(_)) => job::hints(),
+        Some(Modal::Job(id)) => job::hints(app.job(*id)),
+        Some(Modal::Background) => crate::modals::background::hints(),
         Some(Modal::Gc(g)) => gc::hints(g),
         Some(Modal::Diff(_)) => crate::diffview::hints(app.diff_prefs),
         Some(Modal::Doctor(_)) => doctor::hints(),
-        Some(Modal::Removals(_)) => log::hints(),
+        Some(Modal::Machines(_)) => crate::modals::machines::hints(),
+        Some(Modal::Group(p)) => crate::modals::group::hints(p),
+        Some(Modal::Suggest(v)) => crate::modals::suggest::hints(v),
+        Some(Modal::Removals(_)) => log::hints(app),
+        Some(Modal::Trash(v)) => trash::hints(app, v),
         Some(Modal::Stats(_)) => stats::hints(),
+        Some(Modal::Usage(v)) => crate::modals::usage::hints(v),
         Some(Modal::Settings(sv)) => settings::hints(app, sv),
         Some(Modal::Help) => help::hints(),
         Some(Modal::AddRepo(v)) => crate::add_repo::hints(v),
@@ -2209,7 +2436,11 @@ fn draw_toasts(f: &mut Frame, app: &App, out: &mut Drawn, body: Rect) {
             ToastKind::Warn => ("!", AMBER),
             ToastKind::Err => ("✗", RED),
         };
-        let all = fmt::wrap(&t.text, maxw.saturating_sub(6));
+        let text = match &t.undo {
+            Some(_) => format!("{} · z undo", t.text),
+            None => t.text.clone(),
+        };
+        let all = fmt::wrap(&text, maxw.saturating_sub(6));
         let cut_off = all.len() > 3 || all.iter().any(|l| l.ends_with('…'));
         let lines: Vec<String> = all.into_iter().take(3).collect();
         let tw = lines.iter().map(|l| width(l)).max().unwrap_or(0) + 6;
@@ -2272,14 +2503,22 @@ fn draw_modal(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, s: &Screen)
         Modal::Sessions(v) => sessions::draw(f, app, out, area, v),
         Modal::Fork(form) => fork::draw(f, app, out, area, form),
         Modal::Rename(r) => rename::draw(f, app, out, area, r),
+        Modal::Close(r) => close::draw(f, app, out, area, r),
+        Modal::Deinit(v) => crate::modals::deinit::draw(f, app, out, area, v),
         Modal::ResolveOffer(o) => resolve::draw(f, out, area, o),
         Modal::Gc(g) => gc::draw(f, app, out, area, g),
         Modal::Doctor(d) => doctor::draw(f, app, out, area, d),
+        Modal::Machines(v) => crate::modals::machines::draw(f, out, area, v),
+        Modal::Group(p) => crate::modals::group::draw(f, out, area, p),
+        Modal::Suggest(v) => crate::modals::suggest::draw(f, app, out, area, v),
         Modal::Removals(v) => log::draw(f, app, out, area, v),
+        Modal::Trash(v) => trash::draw(f, app, out, area, v),
         Modal::Stats(v) => stats::draw(f, app, out, area, v),
+        Modal::Usage(v) => crate::modals::usage::draw(f, app, out, area, v),
         Modal::Settings(v) => settings::draw(f, app, out, area, v),
         Modal::Diff(v) => crate::diffview::draw(f, app, out, area, v, s.diff.as_ref()),
         Modal::Job(id) => job::draw(f, app, out, *id, s.job.as_ref()),
+        Modal::Background => crate::modals::background::draw(f, app, out, area),
         Modal::AddRepo(v) => crate::add_repo::draw(f, app, out, area, v),
     }
 }

@@ -7,10 +7,12 @@ import {
   Code,
   Copy,
   FileDiff,
+  FolderInput,
   FolderOpen,
   GitBranch,
   GitFork,
   GitPullRequestArrow,
+  GitPullRequestClosed,
   HardDrive,
   History,
   type LucideIcon,
@@ -47,6 +49,8 @@ export type CloneActionId =
   | "fork"
   | "mount"
   | "rename"
+  | "group"
+  | "close"
   | "remove";
 
 /** Menus put a separator between groups. */
@@ -262,6 +266,24 @@ export function cloneActions(c: CloneInfo, env: CloneActionEnv, fx: CloneEffects
       keys: ["r"],
       enabled: true,
       run: () => fx.setUi({ rename: { root, clone: c } }),
+    },
+    {
+      id: "group",
+      label: "Move to group…",
+      icon: FolderInput,
+      group: "disk",
+      keys: ["g"],
+      enabled: true,
+      run: () => fx.setUi({ groupPick: { root, clones: [c.name] } }),
+    },
+    {
+      id: "close",
+      label: "Close PR and remove…",
+      icon: GitPullRequestClosed,
+      group: "disk",
+      enabled: !!c.branch,
+      destructive: true,
+      run: () => fx.setUi({ close: { root, clone: c } }),
     },
     {
       id: "remove",

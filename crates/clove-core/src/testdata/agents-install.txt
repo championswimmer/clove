@@ -1,33 +1,42 @@
 ## fresh
 ### status before
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Missing
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### install
 Claude Code skill | .claude/skills/clove/SKILL.md | Installed
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Installed
 Claude Code instructions | .claude/CLAUDE.md | Installed
 Claude Code hooks | .claude/settings.json | Installed
 Codex instructions | .codex/AGENTS.md | Installed
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.md | Installed
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### skipped
 ### status
 Claude Code skill | .claude/skills/clove/SKILL.md | Installed
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Installed
 Claude Code instructions | .claude/CLAUDE.md | Installed
 Claude Code hooks | .claude/settings.json | Installed
 Codex instructions | .codex/AGENTS.md | Installed
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.md | Installed
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### files
@@ -85,6 +94,10 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 }
 
 .claude/skills/
+.claude/skills/clove-tune/
+.claude/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .claude/skills/clove/
 .claude/skills/clove/SKILL.md:
 <SKILL>
@@ -103,6 +116,10 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <OPENCODE_PLUGIN>
 
 .config/opencode/skills/
+.config/opencode/skills/clove-tune/
+.config/opencode/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .config/opencode/skills/clove/
 .config/opencode/skills/clove/SKILL.md:
 <SKILL>
@@ -120,28 +137,38 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <PI_EXTENSION>
 
 .pi/agent/skills/
+.pi/agent/skills/clove-tune/
+.pi/agent/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .pi/agent/skills/clove/
 .pi/agent/skills/clove/SKILL.md:
 <SKILL>
 
 ### remove
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Missing
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### status
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Missing
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### files
@@ -204,38 +231,47 @@ Pi extension | .pi/agent/extensions/clove.js | Missing
 ## existing files
 ### status before
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Outdated
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.override.md | Missing
 Pi inactive instructions | .pi/agent/AGENTS.md | Outdated
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### install
 Claude Code skill | .claude/skills/clove/SKILL.md | Installed
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Installed
 Claude Code instructions | .claude/CLAUDE.md | Installed
 Claude Code hooks | .claude/settings.json | Installed
 Codex instructions | .codex/AGENTS.md | Installed
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode instructions | .config/opencode/AGENTS.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.override.md | Installed
 Pi inactive instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### skipped
 ### status
 Claude Code skill | .claude/skills/clove/SKILL.md | Installed
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Installed
 Claude Code instructions | .claude/CLAUDE.md | Installed
 Claude Code hooks | .claude/settings.json | Installed
 Codex instructions | .codex/AGENTS.md | Installed
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode instructions | .config/opencode/AGENTS.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.override.md | Installed
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### files
@@ -308,6 +344,10 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 }
 
 .claude/skills/
+.claude/skills/clove-tune/
+.claude/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .claude/skills/clove/
 .claude/skills/clove/SKILL.md:
 <SKILL>
@@ -338,6 +378,10 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <OPENCODE_PLUGIN>
 
 .config/opencode/skills/
+.config/opencode/skills/clove-tune/
+.config/opencode/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .config/opencode/skills/clove/
 .config/opencode/skills/clove/SKILL.md:
 <SKILL>
@@ -363,30 +407,40 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <PI_EXTENSION>
 
 .pi/agent/skills/
+.pi/agent/skills/clove-tune/
+.pi/agent/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .pi/agent/skills/clove/
 .pi/agent/skills/clove/SKILL.md:
 <SKILL>
 
 ### remove
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Missing
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.override.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### status
 Claude Code skill | .claude/skills/clove/SKILL.md | Missing
+Claude Code tune skill | .claude/skills/clove-tune/SKILL.md | Missing
 Claude Code instructions | .claude/CLAUDE.md | Missing
 Claude Code hooks | .claude/settings.json | Missing
 Codex instructions | .codex/AGENTS.md | Missing
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.override.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### files
@@ -439,24 +493,30 @@ x
 ## pi via ~/.pi only, no claude
 ### status before
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### install
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode instructions | .config/opencode/AGENTS.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.md | Installed
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### skipped
 ### status
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Installed
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Installed
 OpenCode instructions | .config/opencode/AGENTS.md | Installed
 OpenCode plugin | .config/opencode/plugins/clove.js | Installed
 Pi skill | .pi/agent/skills/clove/SKILL.md | Installed
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Installed
 Pi instructions | .pi/agent/AGENTS.md | Installed
 Pi extension | .pi/agent/extensions/clove.js | Installed
 ### files
@@ -473,6 +533,10 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <OPENCODE_PLUGIN>
 
 .config/opencode/skills/
+.config/opencode/skills/clove-tune/
+.config/opencode/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .config/opencode/skills/clove/
 .config/opencode/skills/clove/SKILL.md:
 <SKILL>
@@ -490,22 +554,30 @@ In repos clove manages (`clove repos` lists them), make worktrees with `clove ne
 <PI_EXTENSION>
 
 .pi/agent/skills/
+.pi/agent/skills/clove-tune/
+.pi/agent/skills/clove-tune/SKILL.md:
+<TUNE_SKILL>
+
 .pi/agent/skills/clove/
 .pi/agent/skills/clove/SKILL.md:
 <SKILL>
 
 ### remove
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### status
 OpenCode skill | .config/opencode/skills/clove/SKILL.md | Missing
+OpenCode tune skill | .config/opencode/skills/clove-tune/SKILL.md | Missing
 OpenCode instructions | .config/opencode/AGENTS.md | Missing
 OpenCode plugin | .config/opencode/plugins/clove.js | Missing
 Pi skill | .pi/agent/skills/clove/SKILL.md | Missing
+Pi tune skill | .pi/agent/skills/clove-tune/SKILL.md | Missing
 Pi instructions | .pi/agent/AGENTS.md | Missing
 Pi extension | .pi/agent/extensions/clove.js | Missing
 ### files

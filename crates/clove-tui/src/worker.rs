@@ -100,8 +100,10 @@ fn repo_data(root: &Path, git_status: bool) -> Result<Box<RepoData>, String> {
         fields: clove_core::settings::fields(&c.root, &c.name, &c.config).unwrap_or_default(),
         config: c.config.clone(),
         history: c.history().into_iter().take(200).collect(),
+        trash: c.trash(),
         created: c.created(),
         golden_builds: c.golden_builds(),
+        group_colors: c.group_colors(),
         prs,
         watch: {
             let mut t = c.watch_targets();
@@ -126,6 +128,14 @@ pub fn check_prs(tx: Sender<Msg>, root: PathBuf, force: bool) {
 }
 
 /// The latest release: from the shared cache unless `force`.
+pub fn check_agents(tx: Sender<Msg>) {
+    std::thread::spawn(move || {
+        if let Some(u) = clove_core::agent_update::check(true) {
+            let _ = tx.send(Msg::AgentsUpdated(u));
+        }
+    });
+}
+
 pub fn check_upgrade(tx: Sender<Msg>, force: bool) {
     std::thread::spawn(move || {
         if let Ok(status) = guarded(|| Ok::<_, String>(clove_core::upgrade::check(force))) {
@@ -160,12 +170,21 @@ pub fn run_task(tx: Sender<Msg>, id: u64, root: Option<PathBuf>, task: Task) {
         let reporter = move |e: Event| {
             let _ = events.send(Msg::Event(id, e));
         };
-        let res = guarded(|| execute(root.as_deref(), task, &reporter));
+        let progress_tx = tx.clone();
+        let progress = move |p: clove_core::prune::CheckProgress| {
+            let _ = progress_tx.send(Msg::GcProgress(p));
+        };
+        let res = guarded(|| execute(root.as_deref(), task, &reporter, &progress));
         let _ = tx.send(Msg::Done(id, res));
     });
 }
 
-fn execute(root: Option<&Path>, task: Task, r: &dyn clove_core::Reporter) -> Result<Outcome, TaskError> {
+fn execute(
+    root: Option<&Path>,
+    task: Task,
+    r: &dyn clove_core::Reporter,
+    progress: &(dyn Fn(clove_core::prune::CheckProgress) + Sync),
+) -> Result<Outcome, TaskError> {
     let e = TaskError::from;
     if let Task::Service { install } = task {
         let res = if install {
@@ -320,6 +339,11 @@ fn execute(root: Option<&Path>, task: Task, r: &dyn clove_core::Reporter) -> Res
                 .map(|d| Outcome::Renamed(Box::new(d)))
                 .map_err(e)
         }
+        Task::Close { name, opts } => c
+            .close_plan(&name, &opts)
+            .and_then(|plan| c.close(&plan, &opts, r))
+            .map(|d| Outcome::Closed(Box::new(d)))
+            .map_err(e),
         Task::Update { name, step } => match step {
             UpdateStep::Run => c
                 .update(&name, &clove_core::update::UpdateOptions::default(), r)
@@ -329,7 +353,26 @@ fn execute(root: Option<&Path>, task: Task, r: &dyn clove_core::Reporter) -> Res
         }
         .map_err(e),
         Task::Unmount { name } => c.unmount(&name, false).map(|_| Outcome::Unmounted).map_err(e),
-        Task::Gc { apply } => c.cleanup(apply, r).map(Outcome::Gc).map_err(e),
+        Task::ForceRemove { name } => c
+            .force_remove_busy(&name, r)
+            .map(|()| Outcome::Removed)
+            .map_err(e),
+        Task::Gc { apply } => c.cleanup_with(apply, r, progress).map(Outcome::Gc).map_err(e),
+        Task::DeinitPlan => c
+            .deinit_plan()
+            .map(|p| Outcome::DeinitPlan(Box::new(p)))
+            .map_err(e),
+        Task::Deinit { force } => {
+            let done = c.deinit_all(force, r).map_err(e)?;
+            let _ = clove_core::service::sync();
+            Ok(Outcome::Deinited(done))
+        }
+        Task::Restore { query } => c
+            .restore(&query, None, r)
+            .map(|d| Outcome::Restored(Box::new(d)))
+            .map_err(e),
+        Task::PurgeTrash { ids } if ids.is_empty() => c.empty_trash(None).map(Outcome::Purged).map_err(e),
+        Task::PurgeTrash { ids } => c.purge_trash(&ids).map(Outcome::Purged).map_err(e),
         Task::Doctor | Task::Service { .. } | Task::Agents { .. } | Task::ShellInstall | Task::Upgrade => {
             unreachable!("handled above")
         }

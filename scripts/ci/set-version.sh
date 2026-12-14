@@ -18,7 +18,7 @@ awk -v v="$v" '!done && /^version = "/ { print "version = \"" v "\""; done = 1; 
 # The version line after each clove crate's `name =` line.
 for lock in Cargo.lock apps/desktop/src-tauri/Cargo.lock; do
   awk -v v="$v" '
-    /^name = "clove-(cli|core|tui)"$/ { mine = 1; print; next }
+    /^name = "clove-(api|cli|core|tui)"$/ { mine = 1; print; next }
     mine && /^version = "/ { print "version = \"" v "\""; mine = 0; next }
     { mine = 0; print }
   ' "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"

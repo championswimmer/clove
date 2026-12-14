@@ -1,4 +1,4 @@
-about: doctor, guide, shell integration, config get/set/unset, the Claude hook block, --version.
+about: doctor, guide, shell integration, config (get/set/unset, --edit, --write), repos --candidates, the Claude hook block, --version.
 fixture: basic
 steps:
   - run: clove --version
@@ -43,6 +43,30 @@ steps:
     expect: { json: { effective: "true" } }
   - run: clove config set fetch maybe --json
     expect: { exit: 1, json: { error: "*" } }
+  - run: clove config unset spare --layer team --json
+  - run: clove config get spare --json
+    expect: { json: { source: null } }
+
+  - name: --edit opens the layer's file in $EDITOR, creating it, and checks it parses
+    run: clove config --edit all
+    env: { EDITOR: "sh -c 'echo fetch = false >> \"$1\"' sh" }
+  - run: clove config get fetch --json
+    expect: { json: { effective: "false", source: all } }
+  - run: clove config --edit all
+    env: { EDITOR: "sh -c 'echo fetch = maybe >> \"$1\"' sh" }
+    expect: { exit: 1, stderr: [config.toml has a problem] }
+  - sh: grep -v maybe ${home}/.config/clove/config.toml > ${tmp}/all.toml && mv ${tmp}/all.toml ${home}/.config/clove/config.toml
+
+  - name: --write saves the steps to .clove.toml, never over one
+    run: clove config --write --json
+    expect: { exit: 1, json: { error: "~already exists" } }
+  - run: mv .clove.toml ${tmp}/team.toml && clove config --write && cat .clove.toml
+    expect: { stdout: ['base = "origin/main"', "`warm` runs in the golden image"] }
+  - sh: mv ${tmp}/team.toml .clove.toml
+
+  - name: --candidates lists the repos next to managed ones that clove could manage
+    run: clove repos --candidates --json
+    expect: { json: [{ root: "${seed}" }], not_json: [{ root: "${repo}" }] }
 
   - run: clove hook claude
     expect: { stdout: [WorktreeCreate, WorktreeRemove, clove hook worktree-create] }

@@ -1,11 +1,13 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import { toast } from "sonner";
+import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
 import { useWindowActive } from "@/hooks/use-window-active";
+import { code, toast } from "@/lib/toast";
 import { api } from "./api";
 import { listen } from "./bridge";
+import { groupHex } from "./groups";
 import { startOp } from "./ops";
-import { APP_LABELS, getPrefs } from "./prefs";
+import { APP_LABELS, getPrefs, noteInstalledApps } from "./prefs";
+import { arrange } from "./repo-order";
 import type { AppId, CloneProcess, Layer, Removed, RepoRef } from "./types";
 import { setUi } from "./ui";
 
@@ -14,29 +16,41 @@ export const keys = {
   /** Under `repos`, so whatever refreshes the repos refreshes this too. */
   repoList: ["repos", "list"] as const,
   status: (root: string) => ["status", root] as const,
+  /** Under `status`: whatever refreshes the status refreshes these too. */
+  refreshProgress: (root: string) => ["status", root, "refresh"] as const,
+  refreshLog: (root: string) => ["status", root, "refresh-log"] as const,
   clones: (root: string) => ["clones", root] as const,
+  groups: (root: string) => ["groups", root] as const,
   worktrees: (root: string) => ["worktrees", root] as const,
   refs: (root: string) => ["refs", root] as const,
   doctorMachine: ["doctor", "machine"] as const,
   doctorRepo: (root: string) => ["doctor", "repo", root] as const,
   gc: (root: string) => ["gc", root] as const,
   cleanup: (root: string) => ["cleanup", root] as const,
+  cleanupCached: (root: string) => ["cleanup-cached", root] as const,
   diff: (root: string, name: string) => ["diff", root, name] as const,
   checkpoints: (root: string, name: string) => ["checkpoints", root, name] as const,
   processes: (root: string) => ["processes", root] as const,
   sessions: (root: string) => ["sessions", root] as const,
   sessionSources: ["session-sources"] as const,
+  suggestions: (root: string) => ["suggestions", root] as const,
   config: (root: string) => ["config", root] as const,
   prs: (root: string) => ["prs", root] as const,
   service: ["service"] as const,
   agents: ["agents"] as const,
+  agentsUpdate: ["agents-update"] as const,
   history: ["history"] as const,
+  trash: ["trash"] as const,
   stats: ["stats"] as const,
+  diskUsage: (root: string) => ["disk-usage", root] as const,
+  diskUsageAll: ["disk-usage", "all"] as const,
+  diskInside: (root: string, what: string) => ["disk-inside", root, what] as const,
   shell: ["shell"] as const,
   apps: ["apps"] as const,
   repoCandidates: ["repo-candidates"] as const,
   initPreview: (dir: string) => ["init-preview", dir] as const,
   upgrade: ["upgrade"] as const,
+  deinitPlan: (root: string) => ["deinit-plan", root] as const,
 };
 
 /**
@@ -58,7 +72,20 @@ export function useRepoChanges() {
         predicate: (q) => {
           const k = String(q.queryKey[0]);
           if (only) return only.includes(k);
-          return !["prs-check", "doctor", "apps", "shell", "repo-candidates", "init-preview", "upgrade"].includes(k);
+          // Suggestions read agent logs: only the repo page and its dialog ask.
+          // Cleanup asks GitHub and writes the PR cache, itself a change: it
+          // polls on its own instead of looping here.
+          return ![
+            "cleanup",
+            "prs-check",
+            "doctor",
+            "apps",
+            "shell",
+            "repo-candidates",
+            "init-preview",
+            "upgrade",
+            "suggestions",
+          ].includes(k);
         },
       });
     });
@@ -110,18 +137,21 @@ export async function stopProcesses(
           ? `Stopped ${label(res.stopped[0])}`
           : `Stopped ${plural(res.stopped.length, "process")}`,
         {
-          description: res.removed.length ? `${res.removed.join(", ")} removed: nothing used it any more.` : undefined,
+          description: res.removed.length ? `Also removed ${res.removed.join(", ")}, now unused.` : undefined,
         },
       );
     }
     if (res.running.length) {
       toast.warning(`${res.running.map(label).join(", ")} still running`, {
         description: "It ignored the request to quit.",
-        duration: 15_000,
+        duration: Number.POSITIVE_INFINITY,
         action: { label: "Force stop", onClick: () => void stopProcesses(qc, root, name, res.running, true, procs) },
       });
     }
-    for (const r of res.refused) toast.info(`Kept ${label(r.pid)}`, { description: r.reason });
+    if (res.refused.length)
+      toast.info(`Kept ${res.refused.map((r) => label(r.pid)).join(", ")}`, {
+        description: res.refused.map((r) => r.reason).join(". "),
+      });
   } catch (e) {
     toast.error(`Couldn't stop processes in ${name}`, { description: String(e) });
   }
@@ -144,6 +174,39 @@ export function useSessions(root: string | undefined) {
     enabled: !!root,
     refetchInterval: active ? SESSIONS_MS : false,
     staleTime: 10_000,
+  });
+}
+
+/**
+ * Setup suggestions from the agent sessions in the repo's clones. Read when
+ * the repo page opens and when their dialog does, never on a timer, focus or
+ * file change; clove-core reads only what the logs gained since.
+ */
+export function useSuggestions(root: string | undefined) {
+  return useQuery({
+    queryKey: keys.suggestions(root ?? ""),
+    queryFn: () => api.suggestions(root as string),
+    enabled: !!root,
+    staleTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
+  });
+}
+
+/** Adds a suggestion to the personal config for the repo, and says so. */
+export function useApplySuggestion(root: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.applySuggestion(root, name),
+    onSuccess: (_, name) => {
+      toast.success(`Added ${name}`, { description: "Refresh the golden image to build it in." });
+      void qc.invalidateQueries({ queryKey: keys.suggestions(root) });
+      void qc.invalidateQueries({ queryKey: keys.config(root) });
+      void qc.invalidateQueries({ queryKey: keys.status(root) });
+    },
+    onError: (e, name) => toast.error(`Could not add ${name}`, { description: String(e) }),
   });
 }
 
@@ -191,6 +254,28 @@ export function useRepoList() {
   return useQuery({ queryKey: keys.repoList, queryFn: api.repoList, refetchInterval: POLL_MS });
 }
 
+/** Reorders the repos; the cached lists move at once, then reload. */
+export function useSetRepoOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (roots: string[]) => api.setRepoOrder(roots),
+    onMutate: async (roots) => {
+      await qc.cancelQueries({ queryKey: keys.repos });
+      const lists = [keys.repos, keys.repoList] as const;
+      const before = lists.map((k) => qc.getQueryData<{ root: string }[]>(k));
+      for (const k of lists) qc.setQueryData<{ root: string }[]>(k, (v) => v && arrange(v, roots));
+      return { before };
+    },
+    onError: (e, _roots, ctx) => {
+      [keys.repos, keys.repoList].forEach((k, i) => {
+        qc.setQueryData(k, ctx?.before[i]);
+      });
+      toast.error("Could not save the repo order", { description: String(e) });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.repos }),
+  });
+}
+
 /** The repo for a route id: from the repos list, or the quick list until that loads. */
 export function useRepo(id: string | undefined) {
   const q = useRepos();
@@ -208,6 +293,29 @@ export function useStatus(root: string | undefined) {
   });
 }
 
+/** How often a running golden build is read while one shows. */
+const REFRESH_POLL_MS = 1000;
+
+/** The golden build running now with its steps, polled every second while `active`. */
+export function useRefreshProgress(root: string | undefined, active: boolean) {
+  return useQuery({
+    queryKey: keys.refreshProgress(root ?? ""),
+    queryFn: () => api.refreshProgress(root as string),
+    enabled: !!root && active,
+    refetchInterval: active ? REFRESH_POLL_MS : false,
+  });
+}
+
+/** The tail of the running build's log, polled while `open`. */
+export function useRefreshLog(root: string | undefined, open: boolean) {
+  return useQuery({
+    queryKey: keys.refreshLog(root ?? ""),
+    queryFn: () => api.refreshLog(root as string, 200),
+    enabled: !!root && open,
+    refetchInterval: open ? REFRESH_POLL_MS : false,
+  });
+}
+
 export function useClones(root: string | undefined) {
   return useQuery({
     queryKey: keys.clones(root ?? ""),
@@ -216,6 +324,54 @@ export function useClones(root: string | undefined) {
     // Statuses shown from the saved copy: pick up git's answers soon.
     refetchInterval: (q) => (q.state.data?.some((c) => c.status_pending) ? PENDING_POLL_MS : POLL_MS),
   });
+}
+
+/** What "Remove from clove" would delete; asked afresh each time the dialog opens. */
+export function useDeinitPlan(root: string | undefined) {
+  return useQuery({
+    queryKey: keys.deinitPlan(root ?? ""),
+    queryFn: () => api.deinitPlan(root as string),
+    enabled: !!root,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** The repo's groups, with their colours, and the groups branch names suggest. */
+export function useGroups(root: string | undefined) {
+  return useQuery({
+    queryKey: keys.groups(root ?? ""),
+    queryFn: () => api.groups(root as string),
+    enabled: !!root,
+    refetchInterval: POLL_MS,
+  });
+}
+
+/** The colour of each group, as a hex from the machines' palette. */
+export function useGroupColors(root: string | undefined): Map<string, string> {
+  const groups = useGroups(root).data?.groups;
+  return useMemo(() => new Map((groups ?? []).map((g) => [g.name, groupHex(g.color)])), [groups]);
+}
+
+/** Changes groups (file, rename, recolour, dissolve), then refetches clones and groups. */
+export async function changeGroups(qc: QueryClient, root: string, what: () => Promise<unknown>, done?: string) {
+  // Quick as a rule; when it isn't, say it's under way rather than stay silent.
+  let id: string | number | undefined;
+  const slow = setTimeout(() => {
+    id = toast.loading("Changing the group…");
+  }, 600);
+  try {
+    await what();
+    if (done) toast.success(done, { id });
+    else if (id !== undefined) toast.dismiss(id);
+  } catch (e) {
+    toast.error("Could not change the group", { id, description: String(e) });
+  } finally {
+    clearTimeout(slow);
+    void qc.invalidateQueries({ queryKey: keys.clones(root) });
+    void qc.invalidateQueries({ queryKey: keys.groups(root) });
+  }
 }
 
 /** The repo's plain git worktrees (ones clove didn't make). */
@@ -334,8 +490,8 @@ export function useServiceToggle() {
     onSuccess: (on) =>
       toast.success(on ? "Service installed" : "Service removed", {
         description: on
-          ? "Refreshes stale golden images when you pull, remounts clones at login"
-          : "Golden images refresh only when a new clone finds them stale",
+          ? "It refreshes golden images after a pull and remounts clones at login."
+          : "Golden images now refresh only when a new clone finds them stale.",
       }),
     onError: (e) => toast.error("Could not change the service", { description: String(e) }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.service }),
@@ -351,33 +507,52 @@ export function useAgentsToggle() {
   return useMutation({
     mutationFn: (install: boolean) => api.agentsSet(install),
     onSuccess: (res, install) => {
-      if (res.opencode_skipped) {
-        toast.warning("OpenCode skipped", {
-          description: "The clove plugin requires OpenCode V2 (stable 2.x) on PATH. Update OpenCode and retry.",
-        });
-      }
-      const skipped = res.skipped_foreign;
-      if (skipped > 0) {
-        toast.warning("Existing files skipped", {
-          description: `${skipped} existing file${skipped === 1 ? "" : "s"} not written by clove.`,
-        });
-      }
-      if (install && res.state !== "installed") {
-        toast.warning("Agent setup needs attention", { description: "Not all agent instructions were installed." });
-      } else {
+      const issues = [
+        res.opencode_skipped ? "OpenCode skipped: it needs OpenCode 2.x on PATH." : "",
+        res.skipped_foreign
+          ? `Left ${res.skipped_foreign} file${res.skipped_foreign === 1 ? "" : "s"} clove did not write.`
+          : "",
+        install && res.state !== "installed" ? "Some agents did not get the instructions." : "",
+      ].filter(Boolean);
+      if (issues.length) toast.warning("Agent setup needs attention", { description: issues.join(" ") });
+      else
         toast.success(install ? "Coding agents now know clove" : "clove taken out of agent instructions", {
-          description: install
-            ? "Installed coding agents use clove for worktrees. Restart running sessions to pick it up."
-            : "They go back to git worktree add",
+          description: install ? "Restart running sessions to pick it up." : "Agents go back to git worktree add.",
         });
-      }
     },
     onError: (e) => toast.error("Could not change agent instructions", { description: String(e) }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.agents }),
   });
 }
 
+/**
+ * Keeps the agent setup current after an upgrade, as the CLI does on start,
+ * and says once what it refreshed (here or in the service).
+ */
+export function useAgentsUpdateToasts() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: keys.agentsUpdate,
+    queryFn: api.agentsUpdate,
+    refetchInterval: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!data) return;
+    toast.info(`Agent setup updated for clove ${data.version}`, {
+      id: "agents-update",
+      description: "Restart running agent sessions to pick it up.",
+    });
+    void qc.invalidateQueries({ queryKey: keys.agents });
+  }, [data, qc]);
+}
+
 /** What clove removed in every repo, newest first. */
+export function useTrash() {
+  return useQuery({ queryKey: keys.trash, queryFn: () => api.trash(), refetchInterval: POLL_MS });
+}
+
 export function useHistory() {
   return useQuery({ queryKey: keys.history, queryFn: () => api.history(50), refetchInterval: POLL_MS });
 }
@@ -388,19 +563,24 @@ export function useHistory() {
  */
 export function useAutoPruneToasts() {
   const { data } = useHistory();
-  const seen = useRef<number | null>(null);
+  // Keyed by clone, not time: an entry seen once never toasts again.
+  const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!data) return;
-    const newest = data[0]?.at ?? 0;
-    if (seen.current !== null) {
-      const since = seen.current;
-      for (const e of data.filter((e: Removed) => e.at > since && e.by === "auto-prune")) {
-        toast.info(`Auto-pruned ${e.name} in ${e.repo}`, {
-          description: [e.reason, e.restore && `branch back: ${e.restore}`].filter(Boolean).join(" · "),
-        });
-      }
+    const key = (e: Removed) => `${e.root}/${e.name}@${e.head ?? ""}`;
+    if (seen.current) {
+      const known = seen.current;
+      const pruned = data.filter((e: Removed) => e.by === "auto-prune" && !known.has(key(e)));
+      if (pruned.length)
+        toast.info(
+          pruned.length === 1 ? `Auto-pruned ${pruned[0].name}` : `Auto-pruned ${pruned.length} merged clones`,
+          {
+            id: "auto-prune",
+            description: pruned.length === 1 ? (pruned[0].reason ?? undefined) : pruned.map((e) => e.name).join(", "),
+          },
+        );
     }
-    seen.current = Math.max(seen.current ?? 0, newest);
+    seen.current = new Set([...(seen.current ?? []), ...data.map(key)]);
   }, [data]);
 }
 
@@ -443,7 +623,25 @@ export async function editConfig(path: string) {
 }
 
 export function useInstalledApps() {
-  return useQuery({ queryKey: keys.apps, queryFn: api.installedApps, staleTime: 60_000 });
+  return useQuery({
+    queryKey: keys.apps,
+    queryFn: async () => {
+      const apps = await api.installedApps();
+      noteInstalledApps(apps);
+      return apps;
+    },
+    staleTime: 60_000,
+  });
+}
+
+/** An app's own icon (a data URL), null when it has none; read once per session. */
+export function useAppIcon(id: AppId) {
+  return useQuery({
+    queryKey: [...keys.apps, "icon", id],
+    queryFn: () => api.appIcon(id),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
 }
 
 export function useMountToggle(root: string) {
@@ -451,7 +649,6 @@ export function useMountToggle(root: string) {
   return useMutation({
     mutationFn: ({ name, mounted }: { name: string; mounted: boolean }) =>
       mounted ? api.unmount(root, name) : api.mount(root, name).then(() => undefined),
-    onSuccess: (_, v) => toast.success(v.mounted ? `Unmounted ${v.name}` : `Mounted ${v.name}`),
     onError: (e, v) =>
       toast.error(v.mounted ? `Could not unmount ${v.name}` : `Could not mount ${v.name}`, {
         description: String(e),
@@ -471,7 +668,7 @@ export async function openIn(path: string, app: AppId) {
 export async function copyText(text: string, label: string) {
   try {
     await api.copy(text);
-    toast(label, { description: text });
+    toast(label, { id: "copied", description: code(text) });
   } catch (e) {
     toast.error("Could not copy", { description: String(e) });
   }
@@ -509,9 +706,7 @@ export function useCheckpoints(root: string | undefined, name: string | undefine
 export async function checkpointNow(qc: QueryClient, root: string, name: string) {
   try {
     const cp = await api.checkpoint(root, name);
-    toast.success("Checkpoint saved", {
-      description: `${name} · ${cp.id} · ${Math.round(cp.took_ms)}ms. Rewind… puts it back.`,
-    });
+    toast.success(`Saved checkpoint ${cp.id} of ${name}`);
   } catch (e) {
     toast.error(`Could not checkpoint ${name}`, { description: String(e) });
   } finally {
@@ -523,4 +718,48 @@ export async function checkpointNow(qc: QueryClient, root: string, name: string)
 /** Forks a clone on a generated name (`<name>-a`, its branch `<branch>-a`). */
 export function forkClone(root: string, from: string) {
   startOp({ kind: "fork", root, from }).catch((e) => toast.error(`Could not fork ${from}`, { description: String(e) }));
+}
+
+/** Where a repo's disk goes (`clove du`). The backend reuses a measure for a minute. */
+export function useDiskUsage(root: string | undefined) {
+  return useQuery({
+    queryKey: keys.diskUsage(root ?? ""),
+    queryFn: () => api.diskUsage(root ?? ""),
+    enabled: !!root,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+/** Each repo's `clove du`, measured in parallel, sharing the cache with the repo's Disk tab. */
+export function useDiskUsages(roots: string[]) {
+  return useQueries({
+    queries: roots.map((root) => ({
+      queryKey: keys.diskUsage(root),
+      queryFn: () => api.diskUsage(root),
+      staleTime: 30_000,
+      refetchInterval: 60_000,
+    })),
+  });
+}
+
+/** Every repo's disk usage, and the disk they are on (`clove du --all-repos`). */
+export function useDiskUsageAll(enabled = true) {
+  return useQuery({
+    queryKey: keys.diskUsageAll,
+    queryFn: () => api.diskUsageAll(),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+/** What a clone, `golden` or `main` holds, by folder. Walks every file, so only on demand. */
+export function useDiskInside(root: string, what: string | null) {
+  return useQuery({
+    queryKey: keys.diskInside(root, what ?? ""),
+    queryFn: () => api.diskUsageInside(root, what ?? ""),
+    enabled: !!what,
+    staleTime: 5 * 60_000,
+  });
 }

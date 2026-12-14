@@ -35,7 +35,7 @@ State lives at `~/.clove/repos/<id>/clones/<name>/checkpoints/<id>/{meta.json, g
 - **Removing a parent.** `clove rm` on a clone with forks asks in a terminal (default: remove them too, deepest first); a script or `--json` must say `--with-forks` or `--keep-forks`. Kept forks become plain clones of the image.
 - **Fork names.** `<source branch>-<suffix>`, where the suffix is the fork's name minus the source clone's `<name>-` prefix (`feat-search-b` forked from `feat-search` on `feat/search` gets `feat/search-b`); a name without that prefix is used whole. A detached source gives `<name>`. Fork refuses an existing branch or clone name, and a source stopped mid-rebase or mid-merge. `fork_auto` (the app) picks `<clone>-a`, `-b`, ... free for both clone and branch.
 - **Disk.** OWN is what dropping a checkpoint frees. Right after a checkpoint, the clone's own OWN drops toward 0 too, because its blocks are now shared.
-- **Removal.** `clove rm` and `clove gc` delete a clone's checkpoints and refs with it.
+- **Removal.** `clove rm` moves a clone's checkpoints to the trash with it, by rename, and `clove restore` brings them back (under the new name with `--as`); the trash entry's size counts them. `rm --purge`, `clove trash empty`, expiry and low disk delete them with the entry, and `clove gc` with a broken clone.
 
 ## In the app
 

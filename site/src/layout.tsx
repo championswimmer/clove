@@ -1,7 +1,7 @@
 // What every page shares: the video's backdrop, the nav and the footer links.
 import type { ReactNode } from "react";
 import { REPO } from "./components";
-import { BookIcon, GithubIcon } from "./icons";
+import { BookIcon, ChartIcon, GithubIcon } from "./icons";
 import { Mark } from "./visuals";
 
 export function Backdrop() {
@@ -46,6 +46,14 @@ export function DocsLink() {
   );
 }
 
+export function BenchLink({ label = "benchmarks" }: { label?: string }) {
+  return (
+    <IconLink href="/benchmarks/" icon={<ChartIcon />}>
+      {label}
+    </IconLink>
+  );
+}
+
 export function GithubLink({ label = "github" }: { label?: string }) {
   return (
     <IconLink href={REPO} icon={<GithubIcon />}>
@@ -65,8 +73,9 @@ export function Nav({ wide = false }: { wide?: boolean }) {
           <a href="/" className="flex items-center gap-2.5 text-[1.6rem] text-ink no-underline">
             <Mark size={30} /> clove
           </a>
-          <div className="flex items-center gap-7 font-mono text-[0.8rem]">
+          <div className="flex items-center gap-5 font-mono text-[0.8rem] sm:gap-7">
             <DocsLink />
+            <BenchLink label="bench" />
             <GithubLink />
           </div>
         </nav>
@@ -88,6 +97,7 @@ function CornerNav() {
       </a>
       <div className="capsule flex items-center gap-4 font-mono text-[0.72rem]">
         <DocsLink />
+        <BenchLink label="bench" />
         <GithubLink />
       </div>
     </nav>
@@ -99,6 +109,7 @@ export function FooterLinks() {
     <div className="flex flex-wrap justify-center gap-8 font-mono text-[0.8rem]">
       <GithubLink label="github.com/pierre-borckmans/clove" />
       <DocsLink />
+      <BenchLink />
       <span className="text-dim">MIT</span>
     </div>
   );

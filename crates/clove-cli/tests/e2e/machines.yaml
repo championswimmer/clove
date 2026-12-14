@@ -1,0 +1,31 @@
+about: machines over ssh (a fake ssh that runs the command here), clove on, clove serve
+fixture: basic
+bin:
+  ssh: |
+    #!/bin/sh
+    # Drops ssh's options and destination, then runs the remote command here.
+    while [ "$1" != "--" ]; do shift; done
+    shift
+    exec sh -c "$*"
+steps:
+  - run: clove machines --json
+    expect: { json: [] }
+  # The login shell's PATH may find another clove (path_helper, brew): name this one.
+  - run: clove machines add lab localhost --icon server --color teal --clove "$(command -v clove)" --json
+    expect: { json: { name: lab, ssh: localhost, icon: server, color: teal, clove: "~clove" } }
+  - run: clove machines rename lab self --json
+    expect: { json: { name: self } }
+  - run: clove machines
+    expect: { stdout: [self, localhost] }
+  - run: clove machines check self --json
+    expect: { json: { hello: { protocol: 1, version: "*" }, repos: "*" } }
+  - name: clove on runs the command there, with --json passed on
+    run: clove on self machines --json
+    expect: { json: [{ name: self }] }
+  - name: serve answers each request, then exits when stdin closes
+    run: printf '{"id":1,"cmd":"repo_list"}\n{"id":2,"cmd":"nope"}\n' | clove serve --stdio
+    expect: { stdout: ['"hello"', '"id":1,"ok"', "doesn't know the command nope"] }
+  - run: clove machines remove self --json
+    expect: { json: { removed: self } }
+  - run: clove machines check self
+    expect: { exit: 1, stderr: ["no machine named self"] }

@@ -22,7 +22,14 @@ pub fn list(ctx: &Ctx, a: &ListArgs) -> Result<()> {
         print_worktrees(&others, status, false);
         return Ok(());
     }
-    let clones = c.list(status)?;
+    let mut clones = c.list(status)?;
+    if let Some(g) = &a.group {
+        let g = g.trim();
+        if !clones.iter().any(|c| c.group.as_deref() == Some(g)) {
+            anyhow::bail!("no group named `{g}`");
+        }
+        clones.retain(|c| c.group.as_deref() == Some(g));
+    }
     maybe_background_pr_check(&c);
     if ctx.json {
         return output::emit(&clones);
@@ -54,12 +61,42 @@ pub fn list(ctx: &Ctx, a: &ListArgs) -> Result<()> {
     let now = clove_core::util::now_unix();
     let cwd = std::env::current_dir().unwrap_or_default();
     // Forks under their parent, as a tree; with no forks (or --flat), the plain list.
-    let order = if a.flat {
-        clones.iter().map(|c| (c, String::new())).collect()
-    } else {
-        fork_tree(&clones)
+    let tree = |part: &[CloneInfo]| -> Vec<(CloneInfo, String)> {
+        if a.flat {
+            part.iter().map(|c| (c.clone(), String::new())).collect()
+        } else {
+            fork_tree(part).into_iter().map(|(c, s)| (c.clone(), s)).collect()
+        }
     };
-    for (i, stem) in order {
+    // With groups, a section each (ungrouped last); forks stay in their own group.
+    let sections = sections(&clones);
+    let colors: std::collections::BTreeMap<String, String> = c
+        .clone_groups()
+        .map(|g| g.groups.into_iter().map(|g| (g.name, g.color)).collect())
+        .unwrap_or_default();
+    let grouped = sections.iter().any(|(g, _)| g.is_some());
+    let mut order: Vec<(Option<String>, CloneInfo, String)> = vec![];
+    for (g, part) in &sections {
+        for (i, stem) in tree(part) {
+            order.push((g.clone(), i, stem));
+        }
+    }
+    let mut last: Option<Option<String>> = None;
+    for (g, i, stem) in &order {
+        let (i, stem) = (i, stem.clone());
+        if grouped && last.as_ref() != Some(g) {
+            let n = sections.iter().find(|(s, _)| s == g).map_or(0, |s| s.1.len());
+            t.section(match g {
+                Some(g) => format!(
+                    "{} {} {}",
+                    paint(group_style(colors.get(g).map_or("bottle", String::as_str)), "■"),
+                    paint(BOLD, g),
+                    paint(DIM, n.to_string())
+                ),
+                None => format!("{} {}", paint(DIM, "□ no group"), paint(DIM, n.to_string())),
+            });
+            last = Some(g.clone());
+        }
         let here = cwd.starts_with(i.path.parent().unwrap_or(&i.path));
         let dot = if !i.mounted {
             styled(DIM, "○")
@@ -144,6 +181,21 @@ fn pr_cell(pr: Option<&clove_core::Pr>) -> (String, usize) {
         }
         None => styled(DIM, "-"),
     }
+}
+
+/// Clones split by group, groups by name, ungrouped last; one section of all
+/// of them when none has a group.
+fn sections(clones: &[CloneInfo]) -> Vec<(Option<String>, Vec<CloneInfo>)> {
+    let mut by: std::collections::BTreeMap<Option<String>, Vec<CloneInfo>> = Default::default();
+    for c in clones {
+        by.entry(c.group.clone()).or_default().push(c.clone());
+    }
+    let ungrouped = by.remove(&None);
+    let mut out: Vec<_> = by.into_iter().collect();
+    if let Some(u) = ungrouped {
+        out.push((None, u));
+    }
+    out
 }
 
 /// Clones in tree order, each with the connectors that draw it under its
@@ -257,6 +309,10 @@ mod tests {
             status_pending: false,
             forked_from: from.map(String::from),
             checkpoints: 0,
+            port_offset: None,
+            id: None,
+            group: None,
+            placed: false,
         }
     }
 

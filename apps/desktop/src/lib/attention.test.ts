@@ -21,9 +21,9 @@ describe("attention", () => {
     expect(attentionText(null)).toBeNull();
   });
 
-  it("leads the map's state line with a rose #N!", () => {
+  it("leads the map's state line with a rose PR number", () => {
     const c = { mounted: true, failed_steps: [], dirty: true, ahead: 2, behind: 0 } as unknown as CloneInfo;
-    expect(cloneState(c, pr({ attention: failing }))[0]).toEqual({ text: "#42!", tone: "rose" });
-    expect(cloneState(c, pr({})).at(-1)).toEqual({ text: "#42" });
+    expect(cloneState(c, pr({ attention: failing }))[0]).toEqual({ text: "42!", tone: "rose", pr: "open" });
+    expect(cloneState(c, pr({})).at(-1)).toEqual({ text: "42", pr: "open" });
   });
 });

@@ -1,0 +1,66 @@
+about: a slow refresh builds the next golden generation aside, so new clones the current one without waiting and gc leaves the build alone; a held repo lock makes new say who holds it, and gc's listing doesn't wait.
+fixture: slow_refresh
+steps:
+  - run: clove init --yes --json
+    expect: { json: { generation: 1 } }
+  - run: clove status --json
+    capture: { state: state }
+
+  - name: lock.txt changes on the base, so the refresh reruns the 20s step
+    sh: echo v2 > lock.txt && git commit -qam v2 && git push -q origin main
+    in: ${seed}
+  - spawn: clove refresh
+    as: refresh
+  - run: clove status --json
+    retry: 30
+    expect: { json: { freshness: { refreshing: "*" } } }
+
+  - name: new doesn't wait for the refresh, and clones the current generation
+    sh: |
+      start=$(date +%s)
+      clove new during --json > ${tmp}/during.json || exit 1
+      took=$(( $(date +%s) - start ))
+      echo "new took $took s"
+      [ "$took" -lt 10 ]
+  - run: cat ${tmp}/during.json
+    expect: { json: { name: during, golden_generation: 1 } }
+    capture: { during: path }
+  - name: gc doesn't offer to remove the generation being built
+    run: clove gc --json
+    expect: { json: { actions: [] } }
+
+  - name: the refresh swaps in generation 2
+    run: clove status --json
+    retry: 120
+    expect: { json: { golden: { generation: 2 }, freshness: { refreshing: null } } }
+  - run: clove new after --json
+    expect: { json: { golden_generation: 2 } }
+    capture: { after: path }
+  - run: cat out/deps
+    in: ${after}
+    expect: { stdout: [v2] }
+  - name: the clone made during the refresh keeps the previous generation's files
+    run: cat out/deps
+    in: ${during}
+    expect: { stdout: [v1] }
+
+  - name: another process takes the repo lock for 8s
+    spawn: >-
+      perl -e 'use Fcntl ":flock"; open F, "+<", "${state}/lock" or die; flock F, LOCK_EX;
+      truncate F, 0; syswrite F, "$$ " . time . " fake holder\n"; sleep 8'
+    as: holder
+  - name: it holds the lock
+    sh: |
+      perl -e 'use Fcntl ":flock"; open F, ">>", "${state}/lock" or die; exit(flock(F, LOCK_EX | LOCK_NB) ? 1 : 0)'
+    retry: 10
+  - name: gc's listing doesn't wait for the lock
+    sh: |
+      start=$(date +%s)
+      clove gc --json || exit 1
+      [ $(( $(date +%s) - start )) -lt 4 ]
+    expect: { json: { applied: false } }
+  - name: new waits, and says on stderr who holds the lock
+    run: clove new waited --json
+    expect:
+      json: { name: waited, golden_generation: 2 }
+      stderr: ["waiting for the repo lock: `fake holder` (pid "]

@@ -14,6 +14,8 @@ use std::path::PathBuf;
 pub struct Finish {
     pub toasts: Vec<(ToastKind, String)>,
     pub effects: Vec<Effect>,
+    /// A toast offering to undo a removal: what it says and what it restores.
+    pub undo: Option<(String, Undo)>,
 }
 
 impl Finish {
@@ -178,6 +180,9 @@ impl App {
                 self.toast(k, t);
             }
         }
+        if let Some((text, undo)) = fin.undo {
+            self.toast_undo(text, undo);
+        }
         if self.repo().is_some_and(|r| r.root == repo) && !task.global() {
             fin.effects.push(Effect::Load);
         }
@@ -198,6 +203,7 @@ impl App {
         let first = e.message.lines().next().unwrap_or("failed").to_string();
         match task {
             Task::Gc { .. } => self.cleanup_failed(&first),
+            Task::DeinitPlan => self.deinit_plan_failed(&first),
             Task::Doctor => self.doctor_failed(&first),
             _ => {}
         }
@@ -216,6 +222,7 @@ impl App {
             Outcome::Removed => self.removed(id, fin),
             Outcome::RemovedWhenFree(users) => self.removed_when_free(id, users, fin),
             Outcome::Renamed(d) => self.renamed(*d, fin),
+            Outcome::Closed(d) => self.closed(*d, fin),
             Outcome::Stopped(st) => self.stopped(st, fin),
             Outcome::Checkpointed(cp) => checkpointed(cp, fin),
             Outcome::Rewound(rw) => crate::modals::rewind::rewound(rw, fin),
@@ -235,6 +242,10 @@ impl App {
                 skipped_foreign,
             } => self.agents_done(state, install, opencode_skipped, skipped_foreign, fin),
             Outcome::Upgraded(u) => self.upgraded(u, fin),
+            Outcome::Restored(d) => crate::modals::trash::restored(*d, fin),
+            Outcome::Purged(items) => crate::modals::trash::purged(items, fin),
+            Outcome::DeinitPlan(p) => self.deinit_planned(*p),
+            Outcome::Deinited(d) => self.deinited(d, fin),
         }
     }
 
@@ -250,6 +261,12 @@ impl App {
             fin.toast(
                 ToastKind::Warn,
                 "warm steps modified tracked files; clones will start dirty",
+            );
+        }
+        if !m.failed_steps.is_empty() {
+            fin.toast(
+                ToastKind::Warn,
+                format!("built without {}: their warm failed", m.failed_steps.join(", ")),
             );
         }
         s
@@ -351,16 +368,21 @@ fn job_title(t: &Task) -> String {
         Task::Refresh => "refresh".into(),
         Task::New(_) => "new".into(),
         Task::Remove { name, .. } | Task::RemoveTree { name, .. } => format!("remove {name}"),
+        Task::ForceRemove { name } => format!("force remove {name}"),
         Task::Checkpoint { name } => format!("checkpoint {name}"),
         Task::Rewind { name, .. } => format!("rewind {name}"),
         Task::Fork { from, .. } => format!("fork {from}"),
         Task::Rename { name, .. } => format!("rename {name}"),
+        Task::Close { name, .. } => format!("close {name}"),
         Task::StopProcs { name, .. } => format!("stop processes in {name}"),
         Task::RemoveWorktree { name, .. } => format!("remove worktree {name}"),
         Task::Adopt { name, .. } => format!("adopt {name}"),
         Task::Mount { name } => format!("mount {name}"),
         Task::Unmount { name } => format!("unmount {name}"),
         Task::Gc { .. } => "gc".into(),
+        Task::DeinitPlan | Task::Deinit { .. } => "deinit".into(),
+        Task::Restore { query } => format!("restore {query}"),
+        Task::PurgeTrash { .. } => "trash".into(),
         Task::Doctor => "doctor".into(),
         Task::Service { .. } => "service".into(),
         Task::Agents { .. } => "agents".into(),

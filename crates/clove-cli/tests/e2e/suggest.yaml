@@ -1,0 +1,65 @@
+about: suggest turns a command agents ran by hand in two clones into an [[add_step]]; one clone isn't enough; --apply writes it to the personal config, after which it counts as covered.
+fixture: basic
+env:
+  CLOVE_SESSIONS_DAYS: "3650"
+steps:
+  - run: clove init --yes --json
+  - run: clove new a --json
+    capture: { a: path }
+  - run: clove new b --json
+    capture: { b: path }
+  - run: printf %s "${a}" | tr -c 'A-Za-z0-9' '-'
+    capture: { ka: $stdout }
+  - run: printf %s "${b}" | tr -c 'A-Za-z0-9' '-'
+    capture: { kb: $stdout }
+
+  - write:
+      path: ${home}/.claude/projects/${ka}/aaaaaaaa-1111-2222-3333-444444444444.jsonl
+      content: |
+        {"type":"user","cwd":"${a}","timestamp":"2026-11-01T09:00:00Z","sessionId":"aaaaaaaa-1111-2222-3333-444444444444","message":{"role":"user","content":"fix the build"}}
+        {"type":"assistant","cwd":"${a}","timestamp":"2026-11-01T09:01:00Z","sessionId":"aaaaaaaa-1111-2222-3333-444444444444","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make gen"}},{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"uv sync"}}]}}
+        {"type":"user","cwd":"${a}","timestamp":"2026-11-01T09:02:00Z","sessionId":"aaaaaaaa-1111-2222-3333-444444444444","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"generated"},{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}
+  - name: no suggestion from one clone
+    run: clove suggest --json
+    expect: { json: { sessions: 1, clones: 1, suggestions: [] } }
+
+  - write:
+      path: ${home}/.claude/projects/${kb}/bbbbbbbb-1111-2222-3333-444444444444.jsonl
+      content: |
+        {"type":"user","cwd":"${b}","timestamp":"2026-11-02T09:00:00Z","sessionId":"bbbbbbbb-1111-2222-3333-444444444444","message":{"role":"user","content":"add a test"}}
+        {"type":"assistant","cwd":"${b}","timestamp":"2026-11-02T09:01:00Z","sessionId":"bbbbbbbb-1111-2222-3333-444444444444","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make test"}}]}}
+        {"type":"user","cwd":"${b}","timestamp":"2026-11-02T09:02:00Z","sessionId":"bbbbbbbb-1111-2222-3333-444444444444","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"Exit code 2\nError: Cannot find module './gen/api'","is_error":true}]}}
+        {"type":"assistant","cwd":"${b}","timestamp":"2026-11-02T09:03:00Z","sessionId":"bbbbbbbb-1111-2222-3333-444444444444","message":{"role":"assistant","content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"make gen && make test"}}]}}
+        {"type":"user","cwd":"${b}","timestamp":"2026-11-02T09:04:00Z","sessionId":"bbbbbbbb-1111-2222-3333-444444444444","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}
+  - run: clove suggest --json
+    expect:
+      json:
+        sessions: 2
+        clones: 2
+        suggestions:
+          - name: make-gen
+            kind: codegen
+            confidence: high
+            scope: team
+            step: { warm: make gen, setup: make gen }
+            toml: "~[[add_step]]"
+            evidence: { clones: [a, b], fixes: 1, confirmed: 1, errors: [{ text: "Error: Cannot find module './gen/api'" }] }
+      not_json: { suggestions: [{ name: uv-sync }] }
+  - run: clove suggest
+    expect: { stderr: [make-gen, "Cannot find module", "[[add_step]]"] }
+  - name: outside the repo, by name
+    in: ${tmp}
+    run: clove suggest --repo app --json
+    expect: { json: { suggestions: [{ name: make-gen }] } }
+  - run: clove suggest --repo nope --json
+    expect: { exit: 1, json: { error: "~no repo named nope" } }
+
+  - name: --apply needs --yes without a terminal
+    run: clove suggest --apply make-gen
+    expect: { exit: 1, stderr: [--yes] }
+  - run: clove suggest --apply make-gen --yes --json
+    expect: { json: { applied: make-gen, path: "~repos/app.toml" } }
+  - run: clove suggest --json
+    expect: { json: { suggestions: [], covered: [{ step: make-gen, command: make gen, clones: 2 }] } }
+  - run: clove suggest --apply nope --yes --json
+    expect: { exit: 1, json: { error: "~no suggestion named nope" } }

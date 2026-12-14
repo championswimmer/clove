@@ -7,11 +7,10 @@ use crate::history::By;
 use crate::repo::{CloneInfo, Clove, read_json, write_json};
 use crate::util::now_unix;
 use crate::worktrees::OtherWorktree;
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -77,6 +76,9 @@ pub const PR_UI_SECS: u64 = 300;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PrWatch {
     pub ticked_at: u64,
+    /// `prune.auto` at that tick: merged clones go on their own.
+    #[serde(default)]
+    pub auto_prune: bool,
 }
 
 impl PrWatch {
@@ -108,6 +110,9 @@ pub struct Checks {
 /// runs, merged clones and merged plain worktrees.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Cleanup {
+    /// When GitHub was asked (unix seconds); None when this is the last check
+    /// replayed from the cache, without a fresh one.
+    pub checked_at: Option<u64>,
     pub leftovers: Vec<String>,
     pub checks: Vec<MergeCheck>,
     pub worktrees: Vec<WorktreeCheck>,
@@ -117,16 +122,81 @@ pub struct Cleanup {
     pub removed_worktrees: Vec<PathBuf>,
     /// Merged ones that could not be removed, with why.
     pub kept: Vec<String>,
+    /// Clones something holds: marked to go once free, or kept by this
+    /// cleanup because their volume was busy. Each one at most once.
+    pub busy: Vec<BusyClone>,
 }
+
+/// A clone cleanup can't remove while something uses it.
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct BusyClone {
+    pub clone: String,
+    pub holders: Vec<crate::Holder>,
+    /// [`crate::busy_reason`] of the holders.
+    pub reason: String,
+    /// Marked to go on its own once nothing uses it.
+    pub pending: bool,
+}
+
+/// How far a PR check is, for a UI to show while it waits.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum CheckProgress {
+    /// One request to GitHub for this many branches is on its way.
+    GitHub { branches: usize },
+    /// GitHub answered; `total` merged clones and worktrees get a look for
+    /// uncommitted changes and commits after their PR.
+    Local { done: usize, total: usize },
+}
+
+impl CheckProgress {
+    /// One line for a terminal: "asking GitHub about 13 branches".
+    pub fn describe(&self) -> String {
+        let s = |n: usize| if n == 1 { "" } else { "s" };
+        match *self {
+            Self::GitHub { branches } => format!(
+                "asking GitHub about {branches} branch{}",
+                if branches == 1 { "" } else { "es" }
+            ),
+            Self::Local { done, total } => format!(
+                "checking {total} merged clone{} for changes, {done} of {total}",
+                s(total)
+            ),
+        }
+    }
+}
+
+/// A progress callback that ignores everything.
+pub fn no_progress(_: CheckProgress) {}
 
 impl Clove {
     /// Finds leftovers and merged clones and worktrees. `apply` removes the
     /// leftovers and every `Prune` one, with its branch; a failure becomes a
     /// warning and a `kept` line. Shared by the TUI and the app.
     pub fn cleanup(&self, apply: bool, r: &dyn crate::events::Reporter) -> Result<Cleanup> {
-        let leftovers = self.gc(apply)?;
-        let checks = self.all_merge_checks(true)?;
+        self.cleanup_with(apply, r, &no_progress)
+    }
+
+    /// [`Clove::cleanup`], telling `progress` how the PR check goes. A
+    /// listing scans for leftovers while GitHub answers.
+    pub fn cleanup_with(
+        &self,
+        apply: bool,
+        r: &dyn crate::events::Reporter,
+        progress: &(dyn Fn(CheckProgress) + Sync),
+    ) -> Result<Cleanup> {
+        let (leftovers, checks) = if apply {
+            (self.gc(true)?, self.all_merge_checks_with(true, progress)?)
+        } else {
+            std::thread::scope(|s| {
+                let gc = s.spawn(|| self.gc(false));
+                let checks = self.all_merge_checks_with(true, progress);
+                let gc = gc.join().map_err(|_| anyhow::anyhow!("leftover scan panicked"))?;
+                anyhow::Ok((gc?, checks?))
+            })?
+        };
         let mut out = Cleanup {
+            checked_at: Some(now_unix()),
             leftovers,
             checks: checks.clones,
             worktrees: checks.worktrees,
@@ -134,6 +204,7 @@ impl Clove {
             ..Default::default()
         };
         if !apply {
+            self.add_pending(&mut out);
             return Ok(out);
         }
         for m in out.checks.iter().filter(|m| m.verdict == Verdict::Prune) {
@@ -141,7 +212,19 @@ impl Clove {
             match self.remove(&m.clone, &opts, r) {
                 Ok(()) => out.removed.push(m.clone.clone()),
                 Err(e) => {
-                    let msg = format!("kept {}: {e:#}", m.clone);
+                    let why = match crate::Refusal::of(&e) {
+                        Some(busy @ crate::Refusal::Busy { holders, .. }) => {
+                            out.busy.push(BusyClone {
+                                clone: m.clone.clone(),
+                                holders: holders.clone(),
+                                reason: busy.reason(),
+                                pending: false,
+                            });
+                            busy.reason()
+                        }
+                        _ => crate::user_message(&e),
+                    };
+                    let msg = format!("kept {}: {why}", m.clone);
                     r.event(crate::events::Event::Warn { message: msg.clone() });
                     out.kept.push(msg);
                 }
@@ -150,7 +233,30 @@ impl Clove {
         let (removed, kept) = self.remove_merged_worktrees(&out.worktrees, r);
         out.removed_worktrees = removed;
         out.kept.extend(kept);
+        self.add_pending(&mut out);
         Ok(out)
+    }
+
+    /// Clones marked to go once free become `busy` entries, with who holds
+    /// them, instead of leftover lines.
+    fn add_pending(&self, out: &mut Cleanup) {
+        let pending = self.pending_removals();
+        out.leftovers
+            .retain(|l| !pending.iter().any(|n| *l == crate::ops::pending_action(n)));
+        for n in pending {
+            match out.busy.iter_mut().find(|b| b.clone == n) {
+                Some(b) => b.pending = true,
+                None => {
+                    let holders = self.holders(&n);
+                    out.busy.push(BusyClone {
+                        reason: crate::busy_reason(&holders),
+                        clone: n,
+                        holders,
+                        pending: true,
+                    });
+                }
+            }
+        }
     }
 
     /// With `prune.auto` on: removes the clones a fresh check proves merged
@@ -224,6 +330,23 @@ impl Clove {
         read_json(&self.prune_cache_path()).ok().flatten()
     }
 
+    /// The last check as a cleanup listing, for a UI to show at once while a
+    /// fresh one runs: no leftovers, and only clones that still exist.
+    pub fn cleanup_cached(&self) -> Option<Cleanup> {
+        let c = self.prune_cache()?;
+        let names = self.clone_names().unwrap_or_default();
+        Some(Cleanup {
+            checked_at: Some(c.checked_at),
+            checks: c
+                .checks
+                .into_iter()
+                .filter(|m| names.contains(&m.clone))
+                .collect(),
+            worktrees: c.worktrees.into_iter().filter(|w| w.path.exists()).collect(),
+            ..Default::default()
+        })
+    }
+
     fn pr_watch_path(&self) -> std::path::PathBuf {
         self.state.join("pr-watch.json")
     }
@@ -257,8 +380,10 @@ impl Clove {
             &self.pr_watch_path(),
             &PrWatch {
                 ticked_at: now_unix(),
+                auto_prune: self.config.prune.auto,
             },
         );
+        self.expire_trash();
         if self.config.prune.auto {
             return self.auto_prune(r);
         }
@@ -278,19 +403,41 @@ impl Clove {
     /// [`Clove::merge_checks`] plus the repo's plain git worktrees, in the
     /// same GitHub request. Both land in the prune cache.
     pub fn all_merge_checks(&self, mount: bool) -> Result<Checks> {
-        self.merge_checks_with(mount, |asks| match github_repo(&self.root, &self.config.base) {
-            Some((owner, repo)) => match lookup_prs(&self.root, &owner, &repo, asks) {
-                Ok(p) => (p, None),
-                Err(e) => (
+        self.all_merge_checks_with(mount, &no_progress)
+    }
+
+    /// [`Clove::all_merge_checks`], telling `progress` how it goes.
+    pub fn all_merge_checks_with(
+        &self,
+        mount: bool,
+        progress: &(dyn Fn(CheckProgress) + Sync),
+    ) -> Result<Checks> {
+        let checks = self.checks_core(mount, progress, |asks| self.ask_forge(asks))?;
+        self.save_checks(&checks);
+        Ok(checks)
+    }
+
+    /// PRs for (key, branch) pairs from the forge, or a warning saying why not.
+    fn ask_forge(&self, asks: &[(String, String)]) -> (BTreeMap<String, Pr>, Option<String>) {
+        let forge = match crate::forge::detect(&self.root, &self.config.base) {
+            Ok(f) => f,
+            Err(why) => {
+                return (
                     BTreeMap::new(),
-                    Some(format!("GitHub lookup failed, so only local proofs count: {e:#}")),
-                ),
-            },
-            None => (
+                    Some(format!("{why}: squash-merged PRs can't be detected")),
+                );
+            }
+        };
+        match forge.lookup_prs(asks) {
+            Ok(p) => (p, None),
+            Err(e) => (
                 BTreeMap::new(),
-                Some("no GitHub remote (or no `gh`): squash-merged PRs can't be detected".into()),
+                Some(format!(
+                    "{} lookup failed, so only local proofs count: {e:#}",
+                    forge.name()
+                )),
             ),
-        })
+        }
     }
 
     /// [`Clove::all_merge_checks`] with the PR lookup given: (clone name or
@@ -300,21 +447,38 @@ impl Clove {
         mount: bool,
         lookup: impl FnOnce(&[(String, String)]) -> (BTreeMap<String, Pr>, Option<String>),
     ) -> Result<Checks> {
-        let mut infos = vec![];
-        for name in self.clone_names()? {
-            // Without `mount`, status waits until a PR says it matters.
-            if !mount {
-                infos.push(self.info(&name, false)?);
-                continue;
-            }
-            let was_mounted = self.info(&name, false).is_ok_and(|i| i.mounted);
-            let _ = self.mount(&name);
-            infos.push(self.info_live(&name)?);
-            if !was_mounted {
-                let _ = self.unmount(&name, false);
-            }
-        }
-        let mut others = self.other_worktrees(false).unwrap_or_default();
+        let checks = self.checks_core(mount, &no_progress, lookup)?;
+        self.save_checks(&checks);
+        Ok(checks)
+    }
+
+    fn save_checks(&self, c: &Checks) {
+        let _ = write_json(
+            &self.prune_cache_path(),
+            &PruneCache {
+                checked_at: now_unix(),
+                checks: c.clones.clone(),
+                worktrees: c.worktrees.clone(),
+            },
+        );
+    }
+
+    /// The check itself, without saving it. Branches come from git's files
+    /// (no status, no sizes), GitHub is asked once, and only what a PR (or a
+    /// detached head) could let go gets a closer look: mounted if `mount`
+    /// asks, checked for changes, measured. Those run a few at a time.
+    pub(crate) fn checks_core(
+        &self,
+        mount: bool,
+        progress: &(dyn Fn(CheckProgress) + Sync),
+        lookup: impl FnOnce(&[(String, String)]) -> (BTreeMap<String, Pr>, Option<String>),
+    ) -> Result<Checks> {
+        let infos = self
+            .clone_names()?
+            .iter()
+            .map(|n| self.info_bare(n))
+            .collect::<Result<Vec<_>>>()?;
+        let others = self.other_worktrees(false).unwrap_or_default();
         let base_short = self
             .config
             .base
@@ -329,6 +493,9 @@ impl Clove {
             let b = w.branch.clone().filter(|b| b != base_short)?;
             Some((wt_key(&w.path), b))
         }));
+        if !asks.is_empty() {
+            progress(CheckProgress::GitHub { branches: asks.len() });
+        }
         let (prs, warning) = lookup(&asks);
         // Uncommitted changes only matter where a PR (or a detached head
         // already in the base) would let it go: ask git there only.
@@ -336,41 +503,59 @@ impl Clove {
             Some(p) => p.state == PrState::Merged,
             None => branch.is_none(),
         };
-        for i in infos.iter_mut() {
-            if i.mounted
-                && i.dirty.is_none()
-                && candidate(&i.name, &i.branch)
-                && let Ok(full) = self.info_live(&i.name)
-            {
-                *i = full;
+        let total = infos.iter().filter(|i| candidate(&i.name, &i.branch)).count()
+            + others
+                .iter()
+                .filter(|w| candidate(&wt_key(&w.path), &w.branch))
+                .count();
+        progress(CheckProgress::Local { done: 0, total });
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        let tick = || {
+            let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            progress(CheckProgress::Local { done, total });
+        };
+        let checks = crate::util::par_map(&infos, LOCAL_CHECKS, |i| {
+            let pr = prs.get(&i.name).cloned();
+            if !candidate(&i.name, &i.branch) {
+                return self.classify(i, pr);
             }
-        }
-        for w in others.iter_mut() {
-            if candidate(&wt_key(&w.path), &w.branch) {
-                self.fill_status(w);
+            let i = self.closer_look(i, mount);
+            let m = self.classify(&i, pr);
+            tick();
+            m
+        });
+        let worktrees = crate::util::par_map(&others, LOCAL_CHECKS, |w| {
+            let key = wt_key(&w.path);
+            let pr = prs.get(&key).cloned();
+            if !candidate(&key, &w.branch) {
+                return self.classify_worktree(w, pr);
             }
-        }
-        let checks: Vec<MergeCheck> = infos
-            .iter()
-            .map(|i| self.classify(i, prs.get(&i.name).cloned()))
-            .collect();
-        let worktrees: Vec<WorktreeCheck> = others
-            .iter()
-            .map(|w| self.classify_worktree(w, prs.get(&wt_key(&w.path)).cloned()))
-            .collect();
-        let _ = write_json(
-            &self.prune_cache_path(),
-            &PruneCache {
-                checked_at: now_unix(),
-                checks: checks.clone(),
-                worktrees: worktrees.clone(),
-            },
-        );
+            let mut w = w.clone();
+            self.fill_status(&mut w);
+            let m = self.classify_worktree(&w, pr);
+            tick();
+            m
+        });
         Ok(Checks {
             clones: checks,
             worktrees,
             warning,
         })
+    }
+
+    /// A clone a PR may let go: its status and size. With `mount`, an
+    /// unmounted one is mounted for a moment; without, it stays unknown.
+    fn closer_look(&self, i: &CloneInfo, mount: bool) -> CloneInfo {
+        if i.mounted {
+            return self.info_live(&i.name).unwrap_or_else(|_| i.clone());
+        }
+        if !mount {
+            return self.info(&i.name, false).unwrap_or_else(|_| i.clone());
+        }
+        let _ = self.mount(&i.name);
+        let out = self.info_live(&i.name).unwrap_or_else(|_| i.clone());
+        let _ = self.unmount(&i.name, false);
+        out
     }
 
     /// Plain worktrees only go on a merged PR's proof: no PR (a detached
@@ -472,6 +657,10 @@ impl Clove {
     }
 }
 
+/// Clones looked at side by side once GitHub has answered: enough to hide
+/// git's latency, few enough not to fight over the disk.
+const LOCAL_CHECKS: usize = 4;
+
 /// Auto-prune leaves a clone alone until git has been quiet in it this long.
 pub const AUTO_IDLE_SECS: u64 = 3600;
 
@@ -484,6 +673,9 @@ pub fn prune_options(by: By, reason: &str) -> crate::ops::RemoveOptions {
         unlock: false,
         by,
         reason: Some(reason.to_string()),
+        teardown: Default::default(),
+        purge: false,
+        force_unmount: false,
     }
 }
 
@@ -504,7 +696,7 @@ fn pr_word(p: &Pr) -> String {
 /// Whether merged PR `p` covers `head`: Ok with the proof, or Err saying
 /// what came after it.
 fn merged_proof(root: &Path, base: &str, head: &str, p: &Pr) -> Result<String, String> {
-    ensure_object(root, &p.head_oid, p.number);
+    ensure_object(root, base, &p.head_oid, p.number);
     let in_base = git::ok(root, &["merge-base", "--is-ancestor", head, base]);
     if p.head_oid.starts_with(head) || head.starts_with(&p.head_oid) {
         Ok(format!("PR #{} merged", p.number))
@@ -530,126 +722,20 @@ fn merge_is_noop(root: &Path, base: &str, head: &str) -> bool {
 }
 
 /// The PR head may never have been fetched (someone else pushed it, or the
-/// branch was deleted). GitHub keeps it as refs/pull/N/head.
-fn ensure_object(root: &Path, oid: &str, number: u32) {
+/// branch was deleted). The forge keeps it under its PR ref.
+fn ensure_object(root: &Path, base: &str, oid: &str, number: u32) {
     if git::ok(root, &["cat-file", "-e", &format!("{oid}^{{commit}}")]) {
         return;
     }
     let _ = git::run_ok(
         root,
-        &["fetch", "--quiet", "origin", &format!("refs/pull/{number}/head")],
+        &[
+            "fetch",
+            "--quiet",
+            "origin",
+            &crate::forge::pr_ref(root, base, number),
+        ],
     );
-}
-
-/// (owner, repo) of the base's remote when it is on GitHub and `gh` exists.
-fn github_repo(root: &Path, base: &str) -> Option<(String, String)> {
-    let remote = git::split_remote_ref(root, base)
-        .map(|(r, _)| r)
-        .unwrap_or_else(|| "origin".into());
-    let url = git::out(root, &["remote", "get-url", &remote]).ok()?;
-    let path = url
-        .trim()
-        .strip_prefix("git@github.com:")
-        .or_else(|| url.trim().strip_prefix("https://github.com/"))
-        .or_else(|| url.trim().strip_prefix("ssh://git@github.com/"))?;
-    let (owner, repo) = path
-        .trim_end_matches('/')
-        .trim_end_matches(".git")
-        .split_once('/')?;
-    which("gh").then(|| (owner.to_string(), repo.to_string()))
-}
-
-fn which(bin: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
-}
-
-/// One GraphQL request for every (id, branch): PRs whose head is the branch
-/// (newest first, same repo only), or the PR itself for `pr/N` branches,
-/// with what PR attention needs (checks, review, mergeability).
-fn lookup_prs(
-    root: &Path,
-    owner: &str,
-    repo: &str,
-    asks: &[(String, String)],
-) -> Result<BTreeMap<String, Pr>> {
-    let fields = format!(
-        "number state headRefOid title url isCrossRepository {}",
-        crate::attention::GRAPHQL_FIELDS
-    );
-    let mut parts = vec![];
-    let mut keys = BTreeMap::new();
-    for (n, (id, b)) in asks.iter().enumerate() {
-        let key = format!("c{n}");
-        let pr_number = b.strip_prefix("pr/").and_then(|s| s.parse::<u32>().ok());
-        parts.push(match pr_number {
-            Some(num) => format!("{key}: pullRequest(number: {num}) {{ {fields} }}"),
-            None => format!(
-                "{key}: pullRequests(headRefName: {}, first: 5, orderBy: {{field: CREATED_AT, direction: DESC}}) {{ nodes {{ {fields} }} }}",
-                serde_json::to_string(b)?
-            ),
-        });
-        keys.insert(key, id.clone());
-    }
-    if parts.is_empty() {
-        return Ok(BTreeMap::new());
-    }
-    let query = format!(
-        "query {{ repository(owner: {}, name: {}) {{ {} }} }}",
-        serde_json::to_string(owner)?,
-        serde_json::to_string(repo)?,
-        parts.join(" ")
-    );
-    let mut last = None;
-    for attempt in 0..3 {
-        if attempt > 0 {
-            std::thread::sleep(std::time::Duration::from_millis(500 << attempt));
-        }
-        let out = Command::new("gh")
-            .current_dir(root)
-            .args(["api", "graphql", "-f", &format!("query={query}")])
-            .output()
-            .context("running gh")?;
-        if out.status.success() {
-            let v: serde_json::Value = serde_json::from_slice(&out.stdout)?;
-            return Ok(parse_prs(&v, &keys));
-        }
-        last = Some(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    bail!("{}", last.unwrap_or_default())
-}
-
-fn parse_prs(v: &serde_json::Value, keys: &BTreeMap<String, String>) -> BTreeMap<String, Pr> {
-    let mut out = BTreeMap::new();
-    let repo = &v["data"]["repository"];
-    for (key, clone) in keys {
-        let node = &repo[key];
-        // pullRequest(number) is one object, asked for explicitly (forks count);
-        // pullRequests by branch name is a newest-first list where a fork's
-        // branch of the same name is someone else's work.
-        let candidates: Vec<&serde_json::Value> = match node["nodes"].as_array() {
-            Some(list) => list.iter().filter(|n| n["isCrossRepository"] != true).collect(),
-            None if node.is_object() => vec![node],
-            None => vec![],
-        };
-        let pr = candidates.into_iter().find_map(|n| {
-            Some(Pr {
-                number: n["number"].as_u64()? as u32,
-                state: match n["state"].as_str()? {
-                    "MERGED" => PrState::Merged,
-                    "OPEN" => PrState::Open,
-                    _ => PrState::Closed,
-                },
-                head_oid: n["headRefOid"].as_str()?.to_string(),
-                title: n["title"].as_str().unwrap_or_default().to_string(),
-                url: n["url"].as_str().unwrap_or_default().to_string(),
-                attention: crate::attention::from_graphql(n),
-            })
-        });
-        if let Some(pr) = pr {
-            out.insert(clone.clone(), pr);
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -657,23 +743,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_both_query_shapes_and_skips_forks() {
-        let v = serde_json::json!({"data": {"repository": {
-            "c0": {"nodes": [
-                {"number": 9, "state": "OPEN", "headRefOid": "f", "title": "fork", "url": "", "isCrossRepository": true},
-                {"number": 7, "state": "MERGED", "headRefOid": "abc", "title": "t", "url": "u", "isCrossRepository": false}
-            ]},
-            "c1": {"number": 12, "state": "CLOSED", "headRefOid": "def", "title": "x", "url": "", "isCrossRepository": false},
-            "c2": {"nodes": []}
-        }}});
-        let keys: BTreeMap<_, _> = [("c0", "a"), ("c1", "b"), ("c2", "c")]
-            .into_iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
-        let prs = parse_prs(&v, &keys);
-        assert_eq!(prs["a"].number, 7);
-        assert_eq!(prs["a"].state, PrState::Merged);
-        assert_eq!(prs["b"].state, PrState::Closed);
-        assert!(!prs.contains_key("c"));
+    fn progress_reads_as_a_line() {
+        assert_eq!(
+            CheckProgress::GitHub { branches: 1 }.describe(),
+            "asking GitHub about 1 branch"
+        );
+        assert_eq!(
+            CheckProgress::Local { done: 5, total: 9 }.describe(),
+            "checking 9 merged clones for changes, 5 of 9"
+        );
     }
 }

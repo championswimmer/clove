@@ -9,12 +9,14 @@ import {
 import { AppShell } from "@/components/app-shell";
 import { Crash } from "@/components/crash";
 import { CleanupPage } from "@/routes/cleanup";
+import { DiskPage } from "@/routes/disk";
 import { DoctorPage } from "@/routes/doctor";
 import { HistoryPage } from "@/routes/history";
 import { HomePage } from "@/routes/home";
 import { PopoverPage } from "@/routes/popover";
-import { RepoPage } from "@/routes/repo";
+import { RepoPage, type RepoView } from "@/routes/repo";
 import { SettingsPage } from "@/routes/settings";
+import { TrashPage } from "@/routes/trash";
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -23,7 +25,16 @@ const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: "shell", c
 const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     createRoute({ getParentRoute: () => shellRoute, path: "/", component: HomePage }),
-    createRoute({ getParentRoute: () => shellRoute, path: "/repo/$repoId", component: RepoPage }),
+    createRoute({
+      getParentRoute: () => shellRoute,
+      path: "/repo/$repoId",
+      component: RepoPage,
+      validateSearch: (s: Record<string, unknown>): { view?: RepoView; groups?: string } => ({
+        ...(s.view === "list" || s.view === "map" || s.view === "disk" ? { view: s.view } : {}),
+        // A link can open the repo filtered: `groups=billing,~` (`~`: the ungrouped).
+        ...(typeof s.groups === "string" && s.groups ? { groups: s.groups } : {}),
+      }),
+    }),
     createRoute({
       getParentRoute: () => shellRoute,
       path: "/repo/$repoId/diff/$clone",
@@ -40,6 +51,8 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => shellRoute, path: "/doctor", component: DoctorPage }),
     createRoute({ getParentRoute: () => shellRoute, path: "/cleanup", component: CleanupPage }),
     createRoute({ getParentRoute: () => shellRoute, path: "/history", component: HistoryPage }),
+    createRoute({ getParentRoute: () => shellRoute, path: "/trash", component: TrashPage }),
+    createRoute({ getParentRoute: () => shellRoute, path: "/disk", component: DiskPage }),
     createRoute({
       getParentRoute: () => shellRoute,
       path: "/settings",

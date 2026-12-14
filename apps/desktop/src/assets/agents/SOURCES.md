@@ -8,3 +8,5 @@ Official files, unmodified, shown only to name each agent's sessions.
 | codex.svg  | OpenAI Blossom (black, drawn in the text colour) | OpenAI brand page, openai.com/brand: `openai-logos.zip`, `SVGs/OAI_OpenAI-Blossom_Black.svg`            |
 | agy.svg    | Antigravity icon (full colour)                   | Antigravity press page, antigravity.google/press: `antigravity-icon__full-color.svg`                    |
 | pi.svg     | pi logo                                          | pi.dev/logo.svg (MIT, earendil-works/pi)                                                                |
+
+pi.svg is MIT licensed: Copyright (c) 2026 Earendil Inc. The other three marks are their owners' trademarks; clove's MIT licence doesn't cover them.

@@ -1,0 +1,1730 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "typescript",
+  "url": "https://github.com/microsoft/TypeScript",
+  "commit": "6327ae16673fe527482c24c37814a5b55162395d",
+  "why": "npm, and a hereby build of the compiler, which is now Go (TypeScript 7): 80k tracked files.",
+  "toolchains": [
+    "npm",
+    "node",
+    "go"
+  ],
+  "machine": {
+    "id": "linux-orbstack",
+    "target": "orb",
+    "os": "linux",
+    "arch": "aarch64",
+    "cpus": 15,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": "-",
+    "mem_gb": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, kernel 7.2.12-orbstack-00394-gbecdd6130068"
+  },
+  "started_at": "2026-11-29T22:49:27+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.43.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": false,
+      "reason": "the spare is macOS only: on Linux a clone is a btrfs snapshot, with no mount to prepare"
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/var/tmp/clove-bench/typescript/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /var/tmp/clove-bench/typescript/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "git gtr version 3.1.0",
+      "config": "git config --local:\ngtr.worktrees.dir = /var/tmp/clove-bench/typescript/wt/gtr\ngtr.copy.includeDirs = node_modules\ngtr.hook.postCreate = sh /var/tmp/clove-bench/typescript/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/var/tmp/clove-bench/typescript/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /var/tmp/clove-bench/typescript/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 6.367684627999552,
+    "main_setup_s": 61.90327246498782,
+    "main_setup_steps": {
+      "npm": 2.640000104904175,
+      "go-tools": 0.1640000343322754,
+      "go-tsc": 0.023000001907348633,
+      "build": 59.05900001525879
+    },
+    "clove_init_s": 61.11164690495934,
+    "clove_init_disk_bytes": 4409417728,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 66.357388
+      },
+      {
+        "step": "mount",
+        "ms": 0.19025
+      },
+      {
+        "step": "checkout",
+        "ms": 1197.253275
+      },
+      {
+        "step": "warm npm",
+        "ms": 2385.468719
+      },
+      {
+        "step": "warm go-tools",
+        "ms": 32.874986
+      },
+      {
+        "step": "warm go-tsc",
+        "ms": 15.301702
+      },
+      {
+        "step": "warm build",
+        "ms": 56724.014756000004
+      },
+      {
+        "step": "index",
+        "ms": 38.885234
+      },
+      {
+        "step": "unmount",
+        "ms": 30.678445
+      }
+    ],
+    "rift_init_s": 1.65379953593947
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-29T22:51:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 60.894786179065704,
+      "create_s": 1.2930433170404285,
+      "setup_s": 59.60173881996889,
+      "disk_bytes": 2952953856,
+      "du_bytes": 1057366016,
+      "status_s": 0.05649614299181849,
+      "check_ok": true,
+      "check_s": 0.0020384991075843573,
+      "rm_s": 0.5677156720776111,
+      "steps": {
+        "npm": 2.493000030517578,
+        "go-tools": 0.03500008583068848,
+        "go-tsc": 0.020999908447265625,
+        "build": 57.037999868392944
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-29T22:52:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.03523636003956199,
+      "create_s": 0.035235443036071956,
+      "setup_s": null,
+      "disk_bytes": 950272,
+      "du_bytes": 1056911360,
+      "status_s": 0.09430258406791836,
+      "check_ok": true,
+      "check_s": 0.01755528396461159,
+      "rm_s": 0.05009647808037698,
+      "steps": {},
+      "clove": {
+        "total_ms": 29.447737,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 13.304495
+          },
+          {
+            "step": "mount",
+            "ms": 0.236875
+          },
+          {
+            "step": "checkout",
+            "ms": 4.023415
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-0-clove/typescript"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-29T22:52:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 61.43057035491802,
+      "create_s": 61.430569020914845,
+      "setup_s": null,
+      "disk_bytes": 2955194368,
+      "du_bytes": 1057378304,
+      "status_s": 0.0335722379386425,
+      "check_ok": true,
+      "check_s": 0.002061191014945507,
+      "rm_s": 0.5506191119784489,
+      "steps": {
+        "npm": 2.740999937057495,
+        "go-tools": 0.01699995994567871,
+        "go-tsc": 0.01699995994567871,
+        "build": 57.14800000190735
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-29T22:53:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 64.50127656396944,
+      "create_s": 64.50127510598395,
+      "setup_s": null,
+      "disk_bytes": 2952826880,
+      "du_bytes": 1057366016,
+      "status_s": 0.032481631031259894,
+      "check_ok": true,
+      "check_s": 0.002058831974864006,
+      "rm_s": 0.6834125180030242,
+      "steps": {
+        "npm": 2.424999952316284,
+        "go-tools": 0.06000018119812012,
+        "go-tsc": 0.01399993896484375,
+        "build": 60.51099991798401
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-29T22:55:00+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 60.11152225290425,
+      "create_s": 60.111521085957065,
+      "setup_s": null,
+      "disk_bytes": 2952536064,
+      "du_bytes": 1057366016,
+      "status_s": 0.06680538097862154,
+      "check_ok": true,
+      "check_s": 0.0023178369738161564,
+      "rm_s": 0.5610300989355892,
+      "steps": {
+        "npm": 2.382999897003174,
+        "go-tools": 0.04399991035461426,
+        "go-tsc": 0.019999980926513672,
+        "build": 56.490999937057495
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-29T22:56:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 59.33043897000607,
+      "create_s": 0.05605521297547966,
+      "setup_s": 59.27437925594859,
+      "disk_bytes": 2650718208,
+      "du_bytes": 1119227904,
+      "status_s": 0.03292581904679537,
+      "check_ok": true,
+      "check_s": 0.00435166503302753,
+      "rm_s": 0.6117004320258275,
+      "steps": {
+        "npm": 2.8610000610351562,
+        "go-tools": 0.023000001907348633,
+        "go-tsc": 0.015000104904174805,
+        "build": 56.35600018501282
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T22:57:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.06330008199438453,
+      "create_s": 0.06329833203926682,
+      "setup_s": null,
+      "disk_bytes": 950272,
+      "du_bytes": 1056911360,
+      "status_s": 0.1414539769757539,
+      "check_ok": true,
+      "check_s": 0.017575172940269113,
+      "rm_s": 0.04927886102814227,
+      "steps": {},
+      "clove": {
+        "total_ms": 51.30388000000001,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 20.785788
+          },
+          {
+            "step": "mount",
+            "ms": 0.455213
+          },
+          {
+            "step": "checkout",
+            "ms": 9.695888
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-1-clove/typescript"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T22:57:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 59.06420550507028,
+      "create_s": 59.06420463009272,
+      "setup_s": null,
+      "disk_bytes": 2954833920,
+      "du_bytes": 1057374208,
+      "status_s": 0.03292144904844463,
+      "check_ok": true,
+      "check_s": 0.007239029975607991,
+      "rm_s": 0.7163143910001963,
+      "steps": {
+        "npm": 2.4789998531341553,
+        "go-tools": 0.01900005340576172,
+        "go-tsc": 0.015000104904174805,
+        "build": 55.02999997138977
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T22:58:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 117.13963329000399,
+      "create_s": 117.13962966494728,
+      "setup_s": null,
+      "disk_bytes": 5397626880,
+      "du_bytes": 1057366016,
+      "status_s": 0.05551281792577356,
+      "check_ok": true,
+      "check_s": 0.002144048921763897,
+      "rm_s": 0.8260145359672606,
+      "steps": {
+        "npm": 2.566999912261963,
+        "go-tools": 0.031999826431274414,
+        "go-tsc": 0.012000083923339844,
+        "build": 112.97699999809265
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:00:12+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 128.1640449409606,
+      "create_s": 128.16404360800516,
+      "setup_s": null,
+      "disk_bytes": 5805633536,
+      "du_bytes": 1057366016,
+      "status_s": 0.03773938794620335,
+      "check_ok": true,
+      "check_s": 0.002053959062322974,
+      "rm_s": 0.5820085789309815,
+      "steps": {
+        "npm": 2.4639999866485596,
+        "go-tools": 0.03699994087219238,
+        "go-tsc": 0.015000104904174805,
+        "build": 124.39699983596802
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:02:24+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.61139693204314,
+      "create_s": 0.021549507044255733,
+      "setup_s": 126.58983825799078,
+      "disk_bytes": 5847093248,
+      "du_bytes": 1119227904,
+      "status_s": 0.046385588007979095,
+      "check_ok": true,
+      "check_s": 0.0020152940414845943,
+      "rm_s": 0.49378202902153134,
+      "steps": {
+        "npm": 2.6509997844696045,
+        "go-tools": 0.019999980926513672,
+        "go-tsc": 0.01699995994567871,
+        "build": 123.8840000629425
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:04:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.01157431898173,
+      "create_s": 1.1019283380592242,
+      "setup_s": 124.9096333560301,
+      "disk_bytes": 6141681664,
+      "du_bytes": 1057366016,
+      "status_s": 0.06026427599135786,
+      "check_ok": true,
+      "check_s": 0.0020589600317180157,
+      "rm_s": 0.4964412680128589,
+      "steps": {
+        "npm": 2.42900013923645,
+        "go-tools": 0.040000200271606445,
+        "go-tsc": 0.009999990463256836,
+        "build": 122.41299986839294
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:06:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.2428804790834,
+      "create_s": 127.24287147901487,
+      "setup_s": null,
+      "disk_bytes": 6141255680,
+      "du_bytes": 1057378304,
+      "status_s": 0.10013157001230866,
+      "check_ok": true,
+      "check_s": 0.004507421050220728,
+      "rm_s": 0.553756907931529,
+      "steps": {
+        "npm": 2.616999864578247,
+        "go-tools": 0.014000177383422852,
+        "go-tsc": 0.015000104904174805,
+        "build": 123.07699990272522
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:08:53+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.06106765894219,
+      "create_s": 126.06106645101681,
+      "setup_s": null,
+      "disk_bytes": 6208274432,
+      "du_bytes": 1057366016,
+      "status_s": 0.13881228200625628,
+      "check_ok": true,
+      "check_s": 0.003946671029552817,
+      "rm_s": 0.6689933800371364,
+      "steps": {
+        "npm": 2.5209999084472656,
+        "go-tools": 0.03600001335144043,
+        "go-tsc": 0.01900005340576172,
+        "build": 121.98299980163574
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:11:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.64401108003221,
+      "create_s": 125.6439991639927,
+      "setup_s": null,
+      "disk_bytes": 6074228736,
+      "du_bytes": 1057366016,
+      "status_s": 0.07386337500065565,
+      "check_ok": true,
+      "check_s": 0.002069293987005949,
+      "rm_s": 0.5236261299578473,
+      "steps": {
+        "npm": 2.379999876022339,
+        "go-tools": 0.0409998893737793,
+        "go-tsc": 0.01399993896484375,
+        "build": 121.91899991035461
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:13:12+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.36164496699348,
+      "create_s": 0.0713726639514789,
+      "setup_s": 125.29026667797007,
+      "disk_bytes": 5914161152,
+      "du_bytes": 1119227904,
+      "status_s": 0.07466858299449086,
+      "check_ok": true,
+      "check_s": 0.004012087942101061,
+      "rm_s": 0.5119349079905078,
+      "steps": {
+        "npm": 2.632000207901001,
+        "go-tools": 0.01900005340576172,
+        "go-tsc": 0.01399993896484375,
+        "build": 122.58999991416931
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:15:20+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.85186406306457,
+      "create_s": 1.095914022065699,
+      "setup_s": 125.75593654101249,
+      "disk_bytes": 6074085376,
+      "du_bytes": 1057366016,
+      "status_s": 0.05491526995319873,
+      "check_ok": true,
+      "check_s": 0.004591087927110493,
+      "rm_s": 0.5051499010296538,
+      "steps": {
+        "npm": 2.373000144958496,
+        "go-tools": 0.03400015830993652,
+        "go-tsc": 0.010999917984008789,
+        "build": 123.32099986076355
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:17:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.04668338596820831,
+      "create_s": 0.04668251099064946,
+      "setup_s": null,
+      "disk_bytes": 950272,
+      "du_bytes": 1056911360,
+      "status_s": 0.1201902600005269,
+      "check_ok": true,
+      "check_s": 0.01806410402059555,
+      "rm_s": 0.04150704701896757,
+      "steps": {},
+      "clove": {
+        "total_ms": 37.215417,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 17.137019
+          },
+          {
+            "step": "mount",
+            "ms": 0.28891700000000003
+          },
+          {
+            "step": "checkout",
+            "ms": 6.125465
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-2-clove/typescript"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:17:34+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.89249169896357,
+      "create_s": 126.8924806159921,
+      "setup_s": null,
+      "disk_bytes": 6143815680,
+      "du_bytes": 1057366016,
+      "status_s": 0.07877496303990483,
+      "check_ok": true,
+      "check_s": 0.0021099610021337867,
+      "rm_s": 0.8763885259395465,
+      "steps": {
+        "npm": 2.505000114440918,
+        "go-tools": 0.0410001277923584,
+        "go-tsc": 0.016000032424926758,
+        "build": 122.7960000038147
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:19:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.08033900498413,
+      "create_s": 126.0803092540009,
+      "setup_s": null,
+      "disk_bytes": 6141054976,
+      "du_bytes": 1057366016,
+      "status_s": 0.1223820379236713,
+      "check_ok": true,
+      "check_s": 0.002063115010969341,
+      "rm_s": 0.5033451860072091,
+      "steps": {
+        "npm": 2.328000068664551,
+        "go-tools": 0.031000137329101562,
+        "go-tsc": 0.016000032424926758,
+        "build": 122.57800006866455
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:21:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.02963770995848,
+      "create_s": 0.0264455690048635,
+      "setup_s": 127.00317222299054,
+      "disk_bytes": 5914066944,
+      "du_bytes": 1119227904,
+      "status_s": 0.07902811304666102,
+      "check_ok": true,
+      "check_s": 0.00213221600279212,
+      "rm_s": 0.48585081892088056,
+      "steps": {
+        "npm": 2.623000144958496,
+        "go-tools": 0.021000146865844727,
+        "go-tsc": 0.009999990463256836,
+        "build": 124.32599997520447
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:24:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 128.01323834294453,
+      "create_s": 1.1405479859095067,
+      "setup_s": 126.87265623197891,
+      "disk_bytes": 6141620224,
+      "du_bytes": 1057366016,
+      "status_s": 0.06845186499413103,
+      "check_ok": true,
+      "check_s": 0.002038900973275304,
+      "rm_s": 0.6128189980518073,
+      "steps": {
+        "npm": 2.315999984741211,
+        "go-tools": 0.03299999237060547,
+        "go-tsc": 0.016000032424926758,
+        "build": 124.49000000953674
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:26:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.06120885699056089,
+      "create_s": 0.06120718992315233,
+      "setup_s": null,
+      "disk_bytes": 966656,
+      "du_bytes": 1056911360,
+      "status_s": 0.1320141269825399,
+      "check_ok": true,
+      "check_s": 0.012794245034456253,
+      "rm_s": 0.06315809104125947,
+      "steps": {},
+      "clove": {
+        "total_ms": 49.386458000000005,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 16.256539
+          },
+          {
+            "step": "mount",
+            "ms": 0.443256
+          },
+          {
+            "step": "checkout",
+            "ms": 9.260367
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-3-clove/typescript"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:26:19+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.57431214302778,
+      "create_s": 126.5743019770598,
+      "setup_s": null,
+      "disk_bytes": 6076706816,
+      "du_bytes": 1057378304,
+      "status_s": 0.08972627099137753,
+      "check_ok": true,
+      "check_s": 0.005030818050727248,
+      "rm_s": 0.5653268160531297,
+      "steps": {
+        "npm": 2.6639997959136963,
+        "go-tools": 0.023999929428100586,
+        "go-tsc": 0.01699995994567871,
+        "build": 122.33699989318848
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:28:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.66580354003236,
+      "create_s": 127.66579816502053,
+      "setup_s": null,
+      "disk_bytes": 6208466944,
+      "du_bytes": 1057366016,
+      "status_s": 0.046980762970633805,
+      "check_ok": true,
+      "check_s": 0.002284797024913132,
+      "rm_s": 0.5526642160257325,
+      "steps": {
+        "npm": 2.4240000247955322,
+        "go-tools": 0.04200005531311035,
+        "go-tsc": 0.019999980926513672,
+        "build": 124.04200005531311
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:30:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 130.2804113610182,
+      "create_s": 0.021123667946085334,
+      "setup_s": 130.25924844201654,
+      "disk_bytes": 5779808256,
+      "du_bytes": 1119227904,
+      "status_s": 0.100744369905442,
+      "check_ok": true,
+      "check_s": 0.002176961046643555,
+      "rm_s": 0.46914585097692907,
+      "steps": {
+        "npm": 2.684000015258789,
+        "go-tools": 0.018999814987182617,
+        "go-tsc": 0.01900005340576172,
+        "build": 127.51800012588501
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:53+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.33057675405871,
+      "create_s": 1.1267543439753354,
+      "setup_s": 126.20381828502286,
+      "disk_bytes": 6141566976,
+      "du_bytes": 1057366016,
+      "status_s": 0.06026221695356071,
+      "check_ok": true,
+      "check_s": 0.0041989709716290236,
+      "rm_s": 0.5323388819815591,
+      "steps": {
+        "npm": 2.319000005722046,
+        "go-tools": 0.031999826431274414,
+        "go-tsc": 0.013000011444091797,
+        "build": 123.82200002670288
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:35:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.057956294040195644,
+      "create_s": 0.05795466899871826,
+      "setup_s": null,
+      "disk_bytes": 983040,
+      "du_bytes": 1056911360,
+      "status_s": 0.13263926096260548,
+      "check_ok": true,
+      "check_s": 0.02005272509995848,
+      "rm_s": 0.0404227840481326,
+      "steps": {},
+      "clove": {
+        "total_ms": 45.078714,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 16.432506
+          },
+          {
+            "step": "mount",
+            "ms": 0.487918
+          },
+          {
+            "step": "checkout",
+            "ms": 9.613028
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-4-clove/typescript"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:35:08+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.35310274304356,
+      "create_s": 126.3531001600204,
+      "setup_s": null,
+      "disk_bytes": 6143700992,
+      "du_bytes": 1057378304,
+      "status_s": 0.10431930399499834,
+      "check_ok": true,
+      "check_s": 0.004959181067533791,
+      "rm_s": 0.5964362369850278,
+      "steps": {
+        "npm": 2.6519999504089355,
+        "go-tools": 0.016000032424926758,
+        "go-tsc": 0.017999887466430664,
+        "build": 122.1930000782013
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:37:17+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.19442913704552,
+      "create_s": 126.1944261790486,
+      "setup_s": null,
+      "disk_bytes": 6208131072,
+      "du_bytes": 1057366016,
+      "status_s": 0.1298239609459415,
+      "check_ok": true,
+      "check_s": 0.0022070480044931173,
+      "rm_s": 0.8495218459283933,
+      "steps": {
+        "npm": 2.5329999923706055,
+        "go-tools": 0.03399991989135742,
+        "go-tsc": 0.010999917984008789,
+        "build": 122.11699986457825
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:39:27+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.39341633103322,
+      "create_s": 0.028805208974517882,
+      "setup_s": 125.36460937198717,
+      "disk_bytes": 5779988480,
+      "du_bytes": 1119227904,
+      "status_s": 0.05080343992449343,
+      "check_ok": true,
+      "check_s": 0.002370381960645318,
+      "rm_s": 0.5182227990590036,
+      "steps": {
+        "npm": 2.6660001277923584,
+        "go-tools": 0.01900005340576172,
+        "go-tsc": 0.01699995994567871,
+        "build": 122.64400005340576
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:41:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 128.75396736199036,
+      "create_s": 1.1072093460243195,
+      "setup_s": 127.64675193198491,
+      "disk_bytes": 6141337600,
+      "du_bytes": 1057366016,
+      "status_s": 0.09674461407121271,
+      "check_ok": true,
+      "check_s": 0.004788555088452995,
+      "rm_s": 0.5149185779737309,
+      "steps": {
+        "npm": 2.2820000648498535,
+        "go-tools": 0.032000064849853516,
+        "go-tsc": 0.019999980926513672,
+        "build": 125.29500007629395
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:43:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.0277833720901981,
+      "create_s": 0.02778270503040403,
+      "setup_s": null,
+      "disk_bytes": 966656,
+      "du_bytes": 1056911360,
+      "status_s": 0.10850456496700644,
+      "check_ok": true,
+      "check_s": 0.014066832954995334,
+      "rm_s": 0.04073157592210919,
+      "steps": {},
+      "clove": {
+        "total_ms": 24.101612000000003,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 8.375233
+          },
+          {
+            "step": "mount",
+            "ms": 0.187667
+          },
+          {
+            "step": "checkout",
+            "ms": 3.62301
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-5-clove/typescript"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:43:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.92324988101609,
+      "create_s": 125.923218964017,
+      "setup_s": null,
+      "disk_bytes": 6143934464,
+      "du_bytes": 1057378304,
+      "status_s": 0.11263299395795912,
+      "check_ok": true,
+      "check_s": 0.0020315470173954964,
+      "rm_s": 0.5428616220597178,
+      "steps": {
+        "npm": 2.6499998569488525,
+        "go-tools": 0.026000022888183594,
+        "go-tsc": 0.014999866485595703,
+        "build": 121.76099991798401
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:46:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 130.67873074603267,
+      "create_s": 130.678715288057,
+      "setup_s": null,
+      "disk_bytes": 6141747200,
+      "du_bytes": 1057366016,
+      "status_s": 0.038179985946044326,
+      "check_ok": true,
+      "check_s": 0.002130922977812588,
+      "rm_s": 0.6654173959977925,
+      "steps": {
+        "npm": 2.5849997997283936,
+        "go-tools": 0.029999971389770508,
+        "go-tsc": 0.017999887466430664,
+        "build": 126.53999996185303
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:48:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 129.7304510959657,
+      "create_s": 129.7304270119639,
+      "setup_s": null,
+      "disk_bytes": 6141267968,
+      "du_bytes": 1057366016,
+      "status_s": 0.07683557004202157,
+      "check_ok": true,
+      "check_s": 0.0020328430691733956,
+      "rm_s": 0.5440549820195884,
+      "steps": {
+        "npm": 2.2980000972747803,
+        "go-tools": 0.029999971389770508,
+        "go-tsc": 0.01399993896484375,
+        "build": 126.23300004005432
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:50:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.47993441007566,
+      "create_s": 1.2603807430714369,
+      "setup_s": 126.21952254197095,
+      "disk_bytes": 5873229824,
+      "du_bytes": 1057366016,
+      "status_s": 0.07259853498544544,
+      "check_ok": true,
+      "check_s": 0.0020437849452719092,
+      "rm_s": 0.5255941300420091,
+      "steps": {
+        "npm": 2.493000030517578,
+        "go-tools": 0.046000003814697266,
+        "go-tsc": 0.021000146865844727,
+        "build": 123.64200019836426
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:52:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.03539527300745249,
+      "create_s": 0.03539452294353396,
+      "setup_s": null,
+      "disk_bytes": 786432,
+      "du_bytes": 1056911360,
+      "status_s": 0.0978483019862324,
+      "check_ok": true,
+      "check_s": 0.011480613029561937,
+      "rm_s": 0.04205501195974648,
+      "steps": {},
+      "clove": {
+        "total_ms": 31.566207,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 13.729319
+          },
+          {
+            "step": "mount",
+            "ms": 0.173461
+          },
+          {
+            "step": "checkout",
+            "ms": 3.672647
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-6-clove/typescript"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:52:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 127.63196016207803,
+      "create_s": 127.63194753706921,
+      "setup_s": null,
+      "disk_bytes": 6143967232,
+      "du_bytes": 1057378304,
+      "status_s": 0.12071048002690077,
+      "check_ok": true,
+      "check_s": 0.0021380579564720392,
+      "rm_s": 0.6710252569755539,
+      "steps": {
+        "npm": 2.561000108718872,
+        "go-tools": 0.023000001907348633,
+        "go-tsc": 0.01699995994567871,
+        "build": 123.62600016593933
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:54:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 128.1957840450341,
+      "create_s": 128.19574746210128,
+      "setup_s": null,
+      "disk_bytes": 6141235200,
+      "du_bytes": 1057366016,
+      "status_s": 0.12058945803437382,
+      "check_ok": true,
+      "check_s": 0.0021106329513713717,
+      "rm_s": 0.7600216779392213,
+      "steps": {
+        "npm": 2.552999973297119,
+        "go-tools": 0.03099989891052246,
+        "go-tsc": 0.012999773025512695,
+        "build": 124.02699995040894
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:57:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.14913332404103,
+      "create_s": 126.14910369901918,
+      "setup_s": null,
+      "disk_bytes": 6141087744,
+      "du_bytes": 1057366016,
+      "status_s": 0.060821488965302706,
+      "check_ok": true,
+      "check_s": 0.0020460470113903284,
+      "rm_s": 0.5416777650825679,
+      "steps": {
+        "npm": 2.3289999961853027,
+        "go-tools": 0.03299999237060547,
+        "go-tsc": 0.011999845504760742,
+        "build": 122.63199996948242
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-29T23:59:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.42112215794623,
+      "create_s": 0.03874847397673875,
+      "setup_s": 125.38236460008193,
+      "disk_bytes": 5847138304,
+      "du_bytes": 1119227904,
+      "status_s": 0.04453906195703894,
+      "check_ok": true,
+      "check_s": 0.0020497589139267802,
+      "rm_s": 0.47666850208770484,
+      "steps": {
+        "npm": 2.6599998474121094,
+        "go-tools": 0.023999929428100586,
+        "go-tsc": 0.02200007438659668,
+        "build": 122.64900016784668
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:01:23+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.059649917064234614,
+      "create_s": 0.05964816710911691,
+      "setup_s": null,
+      "disk_bytes": 757760,
+      "du_bytes": 1056911360,
+      "status_s": 0.11466289800591767,
+      "check_ok": true,
+      "check_s": 0.01147654908709228,
+      "rm_s": 0.04285180498845875,
+      "steps": {},
+      "clove": {
+        "total_ms": 47.268407,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 17.383782
+          },
+          {
+            "step": "mount",
+            "ms": 0.477669
+          },
+          {
+            "step": "checkout",
+            "ms": 10.940796
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/typescript/typescript.clove/bench-7-clove/typescript"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:01:27+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.4773760039825,
+      "create_s": 126.47737400396727,
+      "setup_s": null,
+      "disk_bytes": 6143799296,
+      "du_bytes": 1057378304,
+      "status_s": 0.09306059998925775,
+      "check_ok": true,
+      "check_s": 0.002157259965315461,
+      "rm_s": 0.5487053060205653,
+      "steps": {
+        "npm": 2.690000057220459,
+        "go-tools": 0.019999980926513672,
+        "go-tsc": 0.013000011444091797,
+        "build": 122.30900001525879
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:03:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.921742123086,
+      "create_s": 126.92173670604825,
+      "setup_s": null,
+      "disk_bytes": 6140989440,
+      "du_bytes": 1057366016,
+      "status_s": 0.12266571796499193,
+      "check_ok": true,
+      "check_s": 0.0020891339518129826,
+      "rm_s": 0.6857538090553135,
+      "steps": {
+        "npm": 2.6050000190734863,
+        "go-tools": 0.03399991989135742,
+        "go-tsc": 0.010999917984008789,
+        "build": 122.69900012016296
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:05:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.28307141503319,
+      "create_s": 126.28306179004721,
+      "setup_s": null,
+      "disk_bytes": 6141038592,
+      "du_bytes": 1057366016,
+      "status_s": 0.04388930695131421,
+      "check_ok": true,
+      "check_s": 0.005312855006195605,
+      "rm_s": 0.5372631920035928,
+      "steps": {
+        "npm": 2.371000051498413,
+        "go-tools": 0.03900003433227539,
+        "go-tsc": 0.015999794006347656,
+        "build": 122.72300004959106
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:07:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 125.26791633700486,
+      "create_s": 0.024548852001316845,
+      "setup_s": 125.24336461001076,
+      "disk_bytes": 5847142400,
+      "du_bytes": 1119227904,
+      "status_s": 0.062019133009016514,
+      "check_ok": true,
+      "check_s": 0.005055396002717316,
+      "rm_s": 0.5188868230907246,
+      "steps": {
+        "npm": 2.6490001678466797,
+        "go-tools": 0.024000167846679688,
+        "go-tsc": 0.01399993896484375,
+        "build": 122.53699994087219
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/rift/bench-7-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:10:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 126.11230881500524,
+      "create_s": 1.1726820410694927,
+      "setup_s": 124.93961298197974,
+      "disk_bytes": 6141333504,
+      "du_bytes": 1057366016,
+      "status_s": 0.03397601703181863,
+      "check_ok": true,
+      "check_s": 0.005502648069523275,
+      "rm_s": 0.5814634650014341,
+      "steps": {
+        "npm": 2.4160001277923584,
+        "go-tools": 0.03899979591369629,
+        "go-tsc": 0.020999908447265625,
+        "build": 122.4449999332428
+      },
+      "path": "/var/tmp/clove-bench/typescript/wt/base-bench-7-git-worktree"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "npm",
+      "go-tools",
+      "go-tsc"
+    ],
+    "dropped": {},
+    "added": [
+      "build"
+    ],
+    "steps": [
+      {
+        "name": "npm",
+        "warm": "npm ci --no-audit --no-fund",
+        "setup": "npm ci --prefer-offline --no-audit --no-fund",
+        "watch": [
+          "package-lock.json"
+        ],
+        "tool": "npm"
+      },
+      {
+        "name": "go-tools",
+        "warm": "cd tools && go mod download",
+        "watch": [
+          "tools/go.mod",
+          "tools/go.sum"
+        ],
+        "tool": "go"
+      },
+      {
+        "name": "go-tsc",
+        "warm": "cd tsc && go mod download",
+        "watch": [
+          "tsc/go.mod",
+          "tsc/go.sum"
+        ],
+        "tool": "go"
+      },
+      {
+        "name": "build",
+        "warm": "npx hereby local",
+        "setup": "npx hereby local",
+        "watch": [
+          "src/",
+          "Herebyfile.mjs",
+          "scripts/",
+          "package-lock.json"
+        ],
+        "tool": "npm"
+      }
+    ],
+    "env": {},
+    "after_new": [],
+    "local_files": [],
+    "dep_dirs": [
+      "node_modules"
+    ],
+    "check": "built/local/tsc --version",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && npm ci --no-audit --no-fund ) || { echo \"fail npm\" >>\"$log\"; exit 1; }\necho \"step npm $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd tools && go mod download ) || { echo \"fail go-tools\" >>\"$log\"; exit 1; }\necho \"step go-tools $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd tsc && go mod download ) || { echo \"fail go-tsc\" >>\"$log\"; exit 1; }\necho \"step go-tsc $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && npx hereby local ) || { echo \"fail build\" >>\"$log\"; exit 1; }\necho \"step build $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 69666,
+  "fs": "btrfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "254a096",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 127.33057675405871,
+        "p25": 126.4820864390349,
+        "p75": 127.7465863765101,
+        "min": 126.01157431898173,
+        "max": 128.75396736199036,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 6141337600,
+        "p25": 6107709440.0,
+        "p75": 6141593600.0,
+        "min": 5873229824,
+        "max": 6141681664,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1057366016,
+        "p25": 1057366016.0,
+        "p75": 1057366016.0,
+        "min": 1057366016,
+        "max": 1057366016,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.06026427599135786,
+        "p25": 0.05758874345337972,
+        "p75": 0.07052519998978823,
+        "min": 0.03397601703181863,
+        "max": 0.09674461407121271,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.057956294040195644,
+        "p25": 0.0410393294878304,
+        "p75": 0.06042938702739775,
+        "min": 0.0277833720901981,
+        "max": 0.06330008199438453,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 950272,
+        "p25": 868352.0,
+        "p75": 966656.0,
+        "min": 757760,
+        "max": 983040,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1056911360,
+        "p25": 1056911360.0,
+        "p75": 1056911360.0,
+        "min": 1056911360,
+        "max": 1056911360,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.1201902600005269,
+        "p25": 0.11158373148646206,
+        "p75": 0.13232669397257268,
+        "min": 0.0978483019862324,
+        "max": 0.1414539769757539,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 126.4773760039825,
+        "p25": 126.13817631202983,
+        "p75": 126.90859631105559,
+        "min": 59.06420550507028,
+        "max": 127.63196016207803,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 6143700992,
+        "p25": 6108981248.0,
+        "p75": 6143866880.0,
+        "min": 2954833920,
+        "max": 6143967232,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1057378304,
+        "p25": 1057378304.0,
+        "p75": 1057378304.0,
+        "min": 1057374208,
+        "max": 1057378304,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.10013157001230866,
+        "p25": 0.09139343549031764,
+        "p75": 0.10847614897647873,
+        "min": 0.03292144904844463,
+        "max": 0.12071048002690077,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 126.89249169896357,
+        "p25": 126.12774839799386,
+        "p75": 127.55876308406005,
+        "min": 117.13963329000399,
+        "max": 130.67873074603267,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 6141747200,
+        "p25": 6141112320.0,
+        "p75": 6175973376.0,
+        "min": 5397626880,
+        "max": 6208274432,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1057366016,
+        "p25": 1057366016.0,
+        "p75": 1057366016.0,
+        "min": 1057366016,
+        "max": 1057366016,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.12058945803437382,
+        "p25": 0.0671438904828392,
+        "p75": 0.12624483945546672,
+        "min": 0.038179985946044326,
+        "max": 0.13881228200625628,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 126.28307141503319,
+        "p25": 126.11473616451258,
+        "p75": 127.91492424049648,
+        "min": 125.64401108003221,
+        "max": 129.7304510959657,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 6141054976,
+        "p25": 6107633664.0,
+        "p75": 6141177856.0,
+        "min": 5805633536,
+        "max": 6208466944,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1057366016,
+        "p25": 1057366016.0,
+        "p75": 1057366016.0,
+        "min": 1057366016,
+        "max": 1057366016,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.060821488965302706,
+        "p25": 0.04543503496097401,
+        "p75": 0.07534947252133861,
+        "min": 0.03773938794620335,
+        "max": 0.1223820379236713,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 125.42112215794623,
+        "p25": 125.37753064901335,
+        "p75": 126.8205173210008,
+        "min": 125.26791633700486,
+        "max": 130.2804113610182,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 5847138304,
+        "p25": 5813540864.0,
+        "p75": 5880604672.0,
+        "min": 5779808256,
+        "max": 5914161152,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 1119227904,
+        "p25": 1119227904.0,
+        "p75": 1119227904.0,
+        "min": 1119227904,
+        "max": 1119227904,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.062019133009016514,
+        "p25": 0.048594513966236264,
+        "p75": 0.07684834802057594,
+        "min": 0.04453906195703894,
+        "max": 0.100744369905442,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T00:12:15+00:00"
+}

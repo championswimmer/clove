@@ -99,6 +99,10 @@ mod tests {
             status_pending: false,
             forked_from: None,
             checkpoints: 0,
+            port_offset: None,
+            id: None,
+            group: None,
+            placed: false,
         }
     }
 

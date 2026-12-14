@@ -77,6 +77,18 @@ pub fn config(ctx: &Ctx, a: &ConfigArgs) -> Result<()> {
             )
         )
     );
+    if !c.config.steps.is_empty() {
+        eprintln!("{}", paint(DIM, "steps, in run order:"));
+        let w = c.config.steps.iter().map(|s| s.name.len()).max().unwrap_or(0);
+        for (s, o) in c.config.steps.iter().zip(&c.config.step_origins) {
+            eprintln!("  {:<w$}  {}", s.name, paint(DIM, o.label()));
+        }
+        for o in &c.config.step_overlaps {
+            eprintln!("  {} {}", paint(YELLOW, "!"), o.message());
+        }
+    }
+    crate::cmd::init::print_nested_notes(&c.config.nested.notes);
+    eprintln!();
     print!("{}", c.config.to_repo_toml());
     if c.config.steps_detected {
         eprintln!(

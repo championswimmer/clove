@@ -1,7 +1,5 @@
 use anyhow::{Context, Result, bail};
-#[cfg(target_os = "macos")]
 use std::ffi::CString;
-#[cfg(target_os = "macos")]
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -82,6 +80,35 @@ pub(crate) fn describe(cmd: &Command) -> String {
     s
 }
 
+/// `f` over `items` on up to `workers` threads, answers in `items`' order.
+pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], workers: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if items.len() < 2 || workers < 2 {
+        return items.iter().map(f).collect();
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut out: Vec<(usize, R)> = std::thread::scope(|s| {
+        let handles: Vec<_> = (0..workers.min(items.len()))
+            .map(|_| {
+                s.spawn(|| {
+                    let mut mine = vec![];
+                    loop {
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(item) = items.get(i) else { break };
+                        mine.push((i, f(item)));
+                    }
+                    mine
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)))
+            .collect()
+    });
+    out.sort_by_key(|(i, _)| *i);
+    out.into_iter().map(|(_, r)| r).collect()
+}
+
 pub fn which(bin: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
@@ -93,6 +120,32 @@ pub fn home() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+/// `dir` as one path segment: relative to `~` (else to `/`), lowercased,
+/// every run of other characters than `a-z0-9._` turned into `-`.
+/// `~` itself is `home`, `/` is `root`.
+pub(crate) fn path_slug(dir: &Path) -> String {
+    let home = home();
+    let rel = match dir.strip_prefix(&home) {
+        Ok(r) if home != Path::new("/") => {
+            if r.as_os_str().is_empty() {
+                return "home".into();
+            }
+            r
+        }
+        _ => dir.strip_prefix("/").unwrap_or(dir),
+    };
+    let mut out = String::new();
+    for c in rel.to_string_lossy().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let out = out.trim_end_matches('-');
+    if out.is_empty() { "root".into() } else { out.into() }
 }
 
 /// Expands `~` and `{key}` placeholders.
@@ -118,6 +171,16 @@ pub(crate) fn allocated_bytes(path: &Path) -> u64 {
 /// Uses APFS's ATTR_CMNEXT_PRIVATESIZE; falls back to allocated size.
 #[cfg(target_os = "macos")]
 pub(crate) fn private_bytes(path: &Path) -> u64 {
+    // The kernel walks every extent of the file for this, under a lock all
+    // callers share: on a big image one call takes seconds of system time,
+    // and concurrent calls only make each other slower. One at a time.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    private_bytes_now(path)
+}
+
+#[cfg(target_os = "macos")]
+fn private_bytes_now(path: &Path) -> u64 {
     let Ok(c) = CString::new(path.as_os_str().as_bytes()) else {
         return 0;
     };
@@ -146,6 +209,29 @@ pub(crate) fn private_bytes(path: &Path) -> u64 {
     }
     let private = buf.private;
     private.max(0) as u64
+}
+
+/// (free, total) bytes of the filesystem holding `path`, as an unprivileged
+/// user can use them.
+// statvfs field widths differ between macOS and Linux.
+#[allow(clippy::useless_conversion)]
+pub fn disk_space(path: &Path) -> Option<(u64, u64)> {
+    let c = CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: zeroed statvfs is valid; statvfs fills it.
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: c is a valid C string and st a valid out pointer.
+    if unsafe { libc::statvfs(c.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    let frsize = u64::from(st.f_frsize);
+    Some((u64::from(st.f_bavail) * frsize, u64::from(st.f_blocks) * frsize))
+}
+
+pub(crate) fn random_hex(bytes: usize) -> Result<String> {
+    use std::io::Read;
+    let mut buf = vec![0u8; bytes];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut buf)?;
+    Ok(buf.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 pub fn now_unix() -> u64 {
@@ -246,6 +332,50 @@ impl FileLock {
         Self::try_lock(f, path)
     }
 
+    /// Like [`FileLock::acquire`], calling `waiting` with the time waited so
+    /// far after `first` and then every `every`, while someone else holds it.
+    pub fn acquire_patiently(
+        path: &Path,
+        first: std::time::Duration,
+        every: std::time::Duration,
+        mut waiting: impl FnMut(std::time::Duration),
+    ) -> Result<Self> {
+        if let Ok(lock) = Self::try_acquire(path) {
+            return Ok(lock);
+        }
+        let start = std::time::Instant::now();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let owned = path.to_path_buf();
+        // A blocking flock keeps the kernel's wake-up order; polling with
+        // LOCK_NB would lose to every blocked waiter.
+        std::thread::spawn(move || {
+            let _ = tx.send(Self::acquire(&owned));
+        });
+        let mut next = first;
+        loop {
+            match rx.recv_timeout(next.saturating_sub(start.elapsed())) {
+                Ok(lock) => return lock,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    waiting(start.elapsed());
+                    next += every;
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    bail!("lock {}: waiter died", path.display())
+                }
+            }
+        }
+    }
+
+    /// Records who holds the lock, for those waiting on it ([`LockHolder::read`]).
+    pub fn note_holder(&self) {
+        use std::io::{Seek, Write};
+        let mut f = &self.0;
+        let line = format!("{} {} {}\n", std::process::id(), now_unix(), process_label());
+        let _ = f.set_len(0);
+        let _ = f.seek(std::io::SeekFrom::Start(0));
+        let _ = f.write_all(line.as_bytes());
+    }
+
     fn try_lock(f: std::fs::File, path: &Path) -> Result<Self> {
         use std::os::fd::AsRawFd;
         // SAFETY: fd is valid for the lifetime of `f`.
@@ -255,6 +385,62 @@ impl FileLock {
         }
         Ok(Self(f))
     }
+}
+
+/// The last process that took a lock with [`FileLock::note_holder`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LockHolder {
+    pub pid: u32,
+    /// Unix time it took the lock.
+    pub since: u64,
+    /// Its command, like `clove refresh --all-repos`.
+    pub what: String,
+}
+
+impl LockHolder {
+    pub fn read(path: &Path) -> Option<Self> {
+        Self::parse(&std::fs::read_to_string(path).ok()?)
+    }
+
+    pub(crate) fn parse(s: &str) -> Option<Self> {
+        let mut it = s.lines().next()?.splitn(3, ' ');
+        Some(Self {
+            pid: it.next()?.parse().ok()?,
+            since: it.next()?.parse().ok()?,
+            what: it.next().unwrap_or("").trim().to_string(),
+        })
+    }
+
+    /// "`clove gc` (pid 12) has held it for 3m", or a vaguer line when the
+    /// record is missing or left by a process that is gone.
+    pub fn describe(holder: Option<&Self>) -> String {
+        // SAFETY: signal 0 only checks that the pid exists.
+        match holder.filter(|h| unsafe { libc::kill(h.pid as i32, 0) } == 0) {
+            Some(h) => format!(
+                "`{}` (pid {}) has held it for {}",
+                if h.what.is_empty() { "clove" } else { &h.what },
+                h.pid,
+                human_age(now_unix().saturating_sub(h.since))
+            ),
+            None => "another clove process holds it".into(),
+        }
+    }
+}
+
+/// This process's command line, short: `clove refresh --all-repos --if-stale`.
+pub(crate) fn process_label() -> String {
+    let mut args = std::env::args();
+    let exe = args
+        .next()
+        .map(|a| {
+            Path::new(&a)
+                .file_name()
+                .map_or(a.clone(), |n| n.to_string_lossy().to_string())
+        })
+        .unwrap_or_default();
+    let rest: Vec<String> = args.filter(|a| !a.contains('\n')).take(4).collect();
+    let s = std::iter::once(exe).chain(rest).collect::<Vec<_>>().join(" ");
+    s.chars().take(120).collect()
 }
 
 impl Drop for FileLock {
@@ -351,6 +537,24 @@ mod tests {
     }
 
     #[test]
+    fn slugs_parent_dirs() {
+        assert_eq!(path_slug(Path::new("/opt/work")), "opt-work");
+        assert_eq!(path_slug(Path::new("/opt/My Work!/x")), "opt-my-work-x");
+        assert_eq!(path_slug(Path::new("/")), "root");
+        let h = home();
+        if h.as_os_str().is_empty() || h == Path::new("/") {
+            return;
+        }
+        let a = path_slug(&h.join("Projects/authora"));
+        let b = path_slug(&h.join("Projects/photopea"));
+        assert_eq!(
+            (a.as_str(), b.as_str()),
+            ("projects-authora", "projects-photopea")
+        );
+        assert_eq!(path_slug(&h), "home");
+    }
+
+    #[test]
     fn concurrent_atomic_writes_never_mix() {
         use std::os::unix::fs::PermissionsExt;
         let d = tempfile::tempdir().unwrap();
@@ -386,6 +590,41 @@ mod tests {
         assert_eq!(human_bytes(3 * 1024 * 1024 * 1024 / 2), "1.5G");
         assert_eq!(human_age(7200), "2h");
     }
+
+    #[test]
+    fn a_lock_holder_reads_back_and_a_dead_one_is_vague() {
+        let h = LockHolder::parse("42 1700000000 clove refresh --all-repos\n").unwrap();
+        assert_eq!(
+            h,
+            LockHolder {
+                pid: 42,
+                since: 1_700_000_000,
+                what: "clove refresh --all-repos".into()
+            }
+        );
+        assert_eq!(LockHolder::parse("").map(|h| h.pid), None);
+        assert_eq!(LockHolder::parse("x 1 y"), None);
+        let me = LockHolder {
+            pid: std::process::id(),
+            since: now_unix() - 130,
+            what: "clove gc".into(),
+        };
+        assert!(
+            LockHolder::describe(Some(&me)).starts_with("`clove gc` (pid "),
+            "{}",
+            LockHolder::describe(Some(&me))
+        );
+        assert!(LockHolder::describe(Some(&me)).ends_with("for 2m"));
+        let gone = LockHolder {
+            pid: i32::MAX as u32,
+            ..me
+        };
+        assert_eq!(
+            LockHolder::describe(Some(&gone)),
+            "another clove process holds it"
+        );
+        assert_eq!(LockHolder::describe(None), "another clove process holds it");
+    }
 }
 
 #[cfg(all(test, target_os = "macos"))]
@@ -409,5 +648,51 @@ mod private_size_tests {
             f.sync_all().unwrap();
         }
         assert!(super::private_bytes(&b) >= 4 << 20);
+    }
+
+    /// `cargo test -p clove-core --release -- --ignored private_size_under_load --nocapture`
+    /// A clone with 100k extents of its own, measured by 20 threads at once
+    /// (a UI's refetches piling up), raw and one call at a time.
+    #[test]
+    #[ignore]
+    fn private_size_under_load() {
+        use std::io::{Seek, SeekFrom, Write};
+        use std::time::Instant;
+        const BLOCKS: u64 = 100_000;
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (d.path().join("a"), d.path().join("b"));
+        let blk = vec![7u8; 4096];
+        let mut f = std::fs::File::create(&a).unwrap();
+        for i in 0..BLOCKS {
+            f.seek(SeekFrom::Start(i * 8192)).unwrap();
+            f.write_all(&blk).unwrap();
+        }
+        f.sync_all().unwrap();
+        super::clonefile(&a, &b).unwrap();
+        let mut f = std::fs::OpenOptions::new().write(true).open(&b).unwrap();
+        for i in (0..BLOCKS).step_by(2) {
+            f.seek(SeekFrom::Start(i * 8192)).unwrap();
+            f.write_all(&[9u8; 4096]).unwrap();
+        }
+        f.sync_all().unwrap();
+        let run = |name: &str, measure: fn(&std::path::Path) -> u64| {
+            let start = Instant::now();
+            std::thread::scope(|s| {
+                for _ in 0..20 {
+                    s.spawn(|| {
+                        for _ in 0..5 {
+                            measure(&b);
+                        }
+                    });
+                }
+            });
+            let ms = start.elapsed().as_millis();
+            println!("{name}: 100 calls on 20 threads in {ms} ms");
+        };
+        let one = Instant::now();
+        super::private_bytes_now(&b);
+        println!("one call alone: {} ms", one.elapsed().as_millis());
+        run("raw", super::private_bytes_now);
+        run("one at a time", super::private_bytes);
     }
 }

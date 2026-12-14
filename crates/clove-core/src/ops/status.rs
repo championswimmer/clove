@@ -1,6 +1,7 @@
 //! Read-only views: clone info, lists, repo status and summary, golden
 //! freshness, branch candidates, name resolution.
 
+use super::RefreshProgress;
 use super::remove::PENDING_FILE;
 use super::setup::step_hash;
 use crate::backend::Backend;
@@ -26,6 +27,9 @@ pub struct Freshness {
     pub reason: Option<String>,
     /// Pid of a refresh in progress.
     pub refreshing: Option<u32>,
+    /// When a refresh was last cancelled at the base's current commit: auto
+    /// refresh waits for the base to move.
+    pub cancelled_at: Option<u64>,
 }
 
 /// A cheap overview of a repo for lists of repos: no git status per clone.
@@ -74,8 +78,11 @@ pub struct RepoStatus {
     pub steps: Vec<Step>,
     pub steps_detected: bool,
     pub freshness: Option<Freshness>,
+    /// A golden build running now, by this process or another (the service).
+    pub refresh: Option<RefreshProgress>,
     /// Files clove copies from the main checkout into the golden image and clones.
     pub copy: Vec<String>,
+    pub trash: crate::trash::TrashSummary,
 }
 
 impl Clove {
@@ -84,7 +91,7 @@ impl Clove {
         let store = self.record().ok().flatten().and_then(|r| r.backend.store().ok());
         let mounted = names
             .iter()
-            .filter(|n| store.is_some_and(|s| s.clone_attached(&self.layout(), n, &self.clone_mount(n))))
+            .filter(|n| store.is_some_and(|s| s.clone_attached(&self.layout(), n, &self.mount_of(n))))
             .count();
         let fresh = self.freshness().ok().flatten();
         RepoSummary {
@@ -92,7 +99,7 @@ impl Clove {
             mounted,
             generation: self.golden_meta().ok().flatten().map(|m| m.generation),
             stale: fresh.as_ref().is_some_and(|f| f.stale),
-            refreshing: fresh.as_ref().is_some_and(|f| f.refreshing.is_some()),
+            refreshing: self.refreshing().is_some(),
             prunable: self.prune_cache().map_or(0, |p| {
                 p.checks
                     .iter()
@@ -156,6 +163,7 @@ impl Clove {
             changed_steps: changed.into_iter().map(|(s, _)| s).collect(),
             reason,
             refreshing: self.refreshing(),
+            cancelled_at: self.refresh_cancelled().map(|c| c.at),
         }))
     }
 
@@ -210,15 +218,21 @@ impl Clove {
     /// With `status` in a UI (see [`crate::memo::serve_saved`]), the status
     /// may be the last known one; see [`CloneInfo::status_pending`].
     pub fn info(&self, name: &str, status: bool) -> Result<CloneInfo> {
-        self.info_with(name, status, true)
+        self.info_with(name, status, true, true)
     }
 
     /// With the status git gives now, for decisions such as pruning.
     pub fn info_live(&self, name: &str) -> Result<CloneInfo> {
-        self.info_with(name, true, false)
+        self.info_with(name, true, false, true)
     }
 
-    fn info_with(&self, name: &str, status: bool, saved_ok: bool) -> Result<CloneInfo> {
+    /// Branch, head and mount state only: no status, and sizes left at 0
+    /// (measuring an image takes the kernel most of a second).
+    pub fn info_bare(&self, name: &str) -> Result<CloneInfo> {
+        self.info_with(name, false, true, false)
+    }
+
+    fn info_with(&self, name: &str, status: bool, saved_ok: bool, sizes: bool) -> Result<CloneInfo> {
         let meta = self.clone_meta(name)?.ok_or_else(|| self.no_clone(name))?;
         let store = self.require_record()?.backend.store()?;
         let mounted = store.clone_attached(&self.layout(), name, &meta.mount);
@@ -283,7 +297,9 @@ impl Clove {
             status_pending = saved.pending;
         }
         let key = format!("clone-bytes:{}:{name}", self.root.display());
-        let (image_bytes, own_bytes) = if crate::memo::serving_saved() {
+        let (image_bytes, own_bytes) = if !sizes {
+            (0, 0)
+        } else if crate::memo::serving_saved() {
             let (layout, owned, mount) = (self.layout(), name.to_string(), meta.mount.clone());
             crate::memo::get_aged_saved(&key, &self.clone_dir(name), crate::memo::SIZE_TTL, move || {
                 store.clone_bytes(&layout, &owned, &mount)
@@ -294,6 +310,7 @@ impl Clove {
             })
         };
         let issue = self.clone_issue(name, &meta.path, mounted);
+        let placed = meta.placed();
         Ok(CloneInfo {
             name: meta.name,
             path: meta.path,
@@ -316,6 +333,10 @@ impl Clove {
             status_pending,
             forked_from: meta.forked_from,
             checkpoints: self.checkpoint_count(name),
+            port_offset: self.saved_slot(name).map(|s| s * crate::identity::PORT_STRIDE),
+            id: self.saved_id(name),
+            group: meta.group,
+            placed,
         })
     }
 
@@ -502,7 +523,9 @@ impl Clove {
             steps: self.config.steps.clone(),
             steps_detected: self.config.steps_detected,
             freshness: self.freshness()?,
+            refresh: self.refresh_progress(),
             copy: self.golden_meta()?.map(|g| g.copied).unwrap_or_default(),
+            trash: self.trash_summary(),
         })
     }
 }

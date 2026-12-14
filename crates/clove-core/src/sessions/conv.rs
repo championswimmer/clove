@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 /// One thing in a conversation.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)] // read a page at a time; boxing buys nothing
 pub enum Item {
     User {
         text: String,
@@ -42,6 +43,10 @@ pub enum Item {
         /// How UIs can show it richly, read from the input's shape.
         #[serde(skip_serializing_if = "Option::is_none")]
         view: Option<ToolView>,
+        /// The folder it ran in, when the log says (Claude's line `cwd`,
+        /// Codex's `workdir`).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cwd: Option<String>,
         at: u64,
     },
     /// A slash command, a compaction, an interruption.
@@ -251,6 +256,10 @@ pub fn tool_item(id: &str, name: &str, raw_input: &str, at: u64) -> Item {
         }
         _ => (first_line(raw_input), clip(raw_input, 4000)),
     };
+    let cwd = ["workdir", "cwd"]
+        .iter()
+        .find_map(|k| v.get(*k).and_then(|x| x.as_str()))
+        .map(str::to_string);
     Item::Tool {
         id: id.to_string(),
         name: name.to_string(),
@@ -261,6 +270,7 @@ pub fn tool_item(id: &str, name: &str, raw_input: &str, at: u64) -> Item {
         error: false,
         agent: None,
         view: tool_view(&v),
+        cwd,
         at,
     }
 }
@@ -359,6 +369,23 @@ impl Transcript {
         let end = end.unwrap_or(total).min(total);
         let start = end.saturating_sub(limit);
         self.range(start, end)
+    }
+
+    /// The last `n` items. Counts items, not lines: a line may show nothing
+    /// on its own, like a tool result that completes an earlier call.
+    pub fn last_items(&self, n: usize) -> Result<Page> {
+        let total = self.starts.len();
+        let mut back = n.max(1);
+        loop {
+            let start = total.saturating_sub(back);
+            let mut p = self.range(start, total)?;
+            if p.items.len() >= n || start == 0 {
+                let extra = p.items.len().saturating_sub(n);
+                p.items.drain(..extra);
+                return Ok(p);
+            }
+            back = back.saturating_mul(2);
+        }
     }
 
     /// The `limit` lines from `start` on: a live session's tail, read

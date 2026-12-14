@@ -7,6 +7,11 @@ use crate::util::FileLock;
 use anyhow::Result;
 use std::path::{Path, PathBuf};
 
+/// The leftover line for a clone marked to go once nothing uses it.
+pub(crate) fn pending_action(name: &str) -> String {
+    format!("remove clone {name} once nothing uses it (asked earlier)")
+}
+
 impl Clove {
     /// What an outside tool broke, if anything. A clone needs its git
     /// registration (the admin dir) and, when mounted, its worktree.
@@ -50,8 +55,10 @@ impl Clove {
     }
 
     /// Finds leftovers from interrupted operations. With `apply`, removes them.
+    /// Only `apply` takes the repo lock: a listing must not queue behind
+    /// (or in front of) `new`, and the app asks for one often.
     pub fn gc(&self, apply: bool) -> Result<Vec<String>> {
-        let _lock = self.lock()?;
+        let _lock = if apply { Some(self.lock()?) } else { None };
         let mut actions = vec![];
         if let Some((from, to)) = self.interrupted_rename() {
             actions.push(format!(
@@ -61,10 +68,11 @@ impl Clove {
                 self.recover_rename_locked()?;
             }
         }
+        actions.extend(self.recover_trash(apply));
         let names = self.clone_names()?;
         let store = self.store()?;
         for n in &names {
-            let mount = self.clone_mount(n);
+            let mount = self.mount_of(n);
             if store.rewind_interrupted(&self.layout(), n, &mount) {
                 actions.push(format!("put back clone {n}: a rewind was interrupted"));
                 if apply {
@@ -87,8 +95,12 @@ impl Clove {
                 if !live(&n) {
                     actions.push(format!("remove half-created clone {n}"));
                     if apply {
-                        let _ = store.clone_detach(&self.layout(), &n, &self.clone_mount(&n), true);
-                        let _ = store.clone_delete(&self.layout(), &n, &self.clone_mount(&n));
+                        let mount = self.mount_of(&n);
+                        let _ = store.clone_detach(&self.layout(), &n, &mount, true);
+                        let _ = store.clone_delete(&self.layout(), &n, &mount);
+                        if mount != self.clone_mount(&n) {
+                            let _ = std::fs::remove_dir(&mount);
+                        }
                         std::fs::remove_dir_all(e.path())?;
                     }
                 }
@@ -96,13 +108,13 @@ impl Clove {
         }
         let pending = self.pending_removals();
         for n in &pending {
-            actions.push(format!("remove clone {n} once nothing uses it (asked earlier)"));
+            actions.push(pending_action(n));
         }
         // remove() takes the repo lock itself: release ours around it.
         let _lock = if apply && !pending.is_empty() {
             drop(_lock);
             self.remove_pending(&crate::events::Silent);
-            self.lock()?
+            Some(self.lock()?)
         } else {
             _lock
         };
@@ -115,7 +127,12 @@ impl Clove {
             if let Some(issue) = self.clone_issue(n, &meta.path, mounted) {
                 // A mounted worktree with nothing in it has nothing to lose.
                 // Anything else may hold work, and goes only as `rm` would let it.
-                let empty = mounted && crate::rename::is_empty_or_missing(&meta.path);
+                let empty = mounted
+                    && if meta.placed() {
+                        crate::placed::is_empty(&meta.path)
+                    } else {
+                        crate::rename::is_empty_or_missing(&meta.path)
+                    };
                 actions.push(if empty {
                     format!("remove clone {n}: {issue}")
                 } else {
@@ -131,6 +148,9 @@ impl Clove {
                 {
                     actions.push(format!("kept clone {n}: {e:#}"));
                     continue;
+                }
+                for f in self.teardown(n, &crate::events::Silent) {
+                    actions.push(format!("teardown of clone {n}: {f}"));
                 }
                 let _ = store.clone_detach(&self.layout(), n, &meta.mount, true);
                 let _ = std::fs::remove_dir_all(self.clone_admin(n));
@@ -177,8 +197,7 @@ impl Clove {
                 continue;
             };
             let known = live(&clone);
-            if ppid != 1 || (known && store.clone_attached(&self.layout(), &clone, &self.clone_mount(&clone)))
-            {
+            if ppid != 1 || (known && store.clone_attached(&self.layout(), &clone, &self.mount_of(&clone))) {
                 continue;
             }
             let what = exe
@@ -219,18 +238,40 @@ impl Clove {
         if let Some(cur) = self.current_generation()?
             && let Ok(rd) = std::fs::read_dir(self.golden_dir())
         {
+            // A newer generation is a running refresh's build, unless no
+            // refresh runs. Held while deleting so none starts meanwhile.
+            let idle = FileLock::try_acquire(&self.state.join("refresh.lock")).ok();
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
-                if n.starts_with("gen-") && n != format!("gen-{cur}") {
-                    actions.push(format!("remove old golden {n}"));
-                    if apply {
-                        if let Ok(g) = n[4..].parse::<u32>() {
-                            store.golden_drop(&self.layout(), g)?;
-                        }
-                        std::fs::remove_dir_all(e.path())?;
+                let Some(g) = n.strip_prefix("gen-").and_then(|g| g.parse::<u32>().ok()) else {
+                    continue;
+                };
+                if g == cur || (g > cur && idle.is_none()) {
+                    continue;
+                }
+                actions.push(format!("remove old golden {n}"));
+                if apply {
+                    store.golden_drop(&self.layout(), g)?;
+                    // The refresh that made it may be deleting it too.
+                    match std::fs::remove_dir_all(e.path()) {
+                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                        _ => {}
                     }
                 }
             }
+        }
+        let due = self.trash_due();
+        for p in &due {
+            actions.push(format!(
+                "delete {} from the trash ({}): {}",
+                p.item.entry.name,
+                crate::util::human_bytes(p.item.bytes),
+                p.why.label()
+            ));
+        }
+        if apply && !due.is_empty() {
+            drop(_lock);
+            self.expire_trash();
         }
         Ok(actions)
     }

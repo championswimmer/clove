@@ -179,6 +179,9 @@ fn aged_hit<T: Clone + 'static>(key: &str, max_age: Duration) -> Option<T> {
 
 /// How long disk usage figures are reused.
 pub(crate) const SIZE_TTL: Duration = Duration::from_secs(60);
+/// Same for trash entries: nothing writes to them, so their size only moves
+/// when the images they share blocks with go.
+pub(crate) const TRASH_SIZE_TTL: Duration = Duration::from_secs(600);
 
 /// Like [`get`] for answers that read the working tree at `tree`.
 #[cfg(test)]

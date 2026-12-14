@@ -10,6 +10,7 @@ import {
 import { useCloneActions } from "@/hooks/use-clone-actions";
 import { shortcutText } from "@/lib/clone-actions";
 import type { CloneInfo } from "@/lib/types";
+import { MoveToGroupSub } from "./groups";
 
 export function CloneMenu({ clone: c, root, children }: { clone: CloneInfo; root: string; children: ReactNode }) {
   return (
@@ -24,7 +25,8 @@ export function CloneMenu({ clone: c, root, children }: { clone: CloneInfo; root
 
 /** A clone's menu items, shared by its ••• button and its right-click menu: the actions that can run now. */
 export function CloneMenuItems({ clone: c, root }: { clone: CloneInfo; root: string }) {
-  const actions = useCloneActions(root, c).filter((a) => a.enabled);
+  // In a menu, "Move to group" opens its choices as a submenu.
+  const actions = useCloneActions(root, c).filter((a) => a.enabled && a.id !== "group");
   return (
     <>
       {actions.map((a, i) => {
@@ -33,6 +35,7 @@ export function CloneMenuItems({ clone: c, root }: { clone: CloneInfo; root: str
         return (
           <Fragment key={a.id}>
             {i > 0 && actions[i - 1].group !== a.group && <DropdownMenuSeparator />}
+            {a.id === "rename" && <MoveToGroupSub root={root} clones={[c.name]} />}
             <DropdownMenuItem variant={a.destructive ? "destructive" : "default"} onSelect={a.run}>
               <Icon /> {a.label}
               {shortcut && <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>}

@@ -59,6 +59,7 @@ steps:
     retry: 60
     expect: { not_json: [{ name: feat-busy }], absent: ["${clones}/feat-busy"] }
   - run: clove log --json
+    retry: 30
     expect: { json: [{ name: feat-busy }, { name: feat-dirty }, { name: feat-clean }] }
 
   - run: clove new a --json

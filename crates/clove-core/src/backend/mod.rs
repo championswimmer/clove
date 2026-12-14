@@ -21,13 +21,15 @@ mod sys_macos;
 compile_error!("clove supports macOS and Linux");
 
 #[cfg(target_os = "linux")]
-pub(crate) use sys_linux::proc_info;
+pub(crate) use sys_linux::fs_used_bytes;
 #[cfg(target_os = "linux")]
 pub(crate) use sys_linux::{is_mounted, users, users_of};
-#[cfg(target_os = "macos")]
-pub(crate) use sys_macos::proc_info;
+#[cfg(target_os = "linux")]
+pub(crate) use sys_linux::{proc_cwd, proc_info};
 #[cfg(target_os = "macos")]
 pub(crate) use sys_macos::{fs_type, is_mounted, users, users_of};
+#[cfg(target_os = "macos")]
+pub(crate) use sys_macos::{proc_cwd, proc_info};
 
 use crate::layout::Layout;
 use crate::repo::Clove;
@@ -187,6 +189,34 @@ pub(crate) trait Store: Sync {
     /// Deletes the clone's storage outside `clones/<name>` (if any).
     fn clone_delete(&self, l: &Layout, name: &str, mount: &Path) -> Result<()>;
     fn clone_attached(&self, l: &Layout, name: &str, mount: &Path) -> bool;
+    /// Moves a detached clone's storage that lives outside `clones/<name>`
+    /// into trash entry `id` (the state folder moves separately). No copy.
+    fn clone_trash(&self, _l: &Layout, _mount: &Path, _id: &str) -> Result<()> {
+        Ok(())
+    }
+    /// Puts trash entry `id`'s storage back as the clone at `mount`.
+    fn clone_untrash(&self, _l: &Layout, _id: &str, _mount: &Path) -> Result<()> {
+        Ok(())
+    }
+    /// Moves clone `name`'s checkpoint storage that lives outside its state
+    /// folder into trash entry `id`, if it isn't there yet. No copy.
+    fn checkpoints_trash(&self, _l: &Layout, _name: &str, _id: &str) -> Result<()> {
+        Ok(())
+    }
+    /// Puts trash entry `id`'s checkpoint storage back as clone `name`'s.
+    fn checkpoints_untrash(&self, _l: &Layout, _id: &str, _name: &str) -> Result<()> {
+        Ok(())
+    }
+    /// Whether entry `id` still holds storage outside its folder.
+    fn trash_holds(&self, _l: &Layout, _id: &str) -> bool {
+        false
+    }
+    /// Deletes entry `id`'s storage outside its folder (if any).
+    fn trash_delete(&self, _l: &Layout, _id: &str) -> Result<()> {
+        Ok(())
+    }
+    /// Bytes only entry `id` holds, its checkpoints included: what deleting it frees.
+    fn trash_bytes(&self, l: &Layout, id: &str) -> u64;
     /// (bytes the clone references, bytes only it holds).
     fn clone_bytes(&self, l: &Layout, name: &str, mount: &Path) -> (u64, u64);
 

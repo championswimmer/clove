@@ -9,8 +9,8 @@ env:
   CLOVE_SERVICE_DRY_RUN: "1"
 steps:
   # install, status and uninstall print nothing on stdout, even with --json.
-  - run: clove service install --json
-    expect: { stderr: [dev.clove.mount.plist] }
+  - run: clove service install --every 1h --json
+    expect: { stderr: [dev.clove.mount.plist, every 1h] }
   - run: ls ${home}/Library/LaunchAgents
     expect: { stdout: [clove] }
   - run: clove service status --json

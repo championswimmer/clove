@@ -4,6 +4,7 @@ import { CLOVE_PATH } from "@/components/glyph";
 import type { CloneInfo, CloneProcess, OtherWorktree, Pr } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ageOf, cloneState, labelSize, type StatePart, worktreeState } from "./geometry";
+import { PrIcon } from "./pr-icon";
 import type { Pull } from "./pull";
 
 /** What a radial menu is open on. */
@@ -82,6 +83,14 @@ export function StateLine({ parts }: { parts: StatePart[] }) {
     p.arrow ? (
       <span key={p.arrow} className="flex items-center">
         {p.arrow === "up" ? <ArrowUp className="size-2.5" /> : <ArrowDown className="size-2.5" />}
+        {p.text}
+      </span>
+    ) : p.pr ? (
+      <span
+        key="pr"
+        className={cn("flex items-center gap-0.5", p.tone === "rose" && "text-rose", p.tone === "sage" && "text-sage")}
+      >
+        <PrIcon state={p.pr} className="size-2.5" />
         {p.text}
       </span>
     ) : (

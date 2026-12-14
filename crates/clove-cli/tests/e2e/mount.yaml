@@ -1,0 +1,47 @@
+about: unmount takes every clone's files away without deleting them, mount brings them back intact, -C runs it from elsewhere.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove new a --json
+    capture: { a: path }
+  - run: clove new b --json
+    capture: { b: path }
+  - sh: echo wip > wip.txt && echo more >> app.txt
+    in: ${a}
+
+  - name: no argument unmounts them all
+    os: [macos]
+    run: clove unmount --json
+    expect: { json: { unmounted: [a, b] }, absent: ["${a}/app.txt", "${b}/app.txt"] }
+  - name: Linux keeps every clone on one volume, unmounted as a whole
+    os: [linux]
+    run: clove unmount --json
+    expect: { json: { unmounted: ["${clones}"] }, absent: ["${a}/app.txt", "${b}/app.txt"] }
+  - run: clove ls --json
+    expect: { json: [{ name: a, mounted: false }, { name: b, mounted: false }] }
+
+  - name: mount from another folder with -C
+    run: clove -C ${repo} mount --json
+    in: ${tmp}
+    expect:
+      json: { mounted: ["${a}", "${b}"] }
+      contains: { "${a}/wip.txt": wip, "${a}/app.txt": "hello\nmore", "${a}/.env": SECRET=1, "${a}/deps/installed": v1 }
+  - run: git status --porcelain
+    in: ${a}
+    expect: { stdout: [" M app.txt", "?? wip.txt"] }
+  - run: clove ls --json
+    expect: { json: [{ name: a, mounted: true, dirty: true }, { name: b, mounted: true, dirty: false }] }
+
+  - name: --force unmounts while a process works in the clone
+    spawn: sleep 300
+    as: sleeper
+    in: ${b}
+  - run: clove unmount b --force --json
+    os: [macos]
+    expect: { json: { unmounted: [b] }, absent: ["${b}/app.txt"] }
+  - run: clove unmount --force --json
+    os: [linux]
+    expect: { absent: ["${b}/app.txt"] }
+  - kill: sleeper
+  - run: clove mount --all-repos --json
+    expect: { json: { mounted: ["${b}"] }, exist: ["${b}/app.txt", "${a}/wip.txt"] }

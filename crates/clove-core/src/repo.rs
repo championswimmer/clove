@@ -45,6 +45,10 @@ pub struct GoldenMeta {
     /// Files copied from the main checkout (see `copy`).
     #[serde(default)]
     pub copied: Vec<String>,
+    /// Warm steps of detected nested projects that failed: the image was
+    /// built without them (see [`crate::config::Config::best_effort`]).
+    #[serde(default)]
+    pub failed_steps: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +77,19 @@ pub struct CloneMeta {
     /// link to it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<PastName>,
+    /// The agent sessions whose command made it, from their environment.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub made_by: Vec<crate::attention::AgentSession>,
+    /// The group it is filed under (see `groups`); forks inherit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+}
+
+impl CloneMeta {
+    /// Made with `--path`: the volume's root is the worktree.
+    pub fn placed(&self) -> bool {
+        self.path == self.mount
+    }
 }
 
 /// A name a clone had before a rename, with its folder and branch then.
@@ -127,6 +144,17 @@ pub struct CloneInfo {
     /// How many checkpoints it has (`before-rewind` included).
     #[serde(default)]
     pub checkpoints: u32,
+    /// `CLOVE_PORT_OFFSET`; none until the clone first gets its slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port_offset: Option<u32>,
+    /// `CLOVE_ID`; none until the clone first gets one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Made with `new --path`: `path` is the folder the caller chose.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub placed: bool,
 }
 
 pub struct Clove {
@@ -253,6 +281,28 @@ impl Clove {
     pub fn admin_dir(&self, admin: &str) -> PathBuf {
         self.common_dir.join("worktrees").join(admin)
     }
+    /// Where clone `name` is mounted: its record's, else (while it is being
+    /// made) the folder `new --path` reserved, else the default.
+    pub fn mount_of(&self, name: &str) -> PathBuf {
+        if let Ok(Some(m)) = self.clone_meta(name) {
+            return m.mount;
+        }
+        std::fs::read_to_string(self.clone_dir(name).join(PLACED_FILE))
+            .ok()
+            .map(|s| PathBuf::from(s.trim()))
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| self.clone_mount(name))
+    }
+    /// Clone `name`'s worktree, as [`Clove::mount_of`] finds its mount.
+    pub fn worktree_of(&self, name: &str) -> PathBuf {
+        if let Ok(Some(m)) = self.clone_meta(name) {
+            return m.path;
+        }
+        match std::fs::read_to_string(self.clone_dir(name).join(PLACED_FILE)) {
+            Ok(s) if Path::new(s.trim()).is_absolute() => PathBuf::from(s.trim()),
+            _ => self.clone_worktree(name),
+        }
+    }
     pub fn clone_admin(&self, name: &str) -> PathBuf {
         self.admin_dir(&format!("clove-{name}"))
     }
@@ -313,6 +363,9 @@ impl Clove {
     }
 }
 
+/// In a clone's state folder while `new --path` makes it: where it mounts.
+pub(crate) const PLACED_FILE: &str = "placed";
+
 pub fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<Option<T>> {
     match std::fs::read(path) {
         Ok(b) => Ok(Some(
@@ -340,10 +393,7 @@ pub fn env_token() -> Result<String> {
     {
         return Ok(t.trim().to_string());
     }
-    let mut bytes = [0u8; 16];
-    use std::io::Read;
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let token = crate::util::random_hex(16)?;
     std::fs::create_dir_all(state_home())?;
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -359,10 +409,15 @@ pub fn env_token() -> Result<String> {
     Ok(token)
 }
 
-/// Every repository clove knows about on this machine.
+/// Every repository clove knows about on this machine, in the user's order
+/// (see [`crate::repo_order`]).
 pub fn known_repos() -> Vec<RepoRecord> {
+    known_repos_in(&state_home())
+}
+
+pub(crate) fn known_repos_in(home: &Path) -> Vec<RepoRecord> {
     let mut out = vec![];
-    if let Ok(rd) = std::fs::read_dir(state_home().join("repos")) {
+    if let Ok(rd) = std::fs::read_dir(home.join("repos")) {
         for e in rd.flatten() {
             if let Ok(Some(r)) = read_json::<RepoRecord>(&e.path().join("repo.json")) {
                 out.push(r);
@@ -370,7 +425,7 @@ pub fn known_repos() -> Vec<RepoRecord> {
         }
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
-    out
+    crate::repo_order::arrange(out, &crate::repo_order::saved(home), |r| &r.root)
 }
 
 /// Clone names: letters, digits, `.`, `_`, `-`. Branch slashes become dashes.

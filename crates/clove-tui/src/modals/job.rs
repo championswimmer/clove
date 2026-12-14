@@ -32,6 +32,11 @@ impl App {
         };
         match find(KEYS, k) {
             Some(JobKey::Close) => return (None, vec![]),
+            Some(JobKey::Cancel) if job.running() && matches!(job.task, Task::Init | Task::Refresh) => {
+                let root = job.repo.clone();
+                return (Some(Modal::Job(id)), vec![Effect::CancelRefresh { root }]);
+            }
+            Some(JobKey::Cancel) => {}
             Some(JobKey::Lines(n)) => scroll_job(job, n, page),
             Some(JobKey::Page(n)) => scroll_job(job, n * page as isize, page),
             Some(JobKey::Top) => {
@@ -79,6 +84,8 @@ impl App {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JobKey {
     Close,
+    /// Stop a running refresh or init.
+    Cancel,
     Lines(isize),
     Page(isize),
     Top,
@@ -102,20 +109,26 @@ pub const KEYS: &[Binding<JobKey>] = &[
         "hide",
         JobKey::Close,
     ),
+    bind(&[Any(Char('x'))], "x", "cancel", JobKey::Cancel)
+        .tip("stop the build; the current golden image stays"),
     bind(&[Any(Char('<'))], "<", "narrower", JobKey::Resize(-2)),
     bind(&[Any(Char('>'))], ">", "wider", JobKey::Resize(2)),
     bind(&[Any(Char('='))], "=", "reset", JobKey::Resize(0)),
 ];
 
-pub fn hints() -> Vec<Hint> {
-    [JobKey::Lines(1), JobKey::Follow, JobKey::Close]
+pub fn hints(job: Option<&Job>) -> Vec<Hint> {
+    let mut v: Vec<Hint> = [JobKey::Lines(1), JobKey::Follow, JobKey::Close]
         .map(|a| hint(KEYS, a))
-        .to_vec()
+        .to_vec();
+    if job.is_some_and(|j| j.running() && matches!(j.task, Task::Init | Task::Refresh)) {
+        v.insert(0, hint(KEYS, JobKey::Cancel));
+    }
+    v
 }
 
 /// One step of a job, its name and detail cut to `w`; tips for both go on
 /// line `li` of `tips`.
-fn step_line<'a>(s: &StepRow, now_ms: u64, w: usize, li: usize, tips: &mut SpanTips) -> Line<'a> {
+pub(crate) fn step_line<'a>(s: &StepRow, now_ms: u64, w: usize, li: usize, tips: &mut SpanTips) -> Line<'a> {
     let (icon, istyle, nstyle, right) = match &s.state {
         StepState::Running { since_ms } => (
             spinner(now_ms).to_string(),
@@ -126,6 +139,7 @@ fn step_line<'a>(s: &StepRow, now_ms: u64, w: usize, li: usize, tips: &mut SpanT
         StepState::Done { ms } => ("✓".into(), fg(SAGE), Style::new(), fmt::secs(*ms)),
         StepState::Skipped { reason } => ("–".into(), muted(), muted(), reason.clone()),
         StepState::Failed => ("✗".into(), fg(RED), fg(RED), "failed".into()),
+        StepState::Pending => ("○".into(), muted(), muted(), String::new()),
     };
     // A skipped step keeps its name; its reason gives way instead.
     let (name, right) = if matches!(s.state, StepState::Skipped { .. }) {

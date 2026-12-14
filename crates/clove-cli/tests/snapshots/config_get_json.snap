@@ -29,7 +29,7 @@ exit: 0
     "kind": {
       "type": "text"
     },
-    "help": "where clones mount; {repo}, {repo_parent} and ~ expand",
+    "help": "where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand",
     "default": "resolved",
     "layers": [
       null,
@@ -204,16 +204,16 @@ exit: 0
     "kind": {
       "type": "int"
     },
-    "help": "nested projects with their own lockfile whose installs are warmed, per kind (js, python, go, ...); a kind above it gets none and doctor names them; 0 turns them off",
+    "help": "nested projects with their own lockfile whose installs are warmed, per kind (js, python, go, ...); a kind above it gets none, and init, config, status and doctor name them; 0 turns them off",
     "default": {
-      "value": "10"
+      "value": "25"
     },
     "layers": [
       null,
       null,
       null
     ],
-    "effective": "10",
+    "effective": "25",
     "source": null
   },
   {
@@ -293,6 +293,44 @@ exit: 0
     "source": null
   },
   {
+    "key": "trash.keep",
+    "label": "keep in trash",
+    "section": "cleanup",
+    "kind": {
+      "type": "duration"
+    },
+    "help": "removed clones stay in the trash this long, restorable with clove restore; 0 deletes them at once",
+    "default": {
+      "value": "[T]"
+    },
+    "layers": [
+      null,
+      null,
+      null
+    ],
+    "effective": "[T]",
+    "source": null
+  },
+  {
+    "key": "trash.min_free",
+    "label": "keep free",
+    "section": "cleanup",
+    "kind": {
+      "type": "min_free"
+    },
+    "help": "below this much free disk the oldest trash goes early: a size ([SIZE]) or a share (10%); 0 never",
+    "default": {
+      "value": "10%, up to [SIZE]"
+    },
+    "layers": [
+      null,
+      null,
+      null
+    ],
+    "effective": "10%, up to [SIZE]",
+    "source": null
+  },
+  {
     "key": "update.strategy",
     "label": "update by",
     "section": "clones",
@@ -332,6 +370,25 @@ exit: 0
       null
     ],
     "effective": "claude",
+    "source": null
+  },
+  {
+    "key": "agents.auto_update",
+    "label": "update agents",
+    "section": "agents",
+    "kind": {
+      "type": "bool"
+    },
+    "help": "after a clove upgrade, refresh the agent setup clove agents install wrote; read from ~/.config/clove/config.toml only",
+    "default": {
+      "value": "true"
+    },
+    "layers": [
+      null,
+      null,
+      null
+    ],
+    "effective": "true",
     "source": null
   }
 ]

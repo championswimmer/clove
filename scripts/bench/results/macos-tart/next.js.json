@@ -1,0 +1,2243 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "next.js",
+  "url": "https://github.com/vercel/next.js",
+  "commit": "7225f6786c09b75a375b15c3d26fb9afc970e86e",
+  "why": "The largest JS monorepo here: pnpm workspaces and turbo, 35k tracked files.",
+  "toolchains": [
+    "pnpm",
+    "turbo",
+    "node"
+  ],
+  "machine": {
+    "id": "macos-tart",
+    "target": "tart",
+    "os": "macos",
+    "arch": "arm64",
+    "cpus": 10,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": "Apple M4 Max (Virtual)",
+    "model": "VirtualMac2,1",
+    "mem_gb": 32,
+    "os_version": "macOS 26.6.2"
+  },
+  "started_at": "2026-11-30T06:53:20+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.56.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/Users/admin/clove-bench/next.js/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /Users/admin/clove-bench/next.js/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "fatal: gitfile does not point to a valid repository: /Users/admin/clove-bench-src/.git",
+      "config": "git config --local:\ngtr.worktrees.dir = /Users/admin/clove-bench/next.js/wt/gtr\ngtr.copy.includeDirs = .github/actions/needs-triage/node_modules\ngtr.copy.includeDirs = .github/actions/next-integration-stat/node_modules\ngtr.copy.includeDirs = .github/actions/pr-auto-label/node_modules\ngtr.copy.includeDirs = .github/actions/pr-stack-ci-gate/node_modules\ngtr.copy.includeDirs = .github/actions/validate-docs-links/node_modules\ngtr.copy.includeDirs = .github/node_modules\ngtr.copy.includeDirs = .turbo\ngtr.copy.includeDirs = apps/bundle-analyzer/.next\ngtr.copy.includeDirs = apps/bundle-analyzer/.turbo\ngtr.copy.includeDirs = apps/bundle-analyzer/dist\ngtr.copy.includeDirs = apps/bundle-analyzer/node_modules\ngtr.copy.includeDirs = bench/app-router-server/node_modules\ngtr.copy.includeDirs = bench/fuzzponent/node_modules\ngtr.copy.includeDirs = bench/heavy-npm-deps/node_modules\ngtr.copy.includeDirs = bench/large-app-router/node_modules\ngtr.copy.includeDirs = bench/module-cost/node_modules\ngtr.copy.includeDirs = bench/nested-deps-app-router-many-pages/node_modules\ngtr.copy.includeDirs = bench/nested-deps-app-router/node_modules\ngtr.copy.includeDirs = bench/nested-deps/node_modules\ngtr.copy.includeDirs = bench/next-minimal-server/node_modules\ngtr.copy.includeDirs = bench/recursive-delete/node_modules\ngtr.copy.includeDirs = bench/rendering/node_modules\ngtr.copy.includeDirs = bench/vercel/node_modules\ngtr.copy.includeDirs = crates/next-core/js/.turbo\ngtr.copy.includeDirs = crates/next-core/js/node_modules\ngtr.copy.includeDirs = node_modules\ngtr.copy.includeDirs = packages/create-next-app/.turbo\ngtr.copy.includeDirs = packages/create-next-app/dist\ngtr.copy.includeDirs = packages/create-next-app/node_modules\ngtr.copy.includeDirs = packages/devlow-bench/.turbo\ngtr.copy.includeDirs = packages/devlow-bench/dist\ngtr.copy.includeDirs = packages/devlow-bench/node_modules\ngtr.copy.includeDirs = packages/eslint-config-next/.turbo\ngtr.copy.includeDirs = packages/eslint-config-next/dist\ngtr.copy.includeDirs = packages/eslint-config-next/node_modules\ngtr.copy.includeDirs = packages/eslint-plugin-internal/node_modules\ngtr.copy.includeDirs = packages/eslint-plugin-next/.turbo\ngtr.copy.includeDirs = packages/eslint-plugin-next/dist\ngtr.copy.includeDirs = packages/eslint-plugin-next/node_modules\ngtr.copy.includeDirs = packages/font/.turbo\ngtr.copy.includeDirs = packages/font/dist\ngtr.copy.includeDirs = packages/font/node_modules\ngtr.copy.includeDirs = packages/next-bundle-analyzer/node_modules\ngtr.copy.includeDirs = packages/next-codemod/.turbo\ngtr.copy.includeDirs = packages/next-codemod/node_modules\ngtr.copy.includeDirs = packages/next-env/.turbo\ngtr.copy.includeDirs = packages/next-env/dist\ngtr.copy.includeDirs = packages/next-env/node_modules\ngtr.copy.includeDirs = packages/next-mcp/.turbo\ngtr.copy.includeDirs = packages/next-mcp/dist\ngtr.copy.includeDirs = packages/next-mcp/node_modules\ngtr.copy.includeDirs = packages/next-mdx/node_modules\ngtr.copy.includeDirs = packages/next-playwright/.turbo\ngtr.copy.includeDirs = packages/next-playwright/dist\ngtr.copy.includeDirs = packages/next-playwright/node_modules\ngtr.copy.includeDirs = packages/next-polyfill-module/.turbo\ngtr.copy.includeDirs = packages/next-polyfill-module/dist\ngtr.copy.includeDirs = packages/next-polyfill-module/node_modules\ngtr.copy.includeDirs = packages/next-polyfill-nomodule/.turbo\ngtr.copy.includeDirs = packages/next-polyfill-nomodule/dist\ngtr.copy.includeDirs = packages/next-polyfill-nomodule/node_modules\ngtr.copy.includeDirs = packages/next-routing/.turbo\ngtr.copy.includeDirs = packages/next-routing/dist\ngtr.copy.includeDirs = packages/next-routing/node_modules\ngtr.copy.includeDirs = packages/next-rspack/node_modules\ngtr.copy.includeDirs = packages/next-swc/node_modules\ngtr.copy.includeDirs = packages/next/.turbo\ngtr.copy.includeDirs = packages/next/dist\ngtr.copy.includeDirs = packages/next/node_modules\ngtr.copy.includeDirs = packages/react-refresh-utils/.turbo\ngtr.copy.includeDirs = packages/react-refresh-utils/dist\ngtr.copy.includeDirs = packages/react-refresh-utils/node_modules\ngtr.copy.includeDirs = packages/third-parties/.turbo\ngtr.copy.includeDirs = packages/third-parties/dist\ngtr.copy.includeDirs = packages/third-parties/node_modules\ngtr.copy.includeDirs = packages/tracing-napi/.turbo\ngtr.copy.includeDirs = packages/tracing-napi/dist\ngtr.copy.includeDirs = packages/tracing-napi/node_modules\ngtr.copy.includeDirs = rspack/crates/binding/node_modules\ngtr.copy.includeDirs = rspack/node_modules\ngtr.copy.includeDirs = turbopack/benchmark-apps/node_modules\ngtr.copy.includeDirs = turbopack/crates/turbopack-cli/js/node_modules\ngtr.copy.includeDirs = turbopack/crates/turbopack-ecmascript-runtime/js/node_modules\ngtr.copy.includeDirs = turbopack/crates/turbopack-node/js/node_modules\ngtr.copy.includeDirs = turbopack/crates/turbopack-tests/tests/execution/node_modules\ngtr.hook.postCreate = sh /Users/admin/clove-bench/next.js/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/Users/admin/clove-bench/next.js/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /Users/admin/clove-bench/next.js/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 5.636642416999166,
+    "main_setup_s": 124.70527150000089,
+    "main_setup_steps": {
+      "pnpm": 60.70900011062622,
+      "pnpm-.github": 2.8329999446868896,
+      "pnpm-rspack": 1.8999998569488525,
+      "pnpm-rspack-crates-binding": 0.0690000057220459,
+      "pnpm-turbopack-benchmark-apps": 29.871000051498413,
+      "build": 29.27300000190735
+    },
+    "clove_init_s": 114.44977637500051,
+    "clove_init_disk_bytes": 4113580032,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 573.088583
+      },
+      {
+        "step": "mount",
+        "ms": 187.67945799999998
+      },
+      {
+        "step": "checkout",
+        "ms": 3279.034625
+      },
+      {
+        "step": "warm pnpm",
+        "ms": 51176.505249999995
+      },
+      {
+        "step": "warm pnpm-.github",
+        "ms": 2359.869584
+      },
+      {
+        "step": "warm pnpm-rspack",
+        "ms": 1281.250625
+      },
+      {
+        "step": "warm pnpm-rspack-crates-binding",
+        "ms": 66.224666
+      },
+      {
+        "step": "warm pnpm-turbopack-benchmark-apps",
+        "ms": 25730.693
+      },
+      {
+        "step": "warm build",
+        "ms": 26076.160125000002
+      },
+      {
+        "step": "index",
+        "ms": 374.326459
+      },
+      {
+        "step": "unmount",
+        "ms": 1165.631208
+      }
+    ],
+    "rift_init_s": 0.01549733399951947
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T06:57:34+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 33.370598290999624,
+      "create_s": 2.743740833000629,
+      "setup_s": 30.626848083000368,
+      "disk_bytes": 751452160,
+      "du_bytes": 3661918208,
+      "status_s": 0.6894149999989168,
+      "check_ok": true,
+      "check_s": 0.1331279589994665,
+      "rm_s": 18.32037654100168,
+      "steps": {
+        "pnpm": 18.388000011444092,
+        "pnpm-.github": 1.4850001335144043,
+        "pnpm-rspack": 0.8469998836517334,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 7.960999965667725,
+        "build": 1.8050000667572021
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T06:58:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8941066250008589,
+      "create_s": 0.8941051670008164,
+      "setup_s": null,
+      "disk_bytes": 14290944,
+      "du_bytes": 3711422464,
+      "status_s": 0.410793625000224,
+      "check_ok": true,
+      "check_s": 0.1362582919991837,
+      "rm_s": 1.4620322499995382,
+      "steps": {},
+      "clove": {
+        "total_ms": 852.3686670000001,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.069875
+          },
+          {
+            "step": "mount",
+            "ms": 469.390334
+          },
+          {
+            "step": "checkout",
+            "ms": 263.475834
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-0-clove/next.js"
+    },
+    {
+      "rep": 0,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T06:58:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4582949579998967,
+      "create_s": 0.4582931250006368,
+      "setup_s": null,
+      "disk_bytes": 13021184,
+      "du_bytes": 3711422464,
+      "status_s": 0.42328783400080283,
+      "check_ok": true,
+      "check_s": 0.13371833300152502,
+      "rm_s": 1.5119364999991376,
+      "steps": {},
+      "clove": {
+        "total_ms": 424.326417,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.324125
+          },
+          {
+            "step": "checkout",
+            "ms": 295.456917
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-0-clove-spare/next.js"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T06:58:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 47.594977083999765,
+      "create_s": 47.594973541999934,
+      "setup_s": null,
+      "disk_bytes": 641982464,
+      "du_bytes": 3798351872,
+      "status_s": 0.7495993329994235,
+      "check_ok": true,
+      "check_s": 0.132737542000541,
+      "rm_s": 19.870747666998795,
+      "steps": {
+        "pnpm": 1.3249998092651367,
+        "pnpm-.github": 0.14999985694885254,
+        "pnpm-rspack": 0.08699989318847656,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.11299991607666016,
+        "build": 2.1100001335144043
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T07:00:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.79230104100134,
+      "create_s": 45.79229387500163,
+      "setup_s": null,
+      "disk_bytes": 643620864,
+      "du_bytes": 3798212608,
+      "status_s": 0.30859091599995736,
+      "check_ok": true,
+      "check_s": 0.13391641599992,
+      "rm_s": 18.23687187500036,
+      "steps": {
+        "pnpm": 1.0470001697540283,
+        "pnpm-.github": 0.13199996948242188,
+        "pnpm-rspack": 0.08799982070922852,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 0.12299990653991699,
+        "build": 2.180000066757202
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T07:01:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.52456916600022,
+      "create_s": 30.52456541599895,
+      "setup_s": null,
+      "disk_bytes": 752218112,
+      "du_bytes": 3661918208,
+      "status_s": 1.4155611659989518,
+      "check_ok": true,
+      "check_s": 0.13370887500059325,
+      "rm_s": 18.76190116700127,
+      "steps": {
+        "pnpm": 15.851999998092651,
+        "pnpm-.github": 1.0939998626708984,
+        "pnpm-rspack": 0.5669999122619629,
+        "pnpm-rspack-crates-binding": 0.06999993324279785,
+        "pnpm-turbopack-benchmark-apps": 8.26200008392334,
+        "build": 1.8400001525878906
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 6,
+      "warmup": true,
+      "started_at": "2026-11-30T07:02:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 20.95059483300065,
+      "create_s": 14.073430541000562,
+      "setup_s": 6.87715258299977,
+      "disk_bytes": 338952192,
+      "du_bytes": 3858149376,
+      "status_s": 1.3544216660011443,
+      "check_ok": true,
+      "check_s": 0.1408108749983512,
+      "rm_s": 16.11378258300101,
+      "steps": {
+        "pnpm": 1.1530001163482666,
+        "pnpm-.github": 0.17799997329711914,
+        "pnpm-rspack": 0.10300016403198242,
+        "pnpm-rspack-crates-binding": 0.0690000057220459,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 5.197999954223633
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:02:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.9501942089991644,
+      "create_s": 0.9501927919991431,
+      "setup_s": null,
+      "disk_bytes": 13258752,
+      "du_bytes": 3711422464,
+      "status_s": 0.41217812499962747,
+      "check_ok": true,
+      "check_s": 0.1417684169991844,
+      "rm_s": 1.564852500001507,
+      "steps": {},
+      "clove": {
+        "total_ms": 915.896125,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.082917
+          },
+          {
+            "step": "mount",
+            "ms": 524.361041
+          },
+          {
+            "step": "checkout",
+            "ms": 267.0245
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-1-clove/next.js"
+    },
+    {
+      "rep": 1,
+      "tool": "clove-spare",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:03:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.43803200000002107,
+      "create_s": 0.4380309579992172,
+      "setup_s": null,
+      "disk_bytes": 13053952,
+      "du_bytes": 3711422464,
+      "status_s": 0.42055883400098537,
+      "check_ok": true,
+      "check_s": 0.13328795800043736,
+      "rm_s": 1.3583562910007458,
+      "steps": {},
+      "clove": {
+        "total_ms": 405.330125,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.291417
+          },
+          {
+            "step": "checkout",
+            "ms": 282.71495899999996
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-1-clove-spare/next.js"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:03:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 52.448664166000526,
+      "create_s": 52.44865950000167,
+      "setup_s": null,
+      "disk_bytes": 641032192,
+      "du_bytes": 3798351872,
+      "status_s": 0.8087802909994934,
+      "check_ok": true,
+      "check_s": 0.1379694589995779,
+      "rm_s": 19.734148291001475,
+      "steps": {
+        "pnpm": 1.5399999618530273,
+        "pnpm-.github": 0.18899989128112793,
+        "pnpm-rspack": 0.08699989318847656,
+        "pnpm-rspack-crates-binding": 0.07300019264221191,
+        "pnpm-turbopack-benchmark-apps": 0.11599993705749512,
+        "build": 6.575999975204468
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:04:32+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.23087779100024,
+      "create_s": 45.23087254100028,
+      "setup_s": null,
+      "disk_bytes": 643706880,
+      "du_bytes": 3798212608,
+      "status_s": 0.5842350419989089,
+      "check_ok": true,
+      "check_s": 0.13514224999926228,
+      "rm_s": 18.18628995799918,
+      "steps": {
+        "pnpm": 1.0130000114440918,
+        "pnpm-.github": 0.13400006294250488,
+        "pnpm-rspack": 0.08999991416931152,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.11800003051757812,
+        "build": 2.169999837875366
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:05:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.509353750001537,
+      "create_s": 30.509349750000183,
+      "setup_s": null,
+      "disk_bytes": 751964160,
+      "du_bytes": 3661918208,
+      "status_s": 1.34942670899909,
+      "check_ok": true,
+      "check_s": 0.13032162499985134,
+      "rm_s": 18.082619417000387,
+      "steps": {
+        "pnpm": 15.871999979019165,
+        "pnpm-.github": 1.0160000324249268,
+        "pnpm-rspack": 0.5690000057220459,
+        "pnpm-rspack-crates-binding": 0.0690000057220459,
+        "pnpm-turbopack-benchmark-apps": 8.233999967575073,
+        "build": 1.9509999752044678
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:06:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.133329124999364,
+      "create_s": 14.106310291999762,
+      "setup_s": 7.027010750000045,
+      "disk_bytes": 339120128,
+      "du_bytes": 3858149376,
+      "status_s": 1.3979699579995213,
+      "check_ok": true,
+      "check_s": 0.13011112499953015,
+      "rm_s": 16.27418383300028,
+      "steps": {
+        "pnpm": 1.181999921798706,
+        "pnpm-.github": 0.18200016021728516,
+        "pnpm-rspack": 0.127000093460083,
+        "pnpm-rspack-crates-binding": 0.07000017166137695,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 5.2900002002716064
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:07:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.91721945899917,
+      "create_s": 2.9842906670000957,
+      "setup_s": 27.932919709001,
+      "disk_bytes": 753942528,
+      "du_bytes": 3661918208,
+      "status_s": 0.31750724999983504,
+      "check_ok": true,
+      "check_s": 0.13765624999905413,
+      "rm_s": 18.281470582998736,
+      "steps": {
+        "pnpm": 15.954999923706055,
+        "pnpm-.github": 0.877000093460083,
+        "pnpm-rspack": 0.4930000305175781,
+        "pnpm-rspack-crates-binding": 0.06500005722045898,
+        "pnpm-turbopack-benchmark-apps": 8.699000120162964,
+        "build": 1.7920000553131104
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove-spare",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:08:17+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.41134054099893547,
+      "create_s": 0.4113389999984065,
+      "setup_s": null,
+      "disk_bytes": 13053952,
+      "du_bytes": 3711422464,
+      "status_s": 0.4202267920009035,
+      "check_ok": true,
+      "check_s": 0.13747116599915898,
+      "rm_s": 1.3789532909995614,
+      "steps": {},
+      "clove": {
+        "total_ms": 379.102375,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.307084
+          },
+          {
+            "step": "checkout",
+            "ms": 287.08158299999997
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-2-clove-spare/next.js"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:08:26+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.030758708000576,
+      "create_s": 45.03075262499988,
+      "setup_s": null,
+      "disk_bytes": 641662976,
+      "du_bytes": 3798351872,
+      "status_s": 0.9467503329997271,
+      "check_ok": true,
+      "check_s": 0.1353505419992871,
+      "rm_s": 20.238105124999493,
+      "steps": {
+        "pnpm": 1.0149998664855957,
+        "pnpm-.github": 0.1549999713897705,
+        "pnpm-rspack": 0.08600020408630371,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.11600017547607422,
+        "build": 2.2039999961853027
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:09:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.88390620800055,
+      "create_s": 43.88389958299922,
+      "setup_s": null,
+      "disk_bytes": 643796992,
+      "du_bytes": 3798212608,
+      "status_s": 0.35250920900034544,
+      "check_ok": true,
+      "check_s": 0.1320283749992086,
+      "rm_s": 18.340884999999616,
+      "steps": {
+        "pnpm": 1.0140001773834229,
+        "pnpm-.github": 0.12899994850158691,
+        "pnpm-rspack": 0.08699989318847656,
+        "pnpm-rspack-crates-binding": 0.06999993324279785,
+        "pnpm-turbopack-benchmark-apps": 0.11300015449523926,
+        "build": 2.0810000896453857
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:10:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.291876708999553,
+      "create_s": 30.2918723340008,
+      "setup_s": null,
+      "disk_bytes": 752533504,
+      "du_bytes": 3661918208,
+      "status_s": 0.4947823340007744,
+      "check_ok": true,
+      "check_s": 0.13525149999986752,
+      "rm_s": 18.419979291000345,
+      "steps": {
+        "pnpm": 15.779000043869019,
+        "pnpm-.github": 1.1329998970031738,
+        "pnpm-rspack": 0.5789999961853027,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 8.138999938964844,
+        "build": 1.8320000171661377
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:11:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.093563667000126,
+      "create_s": 14.135985499999151,
+      "setup_s": 6.957569707999937,
+      "disk_bytes": 338944000,
+      "du_bytes": 3858149376,
+      "status_s": 1.363315208000131,
+      "check_ok": true,
+      "check_s": 0.1405348749995028,
+      "rm_s": 15.984401583998988,
+      "steps": {
+        "pnpm": 1.2139999866485596,
+        "pnpm-.github": 0.17599987983703613,
+        "pnpm-rspack": 0.10199999809265137,
+        "pnpm-rspack-crates-binding": 0.06399989128112793,
+        "pnpm-turbopack-benchmark-apps": 0.12000012397766113,
+        "build": 5.226000070571899
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:12:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.457881750000524,
+      "create_s": 2.710457707999012,
+      "setup_s": 27.747411459000432,
+      "disk_bytes": 752242688,
+      "du_bytes": 3661918208,
+      "status_s": 0.7466020419997221,
+      "check_ok": true,
+      "check_s": 0.13132274999952642,
+      "rm_s": 18.626535125000373,
+      "steps": {
+        "pnpm": 15.200999975204468,
+        "pnpm-.github": 0.9800000190734863,
+        "pnpm-rspack": 0.5499999523162842,
+        "pnpm-rspack-crates-binding": 0.06699991226196289,
+        "pnpm-turbopack-benchmark-apps": 9.043999910354614,
+        "build": 1.8570001125335693
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:13:21+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.9473601249992498,
+      "create_s": 0.9473587499996938,
+      "setup_s": null,
+      "disk_bytes": 13295616,
+      "du_bytes": 3711422464,
+      "status_s": 0.40256041700013157,
+      "check_ok": true,
+      "check_s": 0.14347045800059277,
+      "rm_s": 1.4607729580002342,
+      "steps": {},
+      "clove": {
+        "total_ms": 911.297959,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.083416
+          },
+          {
+            "step": "mount",
+            "ms": 513.554209
+          },
+          {
+            "step": "checkout",
+            "ms": 271.009708
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-2-clove/next.js"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:13:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.31079212500117,
+      "create_s": 42.31078866700045,
+      "setup_s": null,
+      "disk_bytes": 641847296,
+      "du_bytes": 3798351872,
+      "status_s": 0.5059773330012831,
+      "check_ok": true,
+      "check_s": 0.13658270799896854,
+      "rm_s": 20.31816195799911,
+      "steps": {
+        "pnpm": 1.057999849319458,
+        "pnpm-.github": 0.1400001049041748,
+        "pnpm-rspack": 0.10700011253356934,
+        "pnpm-rspack-crates-binding": 0.07800006866455078,
+        "pnpm-turbopack-benchmark-apps": 0.125,
+        "build": 2.065000057220459
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:14:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.37098470800083,
+      "create_s": 44.37098175000028,
+      "setup_s": null,
+      "disk_bytes": 643878912,
+      "du_bytes": 3798212608,
+      "status_s": 0.552494374998787,
+      "check_ok": true,
+      "check_s": 0.1466723749999801,
+      "rm_s": 18.39898733300106,
+      "steps": {
+        "pnpm": 1.0069999694824219,
+        "pnpm-.github": 0.13399982452392578,
+        "pnpm-rspack": 0.08599996566772461,
+        "pnpm-rspack-crates-binding": 0.06699991226196289,
+        "pnpm-turbopack-benchmark-apps": 0.11400008201599121,
+        "build": 2.138000011444092
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:15:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.0228710829997,
+      "create_s": 31.022866082999826,
+      "setup_s": null,
+      "disk_bytes": 752508928,
+      "du_bytes": 3661918208,
+      "status_s": 0.3734087090015237,
+      "check_ok": true,
+      "check_s": 0.1300559589999466,
+      "rm_s": 19.027414959000453,
+      "steps": {
+        "pnpm": 16.231000185012817,
+        "pnpm-.github": 1.0079998970031738,
+        "pnpm-rspack": 0.5690000057220459,
+        "pnpm-rspack-crates-binding": 0.07000017166137695,
+        "pnpm-turbopack-benchmark-apps": 8.385999917984009,
+        "build": 1.9609999656677246
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:16:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.225123541998983,
+      "create_s": 14.25380183299967,
+      "setup_s": 6.9713122909997765,
+      "disk_bytes": 338874368,
+      "du_bytes": 3858149376,
+      "status_s": 1.3684288750009728,
+      "check_ok": true,
+      "check_s": 0.1401745410003059,
+      "rm_s": 16.127747208000073,
+      "steps": {
+        "pnpm": 1.1949999332427979,
+        "pnpm-.github": 0.1789999008178711,
+        "pnpm-rspack": 0.10899996757507324,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 5.24399995803833
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:17:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.643748374999632,
+      "create_s": 2.730316707999009,
+      "setup_s": 27.91342395799984,
+      "disk_bytes": 755163136,
+      "du_bytes": 3661918208,
+      "status_s": 1.3009437500004424,
+      "check_ok": true,
+      "check_s": 0.15062570800000685,
+      "rm_s": 18.020572291999997,
+      "steps": {
+        "pnpm": 15.805999994277954,
+        "pnpm-.github": 1.0049998760223389,
+        "pnpm-rspack": 0.5840001106262207,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 8.375,
+        "build": 2.0249998569488525
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:18:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.9674041670004954,
+      "create_s": 0.9674025840013201,
+      "setup_s": null,
+      "disk_bytes": 13238272,
+      "du_bytes": 3711422464,
+      "status_s": 0.4114098330010165,
+      "check_ok": true,
+      "check_s": 0.1431180409999797,
+      "rm_s": 11.872650290999445,
+      "steps": {},
+      "clove": {
+        "total_ms": 924.645875,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.120375
+          },
+          {
+            "step": "mount",
+            "ms": 509.996834
+          },
+          {
+            "step": "checkout",
+            "ms": 288.4005
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-3-clove/next.js"
+    },
+    {
+      "rep": 3,
+      "tool": "clove-spare",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:18:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4269094169994787,
+      "create_s": 0.4269078339984844,
+      "setup_s": null,
+      "disk_bytes": 13053952,
+      "du_bytes": 3711422464,
+      "status_s": 0.4249068749995786,
+      "check_ok": true,
+      "check_s": 0.13330612500067218,
+      "rm_s": 1.5826643750006042,
+      "steps": {},
+      "clove": {
+        "total_ms": 400.758416,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.330916
+          },
+          {
+            "step": "checkout",
+            "ms": 294.66975
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-3-clove-spare/next.js"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:18:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.67499833299917,
+      "create_s": 44.67499441600012,
+      "setup_s": null,
+      "disk_bytes": 644034560,
+      "du_bytes": 3798212608,
+      "status_s": 1.1353360409993911,
+      "check_ok": true,
+      "check_s": 0.13423095800135343,
+      "rm_s": 18.163736583001082,
+      "steps": {
+        "pnpm": 1.0260000228881836,
+        "pnpm-.github": 0.1700000762939453,
+        "pnpm-rspack": 0.08699989318847656,
+        "pnpm-rspack-crates-binding": 0.06500005722045898,
+        "pnpm-turbopack-benchmark-apps": 0.11600017547607422,
+        "build": 2.1549999713897705
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:20:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.863621375001458,
+      "create_s": 30.86361741700057,
+      "setup_s": null,
+      "disk_bytes": 753311744,
+      "du_bytes": 3661918208,
+      "status_s": 0.3711017920013546,
+      "check_ok": true,
+      "check_s": 0.12920487500014133,
+      "rm_s": 17.795656708000024,
+      "steps": {
+        "pnpm": 16.338000059127808,
+        "pnpm-.github": 1.0829999446868896,
+        "pnpm-rspack": 0.6030001640319824,
+        "pnpm-rspack-crates-binding": 0.07499980926513672,
+        "pnpm-turbopack-benchmark-apps": 8.20900011062622,
+        "build": 1.74399995803833
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:20:59+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.439037999998618,
+      "create_s": 14.539761750000253,
+      "setup_s": 6.899267957998745,
+      "disk_bytes": 338808832,
+      "du_bytes": 3858149376,
+      "status_s": 1.3562434579998808,
+      "check_ok": true,
+      "check_s": 0.13792479200128582,
+      "rm_s": 15.85489166699881,
+      "steps": {
+        "pnpm": 1.1559998989105225,
+        "pnpm-.github": 0.1770000457763672,
+        "pnpm-rspack": 0.09800004959106445,
+        "pnpm-rspack-crates-binding": 0.06400012969970703,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 5.230999946594238
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:21:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 31.12690633300008,
+      "create_s": 2.783633416998782,
+      "setup_s": 28.343264250001084,
+      "disk_bytes": 752099328,
+      "du_bytes": 3661918208,
+      "status_s": 0.46160183399842936,
+      "check_ok": true,
+      "check_s": 0.12790737500108662,
+      "rm_s": 18.317485208999642,
+      "steps": {
+        "pnpm": 16.131999969482422,
+        "pnpm-.github": 0.8569998741149902,
+        "pnpm-rspack": 0.5099999904632568,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 8.933000087738037,
+        "build": 1.7900002002716064
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:22:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.9594195419995231,
+      "create_s": 0.9594179999985499,
+      "setup_s": null,
+      "disk_bytes": 13217792,
+      "du_bytes": 3711422464,
+      "status_s": 0.4014286659985373,
+      "check_ok": true,
+      "check_s": 0.13560995799889497,
+      "rm_s": 1.5136029999994207,
+      "steps": {},
+      "clove": {
+        "total_ms": 918.01025,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.087667
+          },
+          {
+            "step": "mount",
+            "ms": 528.224167
+          },
+          {
+            "step": "checkout",
+            "ms": 271.329125
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-4-clove/next.js"
+    },
+    {
+      "rep": 4,
+      "tool": "clove-spare",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:22:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4469510419985454,
+      "create_s": 0.4469481670003006,
+      "setup_s": null,
+      "disk_bytes": 13049856,
+      "du_bytes": 3711422464,
+      "status_s": 0.42399404200114077,
+      "check_ok": true,
+      "check_s": 0.14397195800120244,
+      "rm_s": 1.5206778749998193,
+      "steps": {},
+      "clove": {
+        "total_ms": 407.619917,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.32345799999999997
+          },
+          {
+            "step": "checkout",
+            "ms": 294.111
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-4-clove-spare/next.js"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:22:58+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.053600082999765,
+      "create_s": 44.05359670799953,
+      "setup_s": null,
+      "disk_bytes": 642281472,
+      "du_bytes": 3798351872,
+      "status_s": 0.4499731249998149,
+      "check_ok": true,
+      "check_s": 0.13388241699976788,
+      "rm_s": 19.855108499999915,
+      "steps": {
+        "pnpm": 0.9920001029968262,
+        "pnpm-.github": 0.15199995040893555,
+        "pnpm-rspack": 0.08999991416931152,
+        "pnpm-rspack-crates-binding": 0.07199978828430176,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 2.437000036239624
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:24:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.699242499998945,
+      "create_s": 30.699238624998543,
+      "setup_s": null,
+      "disk_bytes": 752119808,
+      "du_bytes": 3661918208,
+      "status_s": 1.3168739590000769,
+      "check_ok": true,
+      "check_s": 0.1313920419997885,
+      "rm_s": 17.714627416999065,
+      "steps": {
+        "pnpm": 16.090999841690063,
+        "pnpm-.github": 1.003000020980835,
+        "pnpm-rspack": 0.5770001411437988,
+        "pnpm-rspack-crates-binding": 0.06999993324279785,
+        "pnpm-turbopack-benchmark-apps": 8.275000095367432,
+        "build": 1.821000099182129
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:25:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.16534108399901,
+      "create_s": 14.181159208999816,
+      "setup_s": 6.984173917000589,
+      "disk_bytes": 339075072,
+      "du_bytes": 3858149376,
+      "status_s": 1.3629160420005064,
+      "check_ok": true,
+      "check_s": 0.12958895900010248,
+      "rm_s": 15.873280124998928,
+      "steps": {
+        "pnpm": 1.2069997787475586,
+        "pnpm-.github": 0.17299985885620117,
+        "pnpm-rspack": 0.10599994659423828,
+        "pnpm-rspack-crates-binding": 0.0709998607635498,
+        "pnpm-turbopack-benchmark-apps": 0.12199997901916504,
+        "build": 5.252000093460083
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:25:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.19733074999931,
+      "create_s": 2.775423791999856,
+      "setup_s": 27.421898457998395,
+      "disk_bytes": 753524736,
+      "du_bytes": 3661918208,
+      "status_s": 0.3398120839992771,
+      "check_ok": true,
+      "check_s": 0.142932374999873,
+      "rm_s": 18.289629959001104,
+      "steps": {
+        "pnpm": 15.269000053405762,
+        "pnpm-.github": 1.0069999694824219,
+        "pnpm-rspack": 0.5509998798370361,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 8.525000095367432,
+        "build": 1.9490001201629639
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:26:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.9444293750002544,
+      "create_s": 0.9444276250014809,
+      "setup_s": null,
+      "disk_bytes": 13238272,
+      "du_bytes": 3711422464,
+      "status_s": 0.3964655830004631,
+      "check_ok": true,
+      "check_s": 0.14094620900141308,
+      "rm_s": 1.3762733339990518,
+      "steps": {},
+      "clove": {
+        "total_ms": 902.583375,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.075125
+          },
+          {
+            "step": "mount",
+            "ms": 527.212166
+          },
+          {
+            "step": "checkout",
+            "ms": 261.243125
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-5-clove/next.js"
+    },
+    {
+      "rep": 5,
+      "tool": "clove-spare",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:26:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.44404137499986973,
+      "create_s": 0.44403958300063096,
+      "setup_s": null,
+      "disk_bytes": 13025280,
+      "du_bytes": 3711422464,
+      "status_s": 0.4199608340004488,
+      "check_ok": true,
+      "check_s": 0.13796308400014823,
+      "rm_s": 1.4459795000002487,
+      "steps": {},
+      "clove": {
+        "total_ms": 418.23925,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.301417
+          },
+          {
+            "step": "checkout",
+            "ms": 303.161375
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-5-clove-spare/next.js"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:27:00+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.513561333000325,
+      "create_s": 42.51355770800001,
+      "setup_s": null,
+      "disk_bytes": 642306048,
+      "du_bytes": 3798351872,
+      "status_s": 0.7673866669993004,
+      "check_ok": true,
+      "check_s": 0.13489891700010048,
+      "rm_s": 21.017079125000237,
+      "steps": {
+        "pnpm": 1.0219998359680176,
+        "pnpm-.github": 0.15400004386901855,
+        "pnpm-rspack": 0.08999991416931152,
+        "pnpm-rspack-crates-binding": 0.06700015068054199,
+        "pnpm-turbopack-benchmark-apps": 0.11400008201599121,
+        "build": 2.122999906539917
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:28:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.91189708299862,
+      "create_s": 43.9118929999986,
+      "setup_s": null,
+      "disk_bytes": 644964352,
+      "du_bytes": 3798212608,
+      "status_s": 1.2940918749991397,
+      "check_ok": true,
+      "check_s": 0.13097637499959092,
+      "rm_s": 18.683916999998473,
+      "steps": {
+        "pnpm": 0.9789998531341553,
+        "pnpm-.github": 0.13499999046325684,
+        "pnpm-rspack": 0.08899998664855957,
+        "pnpm-rspack-crates-binding": 0.06700015068054199,
+        "pnpm-turbopack-benchmark-apps": 0.11899995803833008,
+        "build": 2.0850000381469727
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:29:20+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 22.437574999999924,
+      "create_s": 15.442180374999225,
+      "setup_s": 6.995383790999767,
+      "disk_bytes": 339107840,
+      "du_bytes": 3858149376,
+      "status_s": 1.3592923750002228,
+      "check_ok": true,
+      "check_s": 0.13199816700034717,
+      "rm_s": 16.102489999999307,
+      "steps": {
+        "pnpm": 1.2249999046325684,
+        "pnpm-.github": 0.17300009727478027,
+        "pnpm-rspack": 0.09999990463256836,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.12399983406066895,
+        "build": 5.253999948501587
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:30:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 29.68688816699978,
+      "create_s": 2.7359527919998072,
+      "setup_s": 26.950919708000583,
+      "disk_bytes": 752525312,
+      "du_bytes": 3661918208,
+      "status_s": 0.37828066700058116,
+      "check_ok": true,
+      "check_s": 0.1336404579997179,
+      "rm_s": 18.19110679199912,
+      "steps": {
+        "pnpm": 15.378000020980835,
+        "pnpm-.github": 1.0390000343322754,
+        "pnpm-rspack": 0.5199999809265137,
+        "pnpm-rspack-crates-binding": 0.06600022315979004,
+        "pnpm-turbopack-benchmark-apps": 8.08899998664856,
+        "build": 1.810999870300293
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:30:59+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.0129427920001035,
+      "create_s": 1.0129411249999976,
+      "setup_s": null,
+      "disk_bytes": 13262848,
+      "du_bytes": 3711422464,
+      "status_s": 0.39876645900039875,
+      "check_ok": true,
+      "check_s": 0.13817383399873506,
+      "rm_s": 1.7196404580008675,
+      "steps": {},
+      "clove": {
+        "total_ms": 968.879375,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.103875
+          },
+          {
+            "step": "mount",
+            "ms": 531.5535
+          },
+          {
+            "step": "checkout",
+            "ms": 296.906542
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-6-clove/next.js"
+    },
+    {
+      "rep": 6,
+      "tool": "clove-spare",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:31:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.43668870799956494,
+      "create_s": 0.43668649999926856,
+      "setup_s": null,
+      "disk_bytes": 13058048,
+      "du_bytes": 3711422464,
+      "status_s": 0.4200502499988943,
+      "check_ok": true,
+      "check_s": 0.1355255840007885,
+      "rm_s": 1.425984541001526,
+      "steps": {},
+      "clove": {
+        "total_ms": 401.886584,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.392292
+          },
+          {
+            "step": "checkout",
+            "ms": 296.03049999999996
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-6-clove-spare/next.js"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:31:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 49.6986880000004,
+      "create_s": 49.698684667000634,
+      "setup_s": null,
+      "disk_bytes": 641462272,
+      "du_bytes": 3798351872,
+      "status_s": 0.5071107909989223,
+      "check_ok": true,
+      "check_s": 0.13086208300046565,
+      "rm_s": 19.817980833000547,
+      "steps": {
+        "pnpm": 1.2689998149871826,
+        "pnpm-.github": 0.3529999256134033,
+        "pnpm-rspack": 0.10599994659423828,
+        "pnpm-rspack-crates-binding": 0.07000017166137695,
+        "pnpm-turbopack-benchmark-apps": 0.11899995803833008,
+        "build": 3.0300002098083496
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:32:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.49037199999839,
+      "create_s": 45.490366999998514,
+      "setup_s": null,
+      "disk_bytes": 645746688,
+      "du_bytes": 3798212608,
+      "status_s": 0.535272500001156,
+      "check_ok": true,
+      "check_s": 0.1318146670000715,
+      "rm_s": 17.767708041999867,
+      "steps": {
+        "pnpm": 1.066999912261963,
+        "pnpm-.github": 0.13000011444091797,
+        "pnpm-rspack": 0.08799982070922852,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.11500000953674316,
+        "build": 2.0269999504089355
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:33:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.19775779200063,
+      "create_s": 30.197752042000502,
+      "setup_s": null,
+      "disk_bytes": 749346816,
+      "du_bytes": 3661918208,
+      "status_s": 0.5124522909991356,
+      "check_ok": true,
+      "check_s": 0.13197562500135973,
+      "rm_s": 18.619985167000777,
+      "steps": {
+        "pnpm": 15.64300012588501,
+        "pnpm-.github": 1.0429999828338623,
+        "pnpm-rspack": 0.5180001258850098,
+        "pnpm-rspack-crates-binding": 0.06700015068054199,
+        "pnpm-turbopack-benchmark-apps": 8.195000171661377,
+        "build": 1.946000099182129
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T07:34:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 29.884735874999024,
+      "create_s": 2.745889082998474,
+      "setup_s": 27.138837250000506,
+      "disk_bytes": 752435200,
+      "du_bytes": 3661918208,
+      "status_s": 1.0629631250012608,
+      "check_ok": true,
+      "check_s": 0.13115233300050022,
+      "rm_s": 18.494831832998898,
+      "steps": {
+        "pnpm": 15.228999853134155,
+        "pnpm-.github": 0.940000057220459,
+        "pnpm-rspack": 0.567000150680542,
+        "pnpm-rspack-crates-binding": 0.06699991226196289,
+        "pnpm-turbopack-benchmark-apps": 8.45900011062622,
+        "build": 1.8229999542236328
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/base-bench-7-git-worktree"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T07:35:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.008977124998637,
+      "create_s": 1.0089751669984253,
+      "setup_s": null,
+      "disk_bytes": 13447168,
+      "du_bytes": 3711422464,
+      "status_s": 0.4032684999983758,
+      "check_ok": true,
+      "check_s": 0.13589933299954282,
+      "rm_s": 1.619845458000782,
+      "steps": {},
+      "clove": {
+        "total_ms": 975.74925,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.077
+          },
+          {
+            "step": "mount",
+            "ms": 565.436791
+          },
+          {
+            "step": "checkout",
+            "ms": 280.58675
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-7-clove/next.js"
+    },
+    {
+      "rep": 7,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T07:35:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.41353745800006436,
+      "create_s": 0.41353425000124844,
+      "setup_s": null,
+      "disk_bytes": 13062144,
+      "du_bytes": 3711422464,
+      "status_s": 0.41273650000221096,
+      "check_ok": true,
+      "check_s": 0.13580904199989163,
+      "rm_s": 1.4641584579985647,
+      "steps": {},
+      "clove": {
+        "total_ms": 385.691208,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.43975
+          },
+          {
+            "step": "checkout",
+            "ms": 285.038959
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/next.js/next.js.clove/bench-7-clove-spare/next.js"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T07:35:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.19621125000049,
+      "create_s": 46.196207249999134,
+      "setup_s": null,
+      "disk_bytes": 641576960,
+      "du_bytes": 3798351872,
+      "status_s": 0.37752479199843947,
+      "check_ok": true,
+      "check_s": 0.14877158400122426,
+      "rm_s": 20.247942167003202,
+      "steps": {
+        "pnpm": 1.0289998054504395,
+        "pnpm-.github": 0.15199995040893555,
+        "pnpm-rspack": 0.08799982070922852,
+        "pnpm-rspack-crates-binding": 0.06399989128112793,
+        "pnpm-turbopack-benchmark-apps": 0.11400008201599121,
+        "build": 2.200000047683716
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T07:37:06+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.29553783300071,
+      "create_s": 44.29553258300075,
+      "setup_s": null,
+      "disk_bytes": 643420160,
+      "du_bytes": 3798212608,
+      "status_s": 0.3675042499999108,
+      "check_ok": true,
+      "check_s": 0.13135908399999607,
+      "rm_s": 17.81593349999821,
+      "steps": {
+        "pnpm": 0.9940001964569092,
+        "pnpm-.github": 0.13700008392333984,
+        "pnpm-rspack": 0.09300017356872559,
+        "pnpm-rspack-crates-binding": 0.0710000991821289,
+        "pnpm-turbopack-benchmark-apps": 0.11800003051757812,
+        "build": 2.064000129699707
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T07:38:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 30.88529908399869,
+      "create_s": 30.88529324999763,
+      "setup_s": null,
+      "disk_bytes": 752902144,
+      "du_bytes": 3661918208,
+      "status_s": 0.311606874998688,
+      "check_ok": true,
+      "check_s": 0.13427612500163377,
+      "rm_s": 18.963526833002106,
+      "steps": {
+        "pnpm": 16.103999853134155,
+        "pnpm-.github": 0.9500000476837158,
+        "pnpm-rspack": 0.5060000419616699,
+        "pnpm-rspack-crates-binding": 0.06800007820129395,
+        "pnpm-turbopack-benchmark-apps": 8.618000030517578,
+        "build": 1.8220000267028809
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T07:39:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 21.582194291000633,
+      "create_s": 14.21996795800078,
+      "setup_s": 7.362217707999662,
+      "disk_bytes": 340561920,
+      "du_bytes": 3858149376,
+      "status_s": 1.3969875420007156,
+      "check_ok": true,
+      "check_s": 0.14029570799903013,
+      "rm_s": 16.29660425000111,
+      "steps": {
+        "pnpm": 1.252000093460083,
+        "pnpm-.github": 0.17599987983703613,
+        "pnpm-rspack": 0.10099983215332031,
+        "pnpm-rspack-crates-binding": 0.06599998474121094,
+        "pnpm-turbopack-benchmark-apps": 0.12100005149841309,
+        "build": 5.5950000286102295
+      },
+      "path": "/Users/admin/clove-bench/next.js/wt/rift/bench-7-rift"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "pnpm",
+      "pnpm-.github",
+      "pnpm-rspack",
+      "pnpm-rspack-crates-binding",
+      "pnpm-turbopack-benchmark-apps",
+      "cargo",
+      "cargo-rspack",
+      "cargo-scripts-send-trace-to-jaeger"
+    ],
+    "dropped": {
+      "cargo": "Turbopack's Rust workspace: its guide has contributors use the prebuilt SWC binary",
+      "cargo-rspack": "same, for rspack",
+      "cargo-scripts-send-trace-to-jaeger": "a tracing helper, not part of the setup"
+    },
+    "added": [
+      "build"
+    ],
+    "steps": [
+      {
+        "name": "pnpm",
+        "warm": "pnpm install --frozen-lockfile",
+        "setup": "pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
+          ".pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-.github",
+        "warm": "cd .github && pnpm install --frozen-lockfile",
+        "setup": "cd .github && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          ".github/pnpm-lock.yaml",
+          ".github/pnpm-workspace.yaml",
+          ".github/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-rspack",
+        "warm": "cd rspack && pnpm install --frozen-lockfile",
+        "setup": "cd rspack && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "rspack/pnpm-lock.yaml",
+          "rspack/pnpm-workspace.yaml",
+          "rspack/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-rspack-crates-binding",
+        "warm": "cd rspack/crates/binding && pnpm install --frozen-lockfile",
+        "setup": "cd rspack/crates/binding && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "rspack/crates/binding/pnpm-lock.yaml",
+          "rspack/crates/binding/pnpm-workspace.yaml",
+          "rspack/crates/binding/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "pnpm-turbopack-benchmark-apps",
+        "warm": "cd turbopack/benchmark-apps && pnpm install --frozen-lockfile",
+        "setup": "cd turbopack/benchmark-apps && pnpm install --prefer-offline --frozen-lockfile",
+        "watch": [
+          "turbopack/benchmark-apps/pnpm-lock.yaml",
+          "turbopack/benchmark-apps/pnpm-workspace.yaml",
+          "turbopack/benchmark-apps/.pnpmfile.cjs"
+        ],
+        "tool": "pnpm"
+      },
+      {
+        "name": "build",
+        "warm": "pnpm build",
+        "setup": "pnpm build",
+        "watch": [
+          "packages/",
+          "turbo.json",
+          "pnpm-lock.yaml"
+        ],
+        "tool": "pnpm"
+      }
+    ],
+    "env": {
+      "NEXT_SKIP_NATIVE_POSTINSTALL": "0"
+    },
+    "after_new": [],
+    "local_files": [],
+    "dep_dirs": [
+      ".github/actions/needs-triage/node_modules",
+      ".github/actions/next-integration-stat/node_modules",
+      ".github/actions/pr-auto-label/node_modules",
+      ".github/actions/pr-stack-ci-gate/node_modules",
+      ".github/actions/validate-docs-links/node_modules",
+      ".github/node_modules",
+      ".turbo",
+      "apps/bundle-analyzer/.next",
+      "apps/bundle-analyzer/.turbo",
+      "apps/bundle-analyzer/dist",
+      "apps/bundle-analyzer/node_modules",
+      "bench/app-router-server/node_modules",
+      "bench/fuzzponent/node_modules",
+      "bench/heavy-npm-deps/node_modules",
+      "bench/large-app-router/node_modules",
+      "bench/module-cost/node_modules",
+      "bench/nested-deps-app-router-many-pages/node_modules",
+      "bench/nested-deps-app-router/node_modules",
+      "bench/nested-deps/node_modules",
+      "bench/next-minimal-server/node_modules",
+      "bench/recursive-delete/node_modules",
+      "bench/rendering/node_modules",
+      "bench/vercel/node_modules",
+      "crates/next-core/js/.turbo",
+      "crates/next-core/js/node_modules",
+      "node_modules",
+      "packages/create-next-app/.turbo",
+      "packages/create-next-app/dist",
+      "packages/create-next-app/node_modules",
+      "packages/devlow-bench/.turbo",
+      "packages/devlow-bench/dist",
+      "packages/devlow-bench/node_modules",
+      "packages/eslint-config-next/.turbo",
+      "packages/eslint-config-next/dist",
+      "packages/eslint-config-next/node_modules",
+      "packages/eslint-plugin-internal/node_modules",
+      "packages/eslint-plugin-next/.turbo",
+      "packages/eslint-plugin-next/dist",
+      "packages/eslint-plugin-next/node_modules",
+      "packages/font/.turbo",
+      "packages/font/dist",
+      "packages/font/node_modules",
+      "packages/next-bundle-analyzer/node_modules",
+      "packages/next-codemod/.turbo",
+      "packages/next-codemod/node_modules",
+      "packages/next-env/.turbo",
+      "packages/next-env/dist",
+      "packages/next-env/node_modules",
+      "packages/next-mcp/.turbo",
+      "packages/next-mcp/dist",
+      "packages/next-mcp/node_modules",
+      "packages/next-mdx/node_modules",
+      "packages/next-playwright/.turbo",
+      "packages/next-playwright/dist",
+      "packages/next-playwright/node_modules",
+      "packages/next-polyfill-module/.turbo",
+      "packages/next-polyfill-module/dist",
+      "packages/next-polyfill-module/node_modules",
+      "packages/next-polyfill-nomodule/.turbo",
+      "packages/next-polyfill-nomodule/dist",
+      "packages/next-polyfill-nomodule/node_modules",
+      "packages/next-routing/.turbo",
+      "packages/next-routing/dist",
+      "packages/next-routing/node_modules",
+      "packages/next-rspack/node_modules",
+      "packages/next-swc/node_modules",
+      "packages/next/.turbo",
+      "packages/next/dist",
+      "packages/next/node_modules",
+      "packages/react-refresh-utils/.turbo",
+      "packages/react-refresh-utils/dist",
+      "packages/react-refresh-utils/node_modules",
+      "packages/third-parties/.turbo",
+      "packages/third-parties/dist",
+      "packages/third-parties/node_modules",
+      "packages/tracing-napi/.turbo",
+      "packages/tracing-napi/dist",
+      "packages/tracing-napi/node_modules",
+      "rspack/crates/binding/node_modules",
+      "rspack/node_modules",
+      "turbopack/benchmark-apps/node_modules",
+      "turbopack/crates/turbopack-cli/js/node_modules",
+      "turbopack/crates/turbopack-ecmascript-runtime/js/node_modules",
+      "turbopack/crates/turbopack-node/js/node_modules",
+      "turbopack/crates/turbopack-tests/tests/execution/node_modules"
+    ],
+    "check": "pnpm exec tsc --version && test -d packages/next/dist",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && pnpm install --frozen-lockfile ) || { echo \"fail pnpm\" >>\"$log\"; exit 1; }\necho \"step pnpm $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd .github && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-.github\" >>\"$log\"; exit 1; }\necho \"step pnpm-.github $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd rspack && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-rspack\" >>\"$log\"; exit 1; }\necho \"step pnpm-rspack $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd rspack/crates/binding && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-rspack-crates-binding\" >>\"$log\"; exit 1; }\necho \"step pnpm-rspack-crates-binding $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && cd turbopack/benchmark-apps && pnpm install --frozen-lockfile ) || { echo \"fail pnpm-turbopack-benchmark-apps\" >>\"$log\"; exit 1; }\necho \"step pnpm-turbopack-benchmark-apps $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && pnpm build ) || { echo \"fail build\" >>\"$log\"; exit 1; }\necho \"step build $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 35534,
+  "fs": "apfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "8021076",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 30.457881750000524,
+        "p25": 30.041033312499167,
+        "p75": 30.7804839169994,
+        "min": 29.68688816699978,
+        "max": 31.12690633300008,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 752525312,
+        "p25": 752338944.0,
+        "p75": 753733632.0,
+        "min": 752099328,
+        "max": 755163136,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3661918208,
+        "p25": 3661918208.0,
+        "p75": 3661918208.0,
+        "min": 3661918208,
+        "max": 3661918208,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.46160183399842936,
+        "p25": 0.3590463754999291,
+        "p75": 0.9047825835004915,
+        "min": 0.31750724999983504,
+        "max": 1.3009437500004424,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.9594195419995231,
+        "p25": 0.9487771669992071,
+        "p75": 0.9881906459995662,
+        "min": 0.9444293750002544,
+        "max": 1.0129427920001035,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 13258752,
+        "p25": 13238272.0,
+        "p75": 13279232.0,
+        "min": 13217792,
+        "max": 13447168,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3711422464,
+        "p25": 3711422464.0,
+        "p75": 3711422464.0,
+        "min": 3711422464,
+        "max": 3711422464,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.40256041700013157,
+        "p25": 0.40009756249946804,
+        "p75": 0.40733916649969615,
+        "min": 0.3964655830004631,
+        "max": 0.41217812499962747,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.43668870799956494,
+        "p25": 0.42022343749977153,
+        "p75": 0.4410366874999454,
+        "min": 0.41134054099893547,
+        "max": 0.4469510419985454,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 13053952,
+        "p25": 13051904.0,
+        "p75": 13056000.0,
+        "min": 13025280,
+        "max": 13062144,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3711422464,
+        "p25": 3711422464.0,
+        "p75": 3711422464.0,
+        "min": 3711422464,
+        "max": 3711422464,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.4202267920009035,
+        "p25": 0.42000554199967155,
+        "p75": 0.42227643800106307,
+        "min": 0.41273650000221096,
+        "max": 0.4249068749995786,
+        "n": 7
+      }
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 45.030758708000576,
+        "p25": 43.283580708000045,
+        "p75": 47.947449625000445,
+        "min": 42.31079212500117,
+        "max": 52.448664166000526,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 641662976,
+        "p25": 641519616.0,
+        "p75": 642064384.0,
+        "min": 641032192,
+        "max": 642306048,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3798351872,
+        "p25": 3798351872.0,
+        "p75": 3798351872.0,
+        "min": 3798351872,
+        "max": 3798351872,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.5071107909989223,
+        "p25": 0.477975229000549,
+        "p75": 0.7880834789993969,
+        "min": 0.37752479199843947,
+        "max": 0.9467503329997271,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.37098470800083,
+        "p25": 44.103717457999664,
+        "p75": 44.9529380619997,
+        "min": 43.88390620800055,
+        "max": 45.49037199999839,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 643878912,
+        "p25": 643751936.0,
+        "p75": 644499456.0,
+        "min": 643420160,
+        "max": 645746688,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3798212608,
+        "p25": 3798212608.0,
+        "p75": 3798212608.0,
+        "min": 3798212608,
+        "max": 3798212608,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.552494374998787,
+        "p25": 0.4513883750005334,
+        "p75": 0.85978554149915,
+        "min": 0.35250920900034544,
+        "max": 1.2940918749991397,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 30.699242499998945,
+        "p25": 30.400615229500545,
+        "p75": 30.874460229500073,
+        "min": 30.19775779200063,
+        "max": 31.0228710829997,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 752508928,
+        "p25": 752041984.0,
+        "p75": 752717824.0,
+        "min": 749346816,
+        "max": 753311744,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3661918208,
+        "p25": 3661918208.0,
+        "p75": 3661918208.0,
+        "min": 3661918208,
+        "max": 3661918208,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.4947823340007744,
+        "p25": 0.37225525050143915,
+        "p75": 0.9146631249996062,
+        "min": 0.311606874998688,
+        "max": 1.34942670899909,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 21.225123541998983,
+        "p25": 21.149335104499187,
+        "p75": 21.510616145499625,
+        "min": 21.093563667000126,
+        "max": 22.437574999999924,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 339075072,
+        "p25": 338909184.0,
+        "p75": 339113984.0,
+        "min": 338808832,
+        "max": 340561920,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 3858149376,
+        "p25": 3858149376.0,
+        "p75": 3858149376.0,
+        "min": 3858149376,
+        "max": 3858149376,
+        "n": 7
+      },
+      "status_s": {
+        "median": 1.363315208000131,
+        "p25": 1.3611042085003646,
+        "p75": 1.3827082085008442,
+        "min": 1.3562434579998808,
+        "max": 1.3979699579995213,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T07:39:55+00:00"
+}

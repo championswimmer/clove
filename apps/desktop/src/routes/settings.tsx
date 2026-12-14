@@ -15,10 +15,12 @@ import {
   Settings as SettingsIcon,
   Sun,
   TriangleAlert,
+  Unplug,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { PageTitle, PaneHeader } from "@/components/app-shell";
 import { CloveMark } from "@/components/glyph";
+import { NestedNotes } from "@/components/nested-notes";
 import { SectionNav, tocProps } from "@/components/section-nav";
 import { Segmented } from "@/components/segmented";
 import { Shortcut } from "@/components/shortcut";
@@ -43,7 +45,8 @@ import {
   useShell,
   useShellInstall,
 } from "@/lib/queries";
-import { type FieldState, LAYERS, type Layer, type RepoConfig } from "@/lib/types";
+import { type FieldState, LAYERS, type Layer, type RepoConfig, type StepOrigin } from "@/lib/types";
+import { setUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /** The resolved config for one repo, where each layer lives, and the machine-wide pieces. */
@@ -114,7 +117,7 @@ export function SettingsPage() {
               ) : !cfg.data ? (
                 <Skeleton className="h-64 rounded-xl" />
               ) : (
-                <RepoSections cfg={cfg.data} root={repo.root} />
+                <RepoSections cfg={cfg.data} root={repo.root} name={repo.name} />
               ))}
           </div>
         </div>
@@ -278,7 +281,7 @@ function ShellRow() {
   );
 }
 
-function RepoSections({ cfg, root }: { cfg: RepoConfig; root: string }) {
+function RepoSections({ cfg, root, name }: { cfg: RepoConfig; root: string; name: string }) {
   const c = cfg.config;
   const f = cfg.freshness;
   const [target, setTarget] = useState<Layer>("you");
@@ -353,7 +356,26 @@ function RepoSections({ cfg, root }: { cfg: RepoConfig; root: string }) {
               </div>
             </Row>
           )}
-          {sec === "steps" && <StepList steps={c.steps} />}
+          {sec === "steps" && <StepList steps={c.steps} origins={c.step_origins} />}
+          {sec === "steps" && c.step_overlaps.length > 0 && (
+            <Row label="Run twice">
+              <div className="flex flex-col gap-1 text-[12.5px] text-amber">
+                {c.step_overlaps.map((o) => (
+                  <span key={o.step}>
+                    <Mono>{o.step}</Mono> runs in <Mono>{o.dir}</Mono> like the detected <Mono>{o.detected}</Mono>, so
+                    both run: name it <Mono>{o.detected}</Mono> to replace it, or remove it.
+                  </span>
+                ))}
+              </div>
+            </Row>
+          )}
+          {sec === "steps" && c.nested.notes.length > 0 && (
+            <Row label="Nested projects">
+              <div className="text-[12.5px]">
+                <NestedNotes notes={c.nested.notes} />
+              </div>
+            </Row>
+          )}
           {sec === "freshness" && f && (
             <Row label="Now">
               {f.stale ? (
@@ -371,6 +393,25 @@ function RepoSections({ cfg, root }: { cfg: RepoConfig; root: string }) {
           )}
         </Section>
       ))}
+
+      <Section icon="remove" title="Stop using clove" group="repo">
+        <Row label="Remove from clove">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[12.5px] text-muted-foreground">
+              Deletes every clone, the trash and the golden image. The checkout, its branches and .clove.toml stay.
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 shrink-0 gap-1.5 text-[12.5px] text-destructive hover:text-destructive"
+              onClick={() => setUi({ removeRepo: { root, name } })}
+            >
+              <Unplug className="size-3.5" />
+              Remove…
+            </Button>
+          </div>
+        </Row>
+      </Section>
     </>
   );
 }
@@ -498,15 +539,18 @@ function TextControl({
   );
 }
 
-function StepList({ steps }: { steps: RepoConfig["config"]["steps"] }) {
+function StepList({ steps, origins }: { steps: RepoConfig["config"]["steps"]; origins: StepOrigin[] }) {
   return (
     <>
       {steps.length === 0 && (
         <div className="px-4 py-3 text-[13px] text-muted-foreground">No steps: clones get the golden files as is.</div>
       )}
-      {steps.map((s) => (
+      {steps.map((s, i) => (
         <div key={s.name} className="border-b px-4 py-3 last:border-b-0">
-          <div className="mb-1.5 text-[13px] font-medium">{s.name}</div>
+          <div className="mb-1.5 flex items-baseline gap-2">
+            <span className="text-[13px] font-medium">{s.name}</span>
+            {origins[i] && <span className="text-[11.5px] text-faint">{origins[i]}</span>}
+          </div>
           <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-x-3 gap-y-1 text-[12.5px]">
             {s.warm && (
               <>
@@ -532,7 +576,8 @@ function StepList({ steps }: { steps: RepoConfig["config"]["steps"] }) {
         </div>
       ))}
       <div className="px-4 py-2.5 text-[11.5px] text-faint">
-        Steps are edited in a config file: [[step]] replaces the detected ones, [[add_step]] adds to them.
+        Steps are edited in a config file: [[step]] replaces the detected ones, [[add_step]] adds to them, and an
+        [[add_step]] named like a step replaces that one.
       </div>
     </>
   );
@@ -546,6 +591,7 @@ const SECTION_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   steps: ListChecks,
   freshness: Clock,
   cleanup: BrushCleaning,
+  remove: Unplug,
 };
 const SectionIcon = ({ name, className }: { name: string; className?: string }) => {
   const Icon = SECTION_ICONS[name] ?? List;

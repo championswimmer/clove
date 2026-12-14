@@ -95,6 +95,21 @@ impl TermReporter {
     }
 }
 
+impl TermReporter {
+    /// A step that started before this process saw it (`clove refresh --follow`).
+    pub fn started_at(&self, step: &str, since: Instant) {
+        self.state.lock().unwrap().running.push(Running {
+            step: step.to_string(),
+            since,
+            last: String::new(),
+        });
+        if self.live {
+            draw(&mut self.state.lock().unwrap());
+            self.ensure_ticker();
+        }
+    }
+}
+
 impl Drop for TermReporter {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
@@ -102,6 +117,65 @@ impl Drop for TermReporter {
             let _ = t.join();
         }
         clear(&mut self.state.lock().unwrap());
+    }
+}
+
+/// One line on stderr for a wait with no steps of its own: shown only in a
+/// terminal, and only once the wait passes a second; gone when dropped.
+pub struct LiveLine {
+    text: Arc<Mutex<(String, bool)>>,
+    stop: Arc<AtomicBool>,
+    ticker: Option<std::thread::JoinHandle<()>>,
+}
+
+impl LiveLine {
+    pub fn new(text: &str) -> Self {
+        let text = Arc::new(Mutex::new((text.to_string(), false)));
+        let stop = Arc::new(AtomicBool::new(false));
+        let ticker = std::io::stderr().is_terminal().then(|| {
+            let (text, stop) = (text.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let since = Instant::now();
+                let mut frame = 0;
+                while !stop.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(80));
+                    if since.elapsed() < Duration::from_secs(1) {
+                        continue;
+                    }
+                    frame += 1;
+                    let mut t = text.lock().unwrap();
+                    let mut e = anstream::stderr();
+                    let _ = write!(
+                        e,
+                        "\r\x1b[2K  {} {}  {}",
+                        paint(ACCENT, FRAMES[frame % FRAMES.len()]),
+                        t.0,
+                        paint(DIM, secs(since.elapsed().as_secs_f64() * 1000.0))
+                    );
+                    let _ = e.flush();
+                    t.1 = true;
+                }
+            })
+        });
+        Self { text, stop, ticker }
+    }
+
+    pub fn set(&self, text: String) {
+        self.text.lock().unwrap().0 = text;
+    }
+}
+
+impl Drop for LiveLine {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(t) = self.ticker.take() {
+            let _ = t.join();
+        }
+        if self.text.lock().unwrap().1 {
+            let mut e = std::io::stderr();
+            let _ = write!(e, "\r\x1b[2K");
+            let _ = e.flush();
+        }
     }
 }
 
@@ -226,9 +300,19 @@ impl Reporter for TermReporter {
             }
             Event::Info { message } => {
                 clear(&mut s);
-                eprintln!("  {} {}", paint(DIM, "·"), paint(DIM, message));
+                eprintln!("  {} {}", paint(DIM, "·"), paint(DIM, &message));
+                if message.starts_with(clove_core::REFRESH_WAIT) {
+                    eprintln!(
+                        "  {} {}",
+                        paint(DIM, "·"),
+                        paint(DIM, "`clove refresh --cancel` stops it")
+                    );
+                }
             }
             Event::Warn { message } => {
+                // A step's error starts with its label: it stops running.
+                s.running
+                    .retain(|r| !message.starts_with(&format!("{} failed", r.step)));
                 clear(&mut s);
                 for (i, l) in message.lines().enumerate() {
                     if i == 0 {
@@ -243,6 +327,44 @@ impl Reporter for TermReporter {
             draw(&mut s);
         }
     }
+}
+
+/// A running golden build's steps, one line each, under "step 4 of 9".
+pub fn refresh_steps(p: &clove_core::RefreshProgress) -> Vec<String> {
+    use clove_core::RefreshStepState as S;
+    let Some((at, of)) = p.position() else {
+        return vec![];
+    };
+    let mut out = vec![paint(DIM, format!("step {at} of {of}"))];
+    let now = clove_core::util::now_unix();
+    for s in &p.steps {
+        let name = pad(&s.name, NAME_W);
+        let line = match s.state {
+            S::Done => format!("{} {name} {}", paint(GREEN, "✓"), time_cell(s.ms.unwrap_or(0.0))),
+            S::Running => format!(
+                "{} {} {}",
+                paint(ACCENT, "▸"),
+                paint(BOLD, name),
+                time_cell(
+                    s.started_at
+                        .map_or(0.0, |t| now.saturating_sub(t) as f64 * 1000.0)
+                )
+            ),
+            S::Unchanged => paint(
+                DIM,
+                format!("= {name} unchanged since gen {}", s.since_gen.unwrap_or(0)),
+            ),
+            S::Skipped => paint(
+                DIM,
+                format!("· {name} {}", s.detail.as_deref().unwrap_or("skipped")),
+            ),
+            S::Failed => format!("{} {}", paint(RED, "✗"), paint(RED, &s.name)),
+            S::Cancelled => format!("{} {name} cancelled", paint(YELLOW, "■")),
+            S::Pending => paint(DIM, format!("○ {}", s.name)),
+        };
+        out.push(line);
+    }
+    out
 }
 
 /// After a long operation: one bar per step that took a real share of the
@@ -322,6 +444,8 @@ fn wrap(s: &str, width: usize) -> Vec<String> {
 /// visible width so ANSI codes do not break alignment.
 pub struct Table {
     rows: Vec<Vec<(String, usize)>>,
+    /// Lines printed whole before the row at that index, outside the columns.
+    sections: Vec<(usize, String)>,
 }
 
 impl Table {
@@ -333,7 +457,13 @@ impl Table {
                     .map(|h| (paint(DIM, h), h.chars().count()))
                     .collect(),
             ],
+            sections: vec![],
         }
+    }
+
+    /// A heading line before the next row.
+    pub fn section(&mut self, line: String) {
+        self.sections.push((self.rows.len(), line));
     }
 
     pub fn row(&mut self, cells: Vec<(String, usize)>) {
@@ -352,7 +482,10 @@ impl Table {
                     .unwrap_or(0)
             })
             .collect();
-        for r in &self.rows {
+        for (n, r) in self.rows.iter().enumerate() {
+            for (_, s) in self.sections.iter().filter(|(at, _)| *at == n) {
+                println!("{s}");
+            }
             let mut line = String::new();
             for (i, (s, w)) in r.iter().enumerate() {
                 line.push_str(s);
@@ -363,6 +496,12 @@ impl Table {
             println!("{}", line.trim_end());
         }
     }
+}
+
+/// A group's colour as a terminal style.
+pub fn group_style(color: &str) -> Style {
+    let (r, g, b) = clove_core::groups::rgb(color);
+    Style::new().fg_color(Some(anstyle::Color::Rgb(anstyle::RgbColor(r, g, b))))
 }
 
 pub fn cell(s: impl Into<String>) -> (String, usize) {

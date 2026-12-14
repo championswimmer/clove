@@ -1,7 +1,7 @@
 //! macOS: one APFS disk image per golden generation and per clone. A clone
 //! is a `clonefile(2)` copy of the golden image file, mounted on its own.
 
-use super::sys_macos::{detach, flush, is_mounted};
+use super::sys_macos::{detach, eject_unmounted, flush, is_mounted};
 use super::{Backend, Store};
 use crate::layout::Layout;
 use crate::util::{allocated_bytes, clonefile, private_bytes, run};
@@ -53,6 +53,17 @@ impl Image {
     }
 
     fn create(&self, path: &Path, size: &str, volume_name: &str) -> Result<()> {
+        let existed = path.exists();
+        retried(|| {
+            let made = self.create_once(path, size, volume_name);
+            if made.is_err() && !existed {
+                let _ = std::fs::remove_file(path);
+            }
+            made
+        })
+    }
+
+    fn create_once(&self, path: &Path, size: &str, volume_name: &str) -> Result<()> {
         match self.0 {
             Backend::Asif => run(Command::new("diskutil")
                 .args([
@@ -70,7 +81,7 @@ impl Image {
                 ])
                 .arg(path))?,
             _ => run(Command::new("hdiutil")
-                .args(["create", "-quiet", "-type", "SPARSE", "-fs", "APFS"])
+                .args(["create", "-type", "SPARSE", "-fs", "APFS"])
                 .args(["-size", size, "-volname", volume_name])
                 .arg(path))?,
         };
@@ -83,13 +94,21 @@ impl Image {
         }
         std::fs::create_dir_all(mount_point)
             .with_context(|| format!("create mount point {}", mount_point.display()))?;
+        retried(|| self.attach_once(image, mount_point))
+    }
+
+    fn attach_once(&self, image: &Path, mount_point: &Path) -> Result<()> {
+        if is_mounted(mount_point) {
+            return Ok(());
+        }
+        eject_unmounted(image)?;
         match self.0 {
             Backend::Asif => run(Command::new("diskutil")
                 .args(["image", "attach", "--nobrowse", "--mountPoint"])
                 .arg(mount_point)
                 .arg(image))?,
             _ => run(Command::new("hdiutil")
-                .args(["attach", "-quiet", "-nobrowse", "-noautoopen", "-mountpoint"])
+                .args(["attach", "-nobrowse", "-noautoopen", "-mountpoint"])
                 .arg(mount_point)
                 .arg(image))?,
         };
@@ -102,6 +121,35 @@ impl Image {
         }
         Ok(())
     }
+}
+
+/// hdiutil and `diskutil image` fail now and then while disk arbitration is
+/// busy, mostly right after a detach (seen on CI runners): back off and try
+/// again, and if it never works report every attempt, not just the last.
+fn retried(f: impl FnMut() -> Result<()>) -> Result<()> {
+    retried_with(&[500, 1500, 3000, 5000], f)
+}
+
+fn retried_with(waits_ms: &[u64], mut f: impl FnMut() -> Result<()>) -> Result<()> {
+    let mut errors = Vec::new();
+    for wait_ms in waits_ms.iter().map(Some).chain([None]) {
+        match f() {
+            Ok(()) => return Ok(()),
+            Err(e) => errors.push(format!("{e:#}")),
+        }
+        if let Some(ms) = wait_ms {
+            std::thread::sleep(std::time::Duration::from_millis(*ms));
+        }
+    }
+    let last = errors.pop().unwrap_or_default();
+    if errors.is_empty() {
+        bail!("{last}");
+    }
+    bail!(
+        "{last} (after {} earlier failures: {})",
+        errors.len(),
+        errors.join("; ")
+    )
 }
 
 impl Store for Image {
@@ -172,6 +220,18 @@ impl Store for Image {
     fn clone_bytes(&self, l: &Layout, name: &str, _mount: &Path) -> (u64, u64) {
         let image = self.clone_image(l, name);
         (allocated_bytes(&image), private_bytes(&image))
+    }
+
+    fn trash_bytes(&self, l: &Layout, id: &str) -> u64 {
+        let clone = l.trash_entry(id).join("clone");
+        let checkpoints: u64 = std::fs::read_dir(clone.join("checkpoints"))
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| private_bytes(&e.path().join(self.0.file_name())))
+                    .sum()
+            })
+            .unwrap_or(0);
+        private_bytes(&clone.join(self.0.file_name())) + checkpoints
     }
 
     fn checkpoint_create(&self, l: &Layout, name: &str, mount: &Path, id: &str) -> Result<()> {
@@ -287,5 +347,85 @@ impl Store for Image {
 
     fn deinit(&self, _l: &Layout) -> Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::retried_with;
+
+    #[test]
+    fn retries_until_it_works_then_stops() {
+        let mut calls = 0;
+        assert!(
+            retried_with(&[1, 1], || {
+                calls += 1;
+                if calls < 2 { anyhow::bail!("busy") } else { Ok(()) }
+            })
+            .is_ok()
+        );
+        assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn gives_up_with_every_error() {
+        let mut calls = 0;
+        let err = retried_with(&[1, 1], || {
+            calls += 1;
+            anyhow::bail!("try {calls}")
+        })
+        .unwrap_err();
+        assert_eq!(calls, 3);
+        assert_eq!(err.to_string(), "try 3 (after 2 earlier failures: try 1; try 2)");
+    }
+}
+
+#[cfg(test)]
+mod remount_tests {
+    use super::*;
+
+    /// Something holding the image's disk while it is unmounted used to leave
+    /// it attached, and attaching it again failed with "no mountable file
+    /// systems" on macOS 15. `CLOVE_STRESS_N` sets the rounds (default 5).
+    #[test]
+    #[ignore = "attaches disk images; run with --ignored"]
+    fn remount_after_a_held_detach() {
+        let rounds: usize = std::env::var("CLOVE_STRESS_N")
+            .ok()
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(5);
+        let tmp = tempfile::tempdir().unwrap();
+        let t = tmp.path().canonicalize().unwrap();
+        for store in [&SPARSE, &ASIF] {
+            let image = t.join(store.0.file_name());
+            if store.create(&image, "1g", "stress").is_err() {
+                continue; // no ASIF before macOS 26
+            }
+            let mount = t.join("m");
+            for round in 0..rounds {
+                store.attach(&image, &mount).unwrap();
+                std::fs::write(mount.join("f"), round.to_string()).unwrap();
+                let dev = super::super::sys_macos::attached_dev(&image).unwrap();
+                let hold = std::thread::spawn(move || {
+                    let f = std::fs::File::open(dev);
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    drop(f);
+                });
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                detach(&mount, false).unwrap();
+                assert_eq!(
+                    super::super::sys_macos::attached_dev(&image),
+                    None,
+                    "round {round}"
+                );
+                hold.join().unwrap();
+            }
+            store.attach(&image, &mount).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(mount.join("f")).unwrap(),
+                (rounds - 1).to_string()
+            );
+            detach(&mount, true).unwrap();
+        }
     }
 }

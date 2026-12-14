@@ -7,7 +7,7 @@
 // cloves, labels and badges always move together.
 
 import { Activity, GitPullRequest } from "lucide-react";
-import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CLOVE_PATH } from "@/components/glyph";
 import { ProcessesBrief } from "@/components/processes";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -24,13 +24,15 @@ import {
   LABEL_NAME_Y,
   LABEL_STATE_Y,
   MAX_AGE,
+  PR_ICON_W,
   SANS,
   type StatePart,
   textWidth,
 } from "./geometry";
-import { REPO_LABEL_Y, type RingNode, type RingsLayout } from "./layout";
+import { type BandShape, bandPaths, REPO_LABEL_Y, type RingNode, type RingsLayout } from "./layout";
 import { forkPullOn, isDimmed, type MapCtx, menuTrigger, pullOn, skinClasses } from "./nodes";
-import type { Scene } from "./scene";
+import { PrIcon } from "./pr-icon";
+import type { BandState, Scene } from "./scene";
 
 /** A layout node, with its label and leader as offsets from the clove. */
 export type SceneNode = RingNode & {
@@ -42,7 +44,24 @@ export type MapScene = Scene<SceneNode>;
 const SYMBOL = 17;
 
 /** Feeds a layout to the scene, and draws the scene. */
-export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: MapCtx; scene: MapScene }) {
+export function SceneView({
+  layout,
+  ctx,
+  scene,
+  groupColors,
+  onGroupMenu,
+  marked,
+}: {
+  layout: RingsLayout;
+  ctx: MapCtx;
+  scene: MapScene;
+  /** Each group's colour, as a hex. */
+  groupColors?: ReadonlyMap<string, string>;
+  /** Clones picked for a bulk action (marquee, Shift-click): ringed. */
+  marked?: ReadonlySet<string>;
+  /** A group's name clicked: its menu at the pointer; its dot: the colours. */
+  onGroupMenu?: (name: string, at: { x: number; y: number }, what: "menu" | "color") => void;
+}) {
   // Targets: where everything should be; the scene eases there.
   useLayoutEffect(() => {
     const targets = layout.nodes.map((n) => {
@@ -55,11 +74,16 @@ export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: Ma
     });
     // A rename keeps the clone's creation time: same clove, new name.
     scene.carryRenames(targets, (a, b) => a.clone.created_at === b.clone.created_at);
+    const first = scene.nodes.size === 0 && scene.bands.size === 0;
     scene.setTargets(
       { x: layout.cx, y: layout.cy },
       layout.rings.map((r) => ({ id: `ring-${r.ring}`, r: r.r })),
       targets,
       (id) => layout.hiddenInto.get(id),
+    );
+    scene.setBands(
+      layout.groups.map((g) => ({ id: g.name, name: g.name, count: g.count, shape: g.shape })),
+      first,
     );
   }, [layout, scene]);
   useLayoutEffect(() => scene.setPeeling(ctx.peeling), [ctx.peeling, scene]);
@@ -80,6 +104,20 @@ export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: Ma
   }, [ctx.refreshFailed, scene]);
 
   const members = useSyncExternalStore(scene.subscribe, scene.members);
+  const bands = useSyncExternalStore(scene.subscribe, scene.bandMembers);
+  const bandEls = useRef(new Map<string, BandEls>());
+  const bandEl = (id: string) => {
+    let e = bandEls.current.get(id);
+    if (!e) {
+      e = {};
+      bandEls.current.set(id, e);
+    }
+    return e;
+  };
+  const writeBands = useMemo(() => bandWriter(scene, bandEls.current), [scene]);
+  useLayoutEffect(() => scene.onFrame(writeBands), [scene, writeBands]);
+  // New bands get their shape before they're painted.
+  useLayoutEffect(() => writeBands());
   const parts = useRef(new Map<string, Parts>());
   const part = (id: string) => {
     let p = parts.current.get(id);
@@ -158,6 +196,19 @@ export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: Ma
   const byName = new Map(members.map((m) => [m.id, m]));
   return (
     <svg className="map-scene absolute top-0 left-0 overflow-visible" width={layout.width} height={layout.height}>
+      {/* Every band, then every name: a band never covers another group's name. */}
+      {(["band", "label"] as const).flatMap((part) =>
+        bands.map((b) => (
+          <GroupRegion
+            key={`group-${part}-${b.id}`}
+            part={part}
+            band={b}
+            color={groupColors?.get(b.name) ?? "var(--bottle)"}
+            onMenu={onGroupMenu}
+            els={bandEl(b.id)}
+          />
+        )),
+      )}
       <g>
         {members.map((m) => (
           <path
@@ -292,6 +343,10 @@ export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: Ma
           </text>
         </g>
       )}
+      {marked &&
+        members
+          .filter((m) => marked.has(m.id) && !m.leaving)
+          .map((m) => <circle key={`mark-${m.id}`} className="map-mark" cx={m.data.x} cy={m.data.y} r={24} />)}
       {members.map((m) => (
         <Clove key={m.id} m={m.data} leaving={!!m.leaving} ctx={ctx} parts={part(m.id)} />
       ))}
@@ -304,6 +359,7 @@ export function SceneView({ layout, ctx, scene }: { layout: RingsLayout; ctx: Ma
           labelRef={(el) => {
             part(m.id).label = el;
           }}
+          apartColor={m.data.apart ? groupColors?.get(m.data.apart) : undefined}
         />
       ))}
       {members.map((m) => {
@@ -394,6 +450,32 @@ function pullTint(strain: number): CSSProperties {
 }
 
 /** A clone on the map: a focusable group centred on its place (the frame loop moves it). */
+type Spot = readonly [number, number];
+
+/** How far apart two directions are, in radians (0 to π). */
+const turnBetween = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+/**
+ * A clove's badges, round it where neither its label (centre at `lx`, `ly`) nor
+ * its stem (coming in opposite `angle`, the way it points) would cover them.
+ */
+export function badgeSpots(lx: number, ly: number, angle: number): { inUse: Spot; attention: Spot; count: Spot } {
+  const avoid = [Math.atan2(ly, lx), angle + Math.PI];
+  const clear = (a: number) => Math.min(...avoid.map((v) => turnBetween(a, v)));
+  const picked: number[] = [];
+  for (const a of Array.from({ length: 24 }, (_, i) => (i * Math.PI) / 12).sort((a, b) => clear(b) - clear(a))) {
+    if (picked.every((p) => turnBetween(a, p) >= Math.PI / 3)) picked.push(a);
+    if (picked.length === 3) break;
+  }
+  // The clove is long along `angle` and narrow across it: further out at its ends.
+  const at = (a: number, extra = 0): Spot => {
+    const along = Math.cos(a - angle);
+    const r = Math.hypot(25 * along, 19 * Math.sin(a - angle)) + extra;
+    return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)];
+  };
+  return { inUse: at(picked[0]), attention: at(picked[1]), count: at(picked[2], 3) };
+}
+
 function Clove({ m, leaving, ctx, parts }: { m: SceneNode; leaving: boolean; ctx: MapCtx; parts: Parts }) {
   const c = m.clone;
   const pr = ctx.prOf(c.name);
@@ -401,6 +483,7 @@ function Clove({ m, leaving, ctx, parts }: { m: SceneNode; leaving: boolean; ctx
   const warning = !!(c.failed_steps.length || c.issue || c.operation);
   const count = c.checkpoints ?? 0;
   const length = Math.max(26, Math.min(32, cloveLength(c)));
+  const badges = badgeSpots(m.rel.x + m.label.w / 2, m.rel.y + m.label.h / 2, m.angle);
   return (
     <g
       ref={(el) => {
@@ -463,7 +546,7 @@ function Clove({ m, leaving, ctx, parts }: { m: SceneNode; leaving: boolean; ctx
           <TooltipTrigger asChild>
             <g
               className="map-in-use"
-              transform="translate(-15 -15)"
+              transform={`translate(${badges.inUse[0]} ${badges.inUse[1]})`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
@@ -483,7 +566,11 @@ function Clove({ m, leaving, ctx, parts }: { m: SceneNode; leaving: boolean; ctx
         // Its PR needs attention: a rose badge at the other shoulder.
         <Tooltip>
           <TooltipTrigger asChild>
-            <g className="map-attention" transform="translate(15 -15)" aria-label={attentionText(pr) ?? undefined}>
+            <g
+              className="map-attention"
+              transform={`translate(${badges.attention[0]} ${badges.attention[1]})`}
+              aria-label={attentionText(pr) ?? undefined}
+            >
               <circle r={6.5} />
               <GitPullRequest x={-4} y={-4} width={8} height={8} strokeWidth={2.75} />
             </g>
@@ -492,7 +579,7 @@ function Clove({ m, leaving, ctx, parts }: { m: SceneNode; leaving: boolean; ctx
         </Tooltip>
       )}
       {count > 3 && (
-        <g className="map-skin-count" transform="translate(21 21)">
+        <g className="map-skin-count" transform={`translate(${badges.count[0]} ${badges.count[1]})`}>
           <rect x={-8} y={-6.5} width={16} height={13} rx={6.5} />
           <text textAnchor="middle" y={3}>
             {count}
@@ -549,11 +636,14 @@ function Label({
   ctx,
   leaving,
   labelRef,
+  apartColor,
 }: {
   m: SceneNode;
   ctx: MapCtx;
   leaving: boolean;
   labelRef: (el: SVGGElement | null) => void;
+  /** A fork filed apart from its parent's group: that group's colour. */
+  apartColor?: string;
 }) {
   const c = m.clone;
   const { w, align } = m.label;
@@ -567,12 +657,16 @@ function Label({
   const nameW = textWidth(name, nameFont) + 12;
   const parts = cloneState(c, ctx.prOf(c.name));
   const stateText = (p: StatePart) => `${p.arrow === "up" ? "↑" : p.arrow === "down" ? "↓" : ""}${p.text}`;
-  const stateW =
-    parts.reduce((n, p) => n + textWidth(stateText(p), `10.5px ${SANS}`), 0) + 8 * Math.max(0, parts.length - 1) + 12;
+  const stateFont = `10.5px ${SANS}`;
+  const partW = (p: StatePart) => textWidth(stateText(p), stateFont) + (p.pr ? PR_ICON_W : 0);
+  const lineW = parts.reduce((n, p) => n + partW(p), 0) + 8 * Math.max(0, parts.length - 1);
+  const stateW = lineW + 12;
   const x = (bw: number) => (anchor === "left" ? 0 : anchor === "right" ? w - bw : (w - bw) / 2);
   const textAnchor = anchor === "left" ? "start" : anchor === "right" ? "end" : "middle";
   // Both lines share one anchor and x, 6px inside their pills, so their text edges line up.
   const tx = anchor === "left" ? 6 : anchor === "right" ? w - 6 : w / 2;
+  // The state line is laid out from its left end, so its PR icon can sit inside it.
+  const lineX = anchor === "left" ? tx : anchor === "right" ? tx - lineW : tx - lineW / 2;
   return (
     <g
       ref={labelRef}
@@ -591,19 +685,45 @@ function Label({
       <text className="map-clone-name" x={tx} y={LABEL_NAME_Y} textAnchor={textAnchor}>
         {name}
       </text>
+      {m.apart !== undefined && (
+        // A fork filed apart from its parent's group: a dot in its own group's colour (hollow: none).
+        <circle
+          className={cn("map-apart-dot", m.apart === null && "map-apart-none")}
+          cx={anchor === "right" ? x(nameW) - 5 : x(nameW) + nameW + 5}
+          cy={7.5}
+          r={3.5}
+          style={apartColor ? { fill: apartColor } : undefined}
+        >
+          <title>{m.apart ? `In ${m.apart}` : "In no group"}</title>
+        </circle>
+      )}
       <g className="map-clone-state">
         <rect className="map-clone-state-bg" x={x(stateW)} y={LABEL_STATE_Y - 8} width={stateW} height={11.5} />
-        <text x={tx} y={LABEL_STATE_Y} textAnchor={textAnchor}>
+        <text x={lineX} y={LABEL_STATE_Y}>
           {parts.map((p, i) => (
             <tspan
               key={`${p.text}-${p.arrow ?? ""}`}
-              dx={i ? 8 : 0}
+              dx={(i ? 8 : 0) + (p.pr ? PR_ICON_W : 0)}
               className={p.tone ? `map-tone-${p.tone}` : undefined}
             >
               {stateText(p)}
             </tspan>
           ))}
         </text>
+        {parts.map((p, i) =>
+          p.pr ? (
+            <PrIcon
+              key="pr"
+              state={p.pr}
+              className={cn("map-state-pr", p.tone && `map-state-pr-${p.tone}`)}
+              x={lineX + parts.slice(0, i).reduce((n, q) => n + partW(q) + 8, 0)}
+              y={LABEL_STATE_Y - 8}
+              width={8.5}
+              height={8.5}
+              strokeWidth={2.5}
+            />
+          ) : null,
+        )}
       </g>
     </g>
   );
@@ -672,7 +792,10 @@ function Core({
         className={cn("map-bulb-forming", ctx.refreshFailed && "map-bulb-forming-failed")}
       />
       {/* The repo and its image, two lines under the bulb; a halo of the page colour keeps stems from cutting through. */}
-      <g className="map-bulb-label" transform={`translate(0 ${REPO_LABEL_Y})`}>
+      <g
+        className={cn("map-bulb-label", ctx.menuFor === "image" && "map-bulb-label-hidden")}
+        transform={`translate(0 ${REPO_LABEL_Y})`}
+      >
         <text className="map-bulb-name" y={BULB_NAME_Y} textAnchor="middle">
           {ctx.repoName}
         </text>
@@ -798,4 +921,148 @@ function LayerButtons({
       )}
     </>
   );
+}
+
+/**
+ * A group's region behind its cloves, and its name written along the band's
+ * outer edge: the dot picks its colour, the rest opens the group's menu.
+ */
+function GroupRegion({
+  part,
+  band: g,
+  color,
+  onMenu,
+  els,
+}: {
+  part: "band" | "label";
+  band: BandState;
+  color: string;
+  onMenu?: (name: string, at: { x: number; y: number }, what: "menu" | "color") => void;
+  /** Where the frame writer finds this band's elements. */
+  els: BandEls;
+}) {
+  const id = useId();
+  const open = (e: { clientX: number; clientY: number; stopPropagation: () => void }, what: "menu" | "color") => {
+    e.stopPropagation();
+    onMenu?.(g.name, { x: e.clientX, y: e.clientY }, what);
+  };
+  // Geometry and opacity come from the frame writer (bandWriter), every frame.
+  if (part === "band")
+    return (
+      <g
+        className="map-group"
+        style={{ "--group": color } as CSSProperties}
+        ref={(el) => {
+          els.bandG = el;
+        }}
+      >
+        {/* A click on the band opens the group's menu (repo-graph finds it under
+            the pointer: the camera captures the pointer on empty canvas). */}
+        <path
+          ref={(el) => {
+            els.region = el;
+          }}
+          className="map-group-region"
+          data-group={g.leaving ? undefined : g.name}
+        />
+      </g>
+    );
+  return (
+    <g
+      className="map-group"
+      style={{ "--group": color, pointerEvents: g.leaving ? "none" : undefined } as CSSProperties}
+      ref={(el) => {
+        els.labelG = el;
+      }}
+    >
+      <g
+        role="button"
+        tabIndex={g.leaving ? -1 : 0}
+        aria-label={`Group ${g.name}, ${g.count} clone${g.count === 1 ? "" : "s"}`}
+        className="map-group-label"
+        onClick={(e) => open(e, "menu")}
+        // A press would focus the label, and the map pans to a focused node
+        // near its edge: the release then lands elsewhere and the click is lost.
+        onMouseDown={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          e.stopPropagation();
+          const r = e.currentTarget.getBoundingClientRect();
+          onMenu?.(g.name, { x: r.left, y: r.bottom }, "menu");
+        }}
+      >
+        <path
+          id={id}
+          fill="none"
+          ref={(el) => {
+            els.text = el;
+          }}
+        />
+        {/* Along the letters' middle, so the hover pill curves with them. */}
+        <path
+          className="map-group-hit"
+          ref={(el) => {
+            els.hit = el;
+          }}
+        />
+        <text className="map-group-name">
+          <textPath href={`#${id}`}>
+            <tspan
+              className="map-group-dot"
+              onClick={(e) => open(e, "color")}
+              aria-label={`${g.name}'s colour`}
+              role="button"
+            >
+              ●
+            </tspan>{" "}
+            {g.name}
+            <tspan className="map-group-count"> · {g.count}</tspan>
+          </textPath>
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** A band's elements, for the frame writer. */
+type BandEls = {
+  bandG?: SVGGElement | null;
+  region?: SVGPathElement | null;
+  labelG?: SVGGElement | null;
+  text?: SVGPathElement | null;
+  hit?: SVGPathElement | null;
+};
+
+/** Draws every band from its springs, around the core's and the ring's animated place. */
+function bandWriter(scene: MapScene, els: Map<string, BandEls>) {
+  return () => {
+    const ring = scene.rings.get("ring-0")?.v;
+    if (ring === undefined) return;
+    const cx = scene.core.x.v;
+    const cy = scene.core.y.v;
+    for (const b of scene.bands.values()) {
+      const e = els.get(b.id);
+      if (!e) continue;
+      const s = b.springs;
+      const shape: BandShape = {
+        a0: s.a0.v,
+        a1: Math.max(s.a1.v, s.a0.v),
+        inner: s.inner.v,
+        outer: Math.max(s.outer.v, s.inner.v),
+        t0: s.t0.v,
+        t1: Math.max(s.t1.v, s.t0.v),
+        textOut: s.textOut.v,
+        midOut: s.midOut.v,
+        top: b.top,
+      };
+      const p = bandPaths(shape, cx, cy, ring);
+      const o = Math.max(0, Math.min(1, b.o.v)).toFixed(3);
+      e.region?.setAttribute("d", p.d);
+      e.text?.setAttribute("d", p.text);
+      e.hit?.setAttribute("d", p.hit);
+      e.bandG?.setAttribute("opacity", o);
+      e.labelG?.setAttribute("opacity", o);
+    }
+  };
 }

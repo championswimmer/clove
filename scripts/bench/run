@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""clove's benchmark suite. See docs/benchmarks.md.
+
+  scripts/bench/run [bench] [--repos a,b|all] [--tools a,b|all] [--target local|orb|tart|ci]
+                    [--runs N] [--warmup N] [--resume] [--force] [--keep]
+  scripts/bench/run table [DIR|FILE ...]     # markdown tables from result files
+  scripts/bench/run site [DIR|FILE ...]      # rebuild site/src/data/bench-suite.json
+  scripts/bench/run list                     # repos and contenders
+"""
+
+import argparse
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+
+from suite import harness, report, tools as T  # noqa: E402
+from suite.repos import REPOS  # noqa: E402
+
+RESULTS = HERE / "results"
+SITE_DATA = ROOT / "site" / "src" / "data" / "bench-suite.json"
+
+
+def csv(value, known, what):
+    if value in (None, "", "all"):
+        return list(known)
+    out = [v.strip() for v in value.split(",") if v.strip()]
+    for v in out:
+        if v not in known:
+            raise SystemExit(f"unknown {what} {v}; known: {', '.join(known)}")
+    return out
+
+
+def host_label():
+    """The Mac this runs on, for results made in a VM on it."""
+    if sys.platform != "darwin":
+        return os.environ.get("BENCH_HOST", "")
+    q = lambda k: subprocess.run(["sysctl", "-n", k], text=True, capture_output=True).stdout.strip()
+    mem = round(int(q("hw.memsize") or 0) / 2**30)
+    return f"{q('hw.model')}, {q('machdep.cpu.brand_string')}, {mem} GB"
+
+
+def git_head():
+    r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True, capture_output=True)
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "crates"], cwd=ROOT,
+                           text=True, capture_output=True).stdout.strip()
+    return r.stdout.strip() + ("-dirty" if dirty else "") if r.returncode == 0 else None
+
+
+def forward(args, extra):
+    """The bench arguments to pass on to a run on another machine."""
+    out = ["--repos", ",".join(args.repos), "--tools", ",".join(args.tools)]
+    if args.runs:
+        out += ["--runs", str(args.runs)]
+    if args.warmup is not None:
+        out += ["--warmup", str(args.warmup)]
+    for flag in ("resume", "force", "keep"):
+        if getattr(args, flag):
+            out.append(f"--{flag}")
+    return out + extra
+
+
+def target_orb(args):
+    """Runs the suite inside an OrbStack machine, on this checkout, writing results back here."""
+    m = args.orb_machine
+    vm_src = "~/clove-bench-src"
+    script = f"""set -euo pipefail
+cd ~
+rsync -a --delete --exclude target --exclude node_modules --exclude 'scripts/bench/results' {shlex.quote(str(ROOT))}/ {vm_src}/
+cd {vm_src}
+[ -f ~/.cargo/env ] && . ~/.cargo/env
+export PATH="$HOME/.local/bin:$PATH"
+eval "$(cd ~ && mise env -s bash)"
+cargo build --release -q -p clove-cli
+export PATH="$PWD/target/release:$PATH"
+export BENCH_TARGET=orb BENCH_IN_VM=1 BENCH_HOST={shlex.quote(host_label())} BENCH_CLOVE_COMMIT={shlex.quote(git_head() or '')}
+exec python3 scripts/bench/run bench --target local --machine {shlex.quote(args.machine or 'linux-orbstack')} \\
+  --work {shlex.quote(args.work or '/var/tmp/clove-bench')} --out {shlex.quote(str(Path(args.out).resolve()))} \\
+  {' '.join(shlex.quote(a) for a in forward(args, []))}
+"""
+    return subprocess.call(["orb", "-m", m, "bash", "-c", script])
+
+
+def target_tart(args):
+    """Runs the suite in a tart VM (macOS or Linux guest) through its guest
+    agent (`tart exec`). The VM mounts this checkout:
+    tart run <vm> --dir=clove:<this checkout>."""
+    guest = subprocess.run(["tart", "exec", args.tart_vm, "uname", "-s"], text=True,
+                           capture_output=True).stdout.strip()
+    if guest == "Darwin":
+        src, work, label = "/Volumes/My Shared Files/clove", "/Users/admin/clove-bench", "macos-tart"
+        pre = 'export HOME=/Users/admin\neval "$(/opt/homebrew/bin/brew shellenv)"'
+    elif guest == "Linux":
+        src, label = "/mnt/shared/clove", "linux-tart"
+        work = "/data/clove-bench"
+        pre = ("export HOME=/home/admin\nmountpoint -q /mnt/shared || { sudo mkdir -p /mnt/shared;"
+               " sudo mount -t virtiofs com.apple.virtio-fs.automount /mnt/shared; }")
+    else:
+        raise SystemExit(f"tart VM {args.tart_vm} isn't running (tart run {args.tart_vm} --dir=clove:{ROOT})")
+    # The shared folder can serve stale file contents to the guest, so the
+    # code goes in as a tarball on stdin; results are written back through it.
+    tar = subprocess.Popen(["tar", "-C", str(ROOT), "--exclude", "./target", "--exclude", "node_modules",
+                            "--exclude", "./scripts/bench/results", "--exclude", "./site", "--exclude", "./apps",
+                            "-cf", "-", "."], stdout=subprocess.PIPE)
+    rc = subprocess.call(["tart", "exec", "-i", args.tart_vm, "bash", "-c",
+                          "rm -rf ~/clove-bench-src.new && mkdir -p ~/clove-bench-src.new"
+                          " && tar -xf - -C ~/clove-bench-src.new 2>/dev/null"
+                          " && rsync -a --delete --exclude target ~/clove-bench-src.new/ ~/clove-bench-src/"
+                          " && rm -rf ~/clove-bench-src.new"], stdin=tar.stdout)
+    tar.wait()
+    if rc != 0:
+        raise SystemExit("copying this checkout into the VM failed")
+    script = f"""set -euo pipefail
+{pre}
+export PATH="$HOME/.local/bin:$PATH:/usr/sbin:/sbin"
+cd ~/clove-bench-src
+[ -f ~/.cargo/env ] && . ~/.cargo/env
+eval "$(cd ~ && mise env -s bash)"
+cargo build --release -q -p clove-cli
+export PATH="$PWD/target/release:$PATH"
+export BENCH_TARGET=tart BENCH_IN_VM=1 BENCH_HOST={shlex.quote(host_label())} BENCH_CLOVE_COMMIT={shlex.quote(git_head() or '')}
+exec python3 scripts/bench/run bench --target local --machine {shlex.quote(args.machine or label)} \\
+  --work {shlex.quote(args.work or work)} --out {shlex.quote(src + '/scripts/bench/results')} \\
+  {' '.join(shlex.quote(a) for a in forward(args, []))}
+"""
+    return subprocess.call(["tart", "exec", args.tart_vm, "bash", "-c", script])
+
+
+def target_ci(args):
+    ref = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True,
+                         capture_output=True).stdout.strip()
+    cmd = ["gh", "workflow", "run", "bench-repos.yml", "--ref", ref, "-f", f"repos={','.join(args.repos)}",
+           "-f", f"tools={','.join(args.tools)}", "-f", f"os={args.ci_os}"]
+    if args.runs:
+        cmd += ["-f", f"runs={args.runs}"]
+    print(" ".join(shlex.quote(c) for c in cmd))
+    return subprocess.call(cmd, cwd=ROOT)
+
+
+def bench(args):
+    args.repos = csv(args.repos, REPOS, "repo")
+    args.tools = csv(args.tools, T.NAMES, "tool")
+    if args.target == "orb":
+        return target_orb(args)
+    if args.target == "tart":
+        return target_tart(args)
+    if args.target == "ci":
+        return target_ci(args)
+    os_name = "macos" if sys.platform == "darwin" else "linux"
+    label = args.machine or os.environ.get("BENCH_MACHINE") or f"{os_name}-local"
+    if sys.platform == "darwin" and not any(os.environ.get(k) for k in ("BENCH_IN_VM", "BENCH_ALLOW_HOST_MOUNTS", "CI")):
+        print("note: on macOS this mounts disk images (clove). Set BENCH_IN_VM=1 in a VM, or"
+              " BENCH_ALLOW_HOST_MOUNTS=1 to run on this Mac.", file=sys.stderr)
+        return 2
+    args.work = args.work or os.environ.get("BENCH_DIR") or "/var/tmp/clove-bench"
+    args.clove_commit = os.environ.get("BENCH_CLOVE_COMMIT") or os.environ.get("GITHUB_SHA") or git_head()
+    machine = harness.machine_info(args.target, label)
+    failed = []
+    for name in args.repos:
+        try:
+            harness.run_repo(name, args, machine)
+        except Exception as e:  # keep going: one broken repo shouldn't stop the night
+            harness.log(f"{name}: FAILED: {e}")
+            failed.append(name)
+            if args.stop_on_error:
+                raise
+    if failed:
+        harness.log(f"failed repos: {', '.join(failed)}; rerun them with --resume")
+        return 1
+    return 0
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv or argv[0].startswith("-"):
+        argv = ["bench"] + argv
+    p = argparse.ArgumentParser(prog="scripts/bench/run", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("bench", help="run the benchmark")
+    b.add_argument("--repos", default="all")
+    b.add_argument("--tools", default="all")
+    b.add_argument("--target", choices=["local", "orb", "tart", "ci"], default="local")
+    b.add_argument("--runs", type=int, help="timed runs per contender (default 7, per-repo overrides)")
+    b.add_argument("--warmup", type=int, help="untimed runs first (default 1)")
+    b.add_argument("--resume", action="store_true", help="keep the runs of an unfinished result file")
+    b.add_argument("--force", action="store_true", help="rerun repos whose result file is complete")
+    b.add_argument("--keep", action="store_true", help="keep the work dir after a repo")
+    b.add_argument("--stop-on-error", action="store_true")
+    b.add_argument("--machine", help="result folder and machine id (default <os>-local)")
+    b.add_argument("--work", help="work dir (default $BENCH_DIR or /var/tmp/clove-bench)")
+    b.add_argument("--out", default=str(RESULTS))
+    b.add_argument("--orb-machine", default="clove-bench")
+    b.add_argument("--tart-vm", default="clove-bench-macos")
+    b.add_argument("--ci-os", default="macos,linux")
+    t = sub.add_parser("table", help="markdown tables from result files")
+    t.add_argument("paths", nargs="*", default=[str(RESULTS)])
+    d = sub.add_parser("doc", help="narrow markdown tables for docs/benchmarks.md")
+    d.add_argument("--os", choices=["linux", "macos"], required=True)
+    d.add_argument("--metric", choices=["ready_s", "disk_bytes"], default="ready_s")
+    d.add_argument("paths", nargs="*", default=[str(RESULTS)])
+    s = sub.add_parser("site", help="rebuild the site's data file")
+    s.add_argument("paths", nargs="*", default=[str(RESULTS)])
+    s.add_argument("--out", default=str(SITE_DATA))
+    sub.add_parser("list", help="repos and contenders")
+    args = p.parse_args(argv)
+    if args.cmd == "bench":
+        return bench(args)
+    if args.cmd == "table":
+        return report.table(args.paths)
+    if args.cmd == "doc":
+        return report.doc(args.paths, args.os, args.metric)
+    if args.cmd == "site":
+        return report.site(args.paths, args.out)
+    if args.cmd == "list":
+        for n, s in REPOS.items():
+            print(f"{n:12} {', '.join(s['toolchains']):28} {s['why']}")
+        print()
+        for t in T.ALL:
+            print(f"{t.name:14} {t.url}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

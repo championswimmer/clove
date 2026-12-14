@@ -33,7 +33,7 @@ It publishes with npm trusted publishing: no token, and provenance comes from th
 
 With these repository secrets set, the release signs the macOS CLI with Developer ID and sends it to Apple's notary service, and the `app` job builds the Mac app (universal, signed, notarized, stapled `.dmg`) and uploads it to the GitHub release. Without them, the CLI keeps its ad-hoc signature and the `app` and `cask` jobs are skipped.
 
-Apple's queue never holds the release. The CLI and formula go out as soon as the binaries are signed: a bare binary can't carry a stapled ticket, so macOS looks it up online on first run. The `notarized` job then waits for Apple's verdicts and fails if one is a rejection. The `app` job starts after the release, waits for Apple as long as it takes (first submissions from a new team took over an hour), and uploads the `.dmg` to the release. Once both `app` and `app-linux` finish (when Apple signing secrets are set), the `cask` job publishes the cross-platform `Casks/clove-app.rb` to the Homebrew tap and marks the release `--latest`.
+Apple's queue never holds the release. The CLI and formula go out as soon as the binaries are signed: a bare binary can't carry a stapled ticket, so macOS looks it up online on first run. The `notarized` job then waits for Apple's verdicts and fails if one is a rejection; it asks Apple's web API from Linux, so it doesn't queue for a macOS runner. The `app` job starts after the release, waits for Apple as long as it takes (first submissions from a new team took over an hour), and uploads the `.dmg` to the release. Once both `app` and `app-linux` finish (when Apple signing secrets are set), the `cask` job publishes the cross-platform `Casks/clove-app.rb` to the Homebrew tap and marks the release `--latest`.
 
 | Secret | What |
 |---|---|
@@ -44,4 +44,4 @@ Apple's queue never holds the release. The CLI and formula go out as soon as the
 | `APPLE_API_ISSUER` | its issuer ID |
 | `APPLE_API_KEY` | the `.p8` file's contents |
 
-Helpers: `scripts/ci/import-cert.sh` (temporary keychain, exports `SIGN_ID`) and `scripts/ci/notarize.sh` (submits, waits, prints Apple's log on rejection).
+Helpers: `scripts/ci/import-cert.sh` (temporary keychain, exports `SIGN_ID`) `scripts/ci/notarize.sh` (submits, waits, prints Apple's log on rejection) and `scripts/ci/notary-wait.py` (waits through the web API, from any OS; needs `openssl`).

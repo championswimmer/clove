@@ -9,6 +9,9 @@ exit: 0
     "feat-d"
   ],
   "when_free": {},
+  "trashed": [
+    "feat-d"
+  ],
   "removed_worktrees": []
 }
 --- stderr

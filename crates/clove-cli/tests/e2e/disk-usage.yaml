@@ -1,0 +1,54 @@
+about: du splits a repo's disk into the golden image, each clone's own bytes with its checkpoints, the trash and clove's state, shared blocks once; --inside shows what a clone, the golden image or the main checkout holds; --all-repos adds up every repo.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove new feat/d --json
+    capture: { d: path }
+  - sh: mkdir -p node_modules/pkg && dd if=/dev/urandom of=node_modules/pkg/blob bs=1024 count=4096 2>/dev/null
+    in: ${d}
+  - run: clove checkpoint feat-d --json
+    expect: { json: { id: cp-1 } }
+  - run: clove new feat/gone --json
+  - run: clove rm feat-gone --force --json
+    expect: { json: { trashed: [feat-gone] } }
+
+  - name: every piece has its own row, the clone with its checkpoint
+    os: [macos]
+    run: clove du --json
+    expect:
+      json:
+        repo: app
+        split: exact
+        total_bytes: "*"
+        naive_bytes: "*"
+        items:
+          - { kind: golden, bytes: "*" }
+          - { kind: clone, name: feat-d, freed_bytes: "*", shared_with_golden: "*", checkpoints: [{ id: cp-1 }] }
+          - { kind: trash, name: feat-gone, id: "*" }
+          - { kind: state }
+  - name: on btrfs the total is the pool image; the split needs quotas
+    os: [linux]
+    run: clove du --json
+    expect: { json: { repo: app, total_bytes: "*", method: "*", items: [{ kind: golden }] } }
+  - run: clove du
+    expect: { stdout: ["app", "on disk", "golden"] }
+
+  - name: inside a clone, by folder and by kind
+    run: clove du --inside feat-d --json
+    expect:
+      json: { what: feat-d, files: "*", kinds: [{ name: node_modules }], entries: [{ name: node_modules/ }] }
+  - run: clove du --inside feat-d
+    expect: { stdout: ["BY KIND", "node_modules", "BY FOLDER"] }
+  - run: clove du --inside main --json
+    expect: { json: { what: main, note: "~not clove's", entries: [{ name: app.txt }] } }
+  - name: the golden image stays unmounted on macOS; a spare is a mounted copy of it
+    os: [macos]
+    run: clove spare && clove du --json
+    expect: { json: { items: [{ kind: spare, freed_bytes: "*" }] } }
+  - run: clove du --inside golden --json
+    expect: { json: { what: golden, entries: [{ name: deps/ }] } }
+
+  - run: clove du --all-repos --json
+    expect: { json: { repos: [{ repo: app, total_bytes: "*" }], total_bytes: "*", home_bytes: "*" } }
+  - run: clove du --all-repos
+    expect: { stdout: ["app", "in all"] }

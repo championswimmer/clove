@@ -91,7 +91,10 @@ impl Clove {
                 bail!("Git worktree registration `clove-{to}` already exists; pick another name");
             }
             let mount = self.clone_mount(&to);
-            if mount.exists() && std::fs::read_dir(&mount).map_or(true, |mut d| d.next().is_some()) {
+            if !meta.placed()
+                && mount.exists()
+                && std::fs::read_dir(&mount).map_or(true, |mut d| d.next().is_some())
+            {
                 bail!("{} exists and is not empty; pick another name", mount.display());
             }
         }
@@ -133,7 +136,12 @@ impl Clove {
         Ok(RenamePlan {
             from: name.to_string(),
             old_path: meta.path.clone(),
-            path: self.clone_worktree(&to),
+            // A clone made with --path stays in its folder.
+            path: if meta.placed() {
+                meta.path.clone()
+            } else {
+                self.clone_worktree(&to)
+            },
             to,
             branch,
             new_branch,
@@ -297,15 +305,20 @@ impl Clove {
             let (from, to) = (&plan.from, &plan.to);
             std::fs::rename(self.clone_dir(from), self.clone_dir(to))
                 .context("move the clone's state folder")?;
-            let (old_mount, new_mount) = (self.clone_mount(from), self.clone_mount(to));
-            if new_mount.is_dir() {
-                std::fs::remove_dir(&new_mount)?;
+            let (old_mount, new_mount) = match meta.placed() {
+                true => (meta.mount.clone(), meta.mount.clone()),
+                false => (self.clone_mount(from), self.clone_mount(to)),
+            };
+            if !meta.placed() {
+                if new_mount.is_dir() {
+                    std::fs::remove_dir(&new_mount)?;
+                }
+                // APFS moves a mounted volume's mount point and the mount follows;
+                // a btrfs subvolume is a directory.
+                std::fs::rename(&old_mount, &new_mount)
+                    .with_context(|| format!("move {} to {}", old_mount.display(), new_mount.display()))?;
             }
-            // APFS moves a mounted volume's mount point and the mount follows;
-            // a btrfs subvolume is a directory.
-            std::fs::rename(&old_mount, &new_mount)
-                .with_context(|| format!("move {} to {}", old_mount.display(), new_mount.display()))?;
-            if !self.store()?.clone_attached(&self.layout(), to, &new_mount) {
+            if !meta.placed() && !self.store()?.clone_attached(&self.layout(), to, &new_mount) {
                 bail!(
                     "the clone's volume did not follow its mount point to {}",
                     new_mount.display()
@@ -313,7 +326,7 @@ impl Clove {
             }
             let (old_admin, new_admin) = (self.clone_admin(from), self.clone_admin(to));
             std::fs::rename(&old_admin, &new_admin).context("move the git registration")?;
-            let wt = self.clone_worktree(to);
+            let wt = plan.path.clone();
             link_admin(&new_admin, &wt, to)?;
             // Agent sessions that ran under the old name still link to it.
             let mut past = meta.past.clone();
@@ -358,15 +371,24 @@ impl Clove {
         if !old_dir.exists() && new_dir.exists() {
             std::fs::rename(&new_dir, &old_dir)?;
         }
-        let (old_mount, new_mount) = (self.clone_mount(from), self.clone_mount(to));
-        if new_mount.exists() && is_empty_or_missing(&old_mount) {
+        let placed = read_json::<CloneMeta>(&old_dir.join("meta.json"))?
+            .filter(CloneMeta::placed)
+            .map(|m| m.mount);
+        let (old_mount, new_mount) = match &placed {
+            Some(at) => (at.clone(), at.clone()),
+            None => (self.clone_mount(from), self.clone_mount(to)),
+        };
+        if placed.is_none() && new_mount.exists() && is_empty_or_missing(&old_mount) {
             if old_mount.is_dir() {
                 std::fs::remove_dir(&old_mount)?;
             }
             std::fs::rename(&new_mount, &old_mount)?;
         }
         let (old_admin, new_admin) = (self.clone_admin(from), self.clone_admin(to));
-        let (old_wt, new_wt) = (self.clone_worktree(from), self.clone_worktree(to));
+        let (old_wt, new_wt) = match &placed {
+            Some(at) => (at.clone(), at.clone()),
+            None => (self.clone_worktree(from), self.clone_worktree(to)),
+        };
         if !old_admin.exists()
             && (admin_registration_matches(&new_admin, &new_wt)
                 || admin_registration_matches(&new_admin, &old_wt))
@@ -411,7 +433,7 @@ impl Clove {
         if from == to {
             return;
         }
-        let _ = self.write_clone_env(&plan.path, to);
+        let _ = self.write_clone_env(&self.mount_of(to), &plan.path, to);
         for step in &self.config.steps {
             let log = |n: &str| self.logs_dir().join(format!("{n}-{}.log", step.name));
             if log(from).exists() && !log(to).exists() {
@@ -506,6 +528,8 @@ mod tests {
             setup_commit: None,
             forked_from: None,
             past: vec![],
+            made_by: vec![],
+            group: None,
         };
         write_json(&c.clone_dir(name).join("meta.json"), &meta).unwrap();
     }

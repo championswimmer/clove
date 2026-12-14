@@ -45,13 +45,33 @@ function DialogOverlay({
   )
 }
 
+/** Panel widths every dialog picks from (`width`); below them, the window less a margin. */
+export const DIALOG_WIDTHS = {
+  sm: "sm:max-w-[420px]",
+  md: "sm:max-w-[460px]",
+  lg: "sm:max-w-[620px]",
+  xl: "sm:max-w-[720px]",
+} as const
+
+export type DialogWidth = keyof typeof DIALOG_WIDTHS
+
+/**
+ * What keeps any dialog's content inside its panel: one column that can't
+ * grow past the panel, children allowed to shrink, long words that wrap, and
+ * a panel that scrolls inside when taller than the window.
+ */
+export const DIALOG_CONTAINED =
+  "grid-cols-[minmax(0,1fr)] [&>*]:min-w-0 max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto [overflow-wrap:break-word]"
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  width = "md",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  width?: DialogWidth
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -59,7 +79,9 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          DIALOG_CONTAINED,
+          DIALOG_WIDTHS[width],
           className
         )}
         {...props}

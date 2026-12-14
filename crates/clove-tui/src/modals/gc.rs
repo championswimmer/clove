@@ -25,6 +25,10 @@ pub struct GcView {
     pub error: Option<String>,
     /// The close button has focus (else remove, when there is work).
     pub focus_close: bool,
+    /// How far the PR check is, while the scan runs.
+    pub progress: Option<clove_core::prune::CheckProgress>,
+    /// When the scan started (app clock), for the elapsed time.
+    pub started_ms: u64,
 }
 
 /// Something cleanup can remove: a leftover, or a provably merged clone or worktree.
@@ -36,11 +40,41 @@ pub fn cleanup_has_work(c: &Cleanup) -> bool {
             .any(|m| m.verdict == clove_core::Verdict::Prune)
 }
 
+/// Clones something holds, still there: cleanup can only force them.
+fn still_busy(c: &Cleanup) -> Vec<&clove_core::BusyClone> {
+    c.busy.iter().filter(|b| !c.removed.contains(&b.clone)).collect()
+}
+
+/// "busy: Ghostty · zsh 12": who holds it, short.
+fn busy_note(b: &clove_core::BusyClone) -> String {
+    match b.holders.as_slice() {
+        [] => "busy".into(),
+        hs => format!(
+            "busy: {}",
+            hs.iter()
+                .map(clove_core::Holder::short)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
 impl App {
     pub(crate) fn gc_key(&mut self, mut g: GcView, k: KeyEvent) -> (Option<Modal>, Vec<Effect>) {
         let can_apply = !g.running && !g.applied && g.result.as_ref().is_some_and(cleanup_has_work);
+        let busy: Vec<String> = match &g.result {
+            Some(c) if !g.running => still_busy(c).iter().map(|b| b.clone.clone()).collect(),
+            _ => vec![],
+        };
         match find(KEYS, k) {
             Some(Ask::No) => (None, vec![]),
+            Some(Ask::Force) if !busy.is_empty() => {
+                let fx = busy
+                    .into_iter()
+                    .flat_map(|name| self.spawn(Task::ForceRemove { name }, After::Nothing))
+                    .collect();
+                (None, fx)
+            }
             Some(Ask::Swap) if can_apply => {
                 g.focus_close = !g.focus_close;
                 (Some(Modal::Gc(g)), vec![])
@@ -63,6 +97,7 @@ impl App {
         }
         self.modal = Some(Modal::Gc(GcView {
             running: true,
+            started_ms: self.now_ms,
             ..Default::default()
         }));
         self.spawn(Task::Gc { apply: false }, After::Nothing)
@@ -80,15 +115,25 @@ impl App {
         if applied {
             let wt = cleanup.removed_worktrees.len();
             let n = cleanup.removed.len() + wt + cleanup.leftovers.len();
-            fin.toast(
-                ToastKind::Ok,
-                match (cleanup.removed.len(), wt, cleanup.leftovers.len()) {
-                    (0, 0, 0) => "nothing to clean".to_string(),
-                    (c, 0, 0) => format!("removed {c} merged clone{}", if c == 1 { "" } else { "s" }),
-                    (0, w, 0) => format!("removed {w} merged worktree{}", if w == 1 { "" } else { "s" }),
-                    _ => format!("cleaned {n} item{}", if n == 1 { "" } else { "s" }),
-                },
-            );
+            let text = match (cleanup.removed.len(), wt, cleanup.leftovers.len()) {
+                (0, 0, 0) => "nothing to clean".to_string(),
+                (c, 0, 0) => format!("removed {c} merged clone{}", if c == 1 { "" } else { "s" }),
+                (0, w, 0) => format!("removed {w} merged worktree{}", if w == 1 { "" } else { "s" }),
+                _ => format!("cleaned {n} item{}", if n == 1 { "" } else { "s" }),
+            };
+            match self.repo().cloned() {
+                Some(repo) if self.trash_on() && !cleanup.removed.is_empty() => {
+                    fin.undo = Some((
+                        format!("{text}; they are in the trash"),
+                        Undo {
+                            root: repo.root,
+                            repo: repo.name,
+                            names: cleanup.removed.clone(),
+                        },
+                    ));
+                }
+                _ => fin.toast(ToastKind::Ok, text),
+            }
         }
         if let Some(Modal::Gc(g)) = &mut self.modal {
             g.running = false;
@@ -116,10 +161,14 @@ pub const KEYS: &[Binding<Ask>] = &[
         Ask::No,
     ),
     bind(&[Any(Char('a'))], "a", "remove", Ask::Yes),
+    bind(&[Any(Char('f'))], "f", "force remove busy", Ask::Force),
 ];
 
 pub fn hints(g: &GcView) -> Vec<Hint> {
     let mut v = vec![];
+    if !g.running && g.result.as_ref().is_some_and(|c| !still_busy(c).is_empty()) {
+        v.push(hint(KEYS, Ask::Force));
+    }
     if !g.running && !g.applied && g.result.as_ref().is_some_and(cleanup_has_work) {
         v.push(hint(KEYS, Ask::Swap));
         let press = hint(KEYS, Ask::Press);
@@ -155,13 +204,22 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, g: &GcView) {
                 lines.push(Line::from(Span::styled(l, fg(RED))));
             }
         }
-        (None, None) => lines.push(Line::from(Span::styled(
-            format!(
-                "{} asking GitHub about PRs, scanning for leftovers",
-                spinner(app.now_ms)
-            ),
-            muted(),
-        ))),
+        (None, None) => {
+            let what = g
+                .progress
+                .as_ref()
+                .map_or_else(|| "looking at clones".to_string(), |p| p.describe());
+            let secs = app.now_ms.saturating_sub(g.started_ms) / 1000;
+            let took = if secs >= 1 {
+                format!("  {secs}s")
+            } else {
+                String::new()
+            };
+            lines.push(Line::from(vec![
+                Span::styled(format!("{} {what}", spinner(app.now_ms)), muted()),
+                Span::styled(took, muted()),
+            ]));
+        }
         (Some(c), None) => {
             if let Some(warn) = &c.warning {
                 for l in fmt::wrap(&format!("! {warn}"), iw) {
@@ -184,10 +242,16 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, g: &GcView) {
                     _ => ("! ", fg(AMBER)),
                 };
                 let size = fmt::bytes(m.own_bytes);
-                let why = if gone {
-                    "removed".to_string()
+                let busy = c.busy.iter().find(|b| b.clone == m.clone).filter(|_| !gone);
+                let (icon, st) = if busy.is_some() {
+                    ("! ", fg(AMBER))
                 } else {
-                    m.reason.clone()
+                    (icon, st)
+                };
+                let why = match busy {
+                    _ if gone => "removed".to_string(),
+                    Some(b) => busy_note(b),
+                    None => m.reason.clone(),
                 };
                 let room = iw.saturating_sub(nw + 4 + width(&size));
                 let (name, name_tip) = cut(&m.clone, nw);
@@ -201,6 +265,20 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, g: &GcView) {
                     Span::styled(pad(&why, room), st),
                     Span::styled(size, muted()),
                 ]));
+                if let Some(b) = busy {
+                    for l in fmt::wrap(&b.reason, iw.saturating_sub(2)) {
+                        lines.push(Line::from(Span::styled(format!("  {l}"), muted())));
+                    }
+                }
+            }
+            for k in c.kept.iter().filter(|k| {
+                !c.busy
+                    .iter()
+                    .any(|b| k.starts_with(&format!("kept {}:", b.clone)))
+            }) {
+                for l in fmt::wrap(&format!("! {k}"), iw) {
+                    lines.push(Line::from(Span::styled(l, fg(AMBER))));
+                }
             }
             if kept > 0 {
                 lines.push(Line::from(Span::styled(
@@ -256,8 +334,30 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, g: &GcView) {
             }
             lines.push(Line::from(""));
             lines.push(section("leftovers"));
-            if c.leftovers.is_empty() {
+            let waiting: Vec<_> = c
+                .busy
+                .iter()
+                .filter(|b| {
+                    b.pending
+                        && !c
+                            .checks
+                            .iter()
+                            .any(|m| m.clone == b.clone && m.verdict != Verdict::Keep)
+                })
+                .collect();
+            if c.leftovers.is_empty() && waiting.is_empty() {
                 lines.push(Line::from(Span::styled("  none", muted())));
+            }
+            for b in &waiting {
+                let (s, t) = cut(
+                    &format!("remove {} once nothing uses it · {}", b.clone, busy_note(b)),
+                    iw.saturating_sub(2),
+                );
+                tips.add(lines.len(), 1, t);
+                lines.push(Line::from(vec![Span::styled("! ", fg(AMBER)), Span::raw(s)]));
+                for l in fmt::wrap(&b.reason, iw.saturating_sub(2)) {
+                    lines.push(Line::from(Span::styled(format!("  {l}"), muted())));
+                }
             }
             for act in &c.leftovers {
                 let (icon, st) = if g.applied {
@@ -284,6 +384,12 @@ pub fn draw(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, g: &GcView) {
                 }
             }
             lines.push(Line::from(""));
+            if !g.running && !still_busy(c).is_empty() {
+                lines.push(Line::from(Span::styled(
+                    "f force removes the busy ones: a shell inside is left in a deleted folder",
+                    muted(),
+                )));
+            }
             if g.running {
                 lines.push(Line::from(Span::styled(
                     format!("{} cleaning", spinner(app.now_ms)),

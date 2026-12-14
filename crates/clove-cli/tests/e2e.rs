@@ -225,6 +225,7 @@ impl World {
             ("CLOVE_NO_SERVICE", "1"),
             ("CLOVE_NO_UPDATE_CHECK", "1"),
             ("CLOVE_NO_AUTO_REFRESH", "1"),
+            ("CLOVE_NO_DISK_PRESSURE", "1"),
         ] {
             env.insert(k.into(), v.into());
         }

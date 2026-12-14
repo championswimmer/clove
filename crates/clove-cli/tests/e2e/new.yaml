@@ -1,4 +1,4 @@
-about: new (branch, --base, existing branch, generated name), ls/status, ignored files, path, run, diff, setup, stats, mount/unmount.
+about: new (branch, --base, existing branch, generated name, --no-setup, --fetch/--no-fetch, --no-cd, -x), ls/status, ignored files, path, run, diff, setup, stats, mount/unmount.
 fixture: basic
 steps:
   - run: clove init --yes --json
@@ -22,13 +22,23 @@ steps:
   - run: clove new feat/a --json
     expect: { exit: 1, json: { error: "*" } }
 
-  - name: --base starts the branch elsewhere
-    sh: git checkout -qb topic && echo t > topic.txt && git add topic.txt && git commit -qm topic && git push -q origin topic
+  - name: --base starts the branch elsewhere; its lock.txt differs, so setup runs
+    sh: git checkout -qb topic && echo t > topic.txt && echo v3 > lock.txt && git add topic.txt lock.txt && git commit -qm topic && git push -q origin topic && git checkout -q main
     in: ${seed}
   - run: git -C ${seed} rev-parse --short=12 topic
     capture: { topic: $stdout }
   - run: clove new feat/b --base origin/topic --json
-    expect: { json: { name: feat-b, branch: feat/b, head: "${topic}" }, exist: ["${clones}/feat-b/app/topic.txt"] }
+    expect:
+      json: { name: feat-b, branch: feat/b, head: "${topic}" }
+      exist: ["${clones}/feat-b/app/topic.txt"]
+      contains: { "${clones}/feat-b/app/deps/installed": v3, "${clones}/feat-b/app/deps/setup-ran": ran }
+  - run: clove new feat/ns --base origin/topic --no-setup --json
+    expect:
+      json: { name: feat-ns, head: "${topic}" }
+      contains: { "${clones}/feat-ns/app/deps/installed": v1 }
+      absent: ["${clones}/feat-ns/app/deps/setup-ran"]
+  - run: clove rm feat-ns --json
+
 
   - name: an existing remote branch is checked out, not recreated
     run: clove new topic --json
@@ -54,8 +64,11 @@ steps:
 
   - run: clove path feat-a
     expect: { stdout: ["${a}"] }
-  - run: clove run feat-a -- sh -c 'pwd; cat .env'
-    expect: { stdout: ["${a}", SECRET=1] }
+  - run: clove run feat-a -- sh -c 'pwd; cat .env; echo "name=$CLOVE_NAME"'
+    expect: { stdout: ["${a}", SECRET=1, name=feat-a] }
+  - name: run passes the command's exit code through
+    run: clove exec feat-a -- sh -c 'exit 7'
+    expect: { exit: 7 }
 
   - name: diff sees committed and uncommitted work against the base
     sh: echo more >> app.txt && echo n > new.txt && git add new.txt && git commit -qm new && echo dirty >> app.txt
@@ -73,6 +86,8 @@ steps:
 
   - run: clove stats --json
     expect: { json: "*" }
+  - run: clove stats -n 1 --all-repos --json
+    expect: { json: "*" }
 
   - name: unmount and mount one clone (Linux shares one volume per repo)
     os: [macos]
@@ -88,3 +103,29 @@ steps:
   - name: path mounts it again
     run: clove path feat-a
     expect: { stdout: ["${a}"], exist: ["${a}/new.txt"] }
+  - name: so does run
+    run: clove unmount --json && clove run feat-a -- cat new.txt
+    expect: { stdout: ["n"] }
+
+  - name: --no-fetch starts from the base as last fetched, --fetch fetches it
+    sh: echo n > n.txt && git add n.txt && git commit -qm n && git push -q origin main
+    in: ${seed}
+  - run: git -C ${seed} rev-parse --short=12 main
+    capture: { main: $stdout }
+  - run: clove new feat/old --no-fetch --json
+    expect: { not_json: { head: "${main}" }, absent: ["${clones}/feat-old/app/n.txt"] }
+  - run: clove new feat/new --fetch --json
+    expect: { json: { head: "${main}" }, exist: ["${clones}/feat-new/app/n.txt"] }
+  - run: clove rm feat-old feat-new --json
+
+  - name: with shell integration new cds into the clone, unless --no-cd
+    run: clove new feat/nocd --no-cd && clove new feat/cd2
+    env: { CLOVE_CD_FILE: "${tmp}/cd-new" }
+    expect: { contains: { "${tmp}/cd-new": "${clones}/feat-cd2/app" } }
+  - run: clove new feat/nocd2 --no-cd
+    env: { CLOVE_CD_FILE: "${tmp}/cd-none" }
+    expect: { absent: ["${tmp}/cd-none"] }
+  - name: -x runs a command in the new clone and exits with its code
+    run: clove new feat/x -x sh -c 'pwd > ${tmp}/x-pwd; echo $CLOVE_NAME >> ${tmp}/x-pwd; exit 3'
+    expect: { exit: 3, contains: { "${tmp}/x-pwd": "${clones}/feat-x/app\nfeat-x" } }
+  - run: clove rm feat-nocd feat-cd2 feat-nocd2 feat-x --json

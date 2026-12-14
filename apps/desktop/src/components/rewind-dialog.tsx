@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { History, Trash2, Undo2 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,6 +7,7 @@ import { api } from "@/lib/api";
 import { bytes, shortSha, since } from "@/lib/format";
 import { startOp } from "@/lib/ops";
 import { checkpointNow, keys, useCheckpoints } from "@/lib/queries";
+import { toast } from "@/lib/toast";
 import type { Checkpoint } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,7 @@ export function RewindDialog() {
 
   return (
     <Dialog open={!!rewind} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-[460px] gap-4 rounded-xl sm:max-w-[460px]">
+      <DialogContent width="md" className="gap-4">
         <DialogHeader>
           <DialogTitle className="text-[15px]">
             Rewind <span className="font-mono">{clone?.name}</span>

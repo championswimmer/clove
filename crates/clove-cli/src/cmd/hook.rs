@@ -52,6 +52,7 @@ pub fn hook(a: &HookArgs) -> Result<()> {
             };
             let opts = NewOptions {
                 branch: Some(name.to_string()),
+                made_by: claude_session(&input).into_iter().collect(),
                 ..Default::default()
             };
             let info = c.new_clone(&opts, &r)?;
@@ -82,10 +83,13 @@ pub fn hook(a: &HookArgs) -> Result<()> {
                 unlock: false,
                 by: clove_core::history::By::ClaudeHook,
                 reason: None,
+                teardown: Default::default(),
+                purge: false,
+                force_unmount: false,
             };
             c.remove(&name, &opts, &r)?;
         }
-        HookAction::Attention { agent, dir } => {
+        HookAction::Attention { agent, dir, session } => {
             // Never fails the agent's turn: no input, no clone, no news all print nothing.
             let input = if agent == "claude" {
                 read_input().unwrap_or_default()
@@ -96,7 +100,10 @@ pub fn hook(a: &HookArgs) -> Result<()> {
                 .clone()
                 .or_else(|| input["cwd"].as_str().map(PathBuf::from))
                 .or_else(|| std::env::current_dir().ok());
-            if let Some(text) = dir.and_then(|d| clove_core::attention::tell(&d, agent)) {
+            let session = session
+                .clone()
+                .or_else(|| input["session_id"].as_str().map(String::from));
+            if let Some(text) = clove_core::attention::tell(dir.as_deref(), agent, session.as_deref()) {
                 println!("{}", attention_output(&input, &text));
             }
         }
@@ -155,6 +162,15 @@ pub fn hook(a: &HookArgs) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The Claude Code session a hook's input names.
+fn claude_session(input: &serde_json::Value) -> Option<clove_core::AgentSession> {
+    let id = input["session_id"].as_str().filter(|s| !s.is_empty())?;
+    Some(clove_core::AgentSession {
+        agent: "claude".into(),
+        id: id.into(),
+    })
 }
 
 /// Claude Code's own worktree: `.claude/worktrees/<name>` at the repo root,

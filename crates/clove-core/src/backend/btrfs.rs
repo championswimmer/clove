@@ -4,6 +4,8 @@
 //!   .clove-gens/gen-N       read-only snapshot of .clove-golden per generation
 //!   <clone>/<repo>          a clone: writable snapshot of a generation
 //!   .clove-checkpoints/<clone>/<id>   read-only snapshot of a clone (checkpoint)
+//!   .clove-trash/<id>       a removed clone's subvolume, until restored or purged
+//!   .clove-trash-checkpoints/<id>/<cp>   its checkpoints, moved along
 //!
 //! Mounting, in order: an /etc/fstab line (`user` mount at clone_root, no
 //! sudo, works over SSH), udisks (desktop sessions; it picks /run/media/...,
@@ -27,15 +29,72 @@ const GOLDEN: &str = ".clove-golden";
 const GENS: &str = ".clove-gens";
 /// `.clove-checkpoints/<clone>/<id>`: read-only snapshots of a clone.
 const CHECKPOINTS: &str = ".clove-checkpoints";
+/// `.clove-trash/<id>`: removed clones' subvolumes, renamed, kept for restore.
+const TRASH: &str = ".clove-trash";
+/// `.clove-trash-checkpoints/<id>`: a removed clone's `.clove-checkpoints/<clone>`.
+const TRASH_CHECKPOINTS: &str = ".clove-trash-checkpoints";
 const FSTAB_OPTS: &str = "loop,user,noauto,exec,user_subvol_rm_allowed";
 
 pub(super) fn detect() -> Result<Backend> {
     for b in ["mkfs.btrfs", "btrfs"] {
         if which(b).is_none() && !Path::new("/usr/sbin").join(b).is_file() {
-            bail!("clove needs btrfs-progs on Linux ({b} not found): sudo apt install btrfs-progs");
+            bail!(
+                "clove needs btrfs-progs on Linux ({b} not found): {}",
+                install("btrfs-progs")
+            );
         }
     }
     Ok(Backend::Btrfs)
+}
+
+/// The install command for `pkg` with this distro's package manager.
+pub fn install(pkg: &str) -> String {
+    let cmd = if which("pacman").is_some() {
+        "pacman -S"
+    } else if which("dnf").is_some() {
+        "dnf install"
+    } else if which("zypper").is_some() {
+        "zypper install"
+    } else {
+        "apt install"
+    };
+    format!("sudo {cmd} {pkg}")
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum KernelBtrfs {
+    Ready,
+    /// Not loaded; modprobe can load it, or the module list is unreadable.
+    Loadable,
+    /// The running kernel has no btrfs, built in or as a module.
+    Missing,
+}
+
+pub fn kernel_btrfs() -> KernelBtrfs {
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap_or_default();
+    let release = read(Path::new("/proc/sys/kernel/osrelease"));
+    kernel_btrfs_in(
+        &read(Path::new("/proc/filesystems")),
+        &Path::new("/lib/modules").join(release.trim()),
+    )
+}
+
+fn kernel_btrfs_in(filesystems: &str, modules: &Path) -> KernelBtrfs {
+    if filesystems
+        .lines()
+        .any(|l| l.split_whitespace().last() == Some("btrfs"))
+    {
+        return KernelBtrfs::Ready;
+    }
+    let lists: Vec<String> = ["modules.dep", "modules.builtin"]
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(modules.join(f)).ok())
+        .collect();
+    if lists.is_empty() || lists.iter().any(|l| l.contains("/btrfs.ko")) {
+        KernelBtrfs::Loadable
+    } else {
+        KernelBtrfs::Missing
+    }
 }
 
 /// `mkfs.btrfs` often lives in /usr/sbin, which a user PATH may lack.
@@ -240,6 +299,12 @@ pub fn attach(image: &Path, fallback: &Path) -> Result<PathBuf> {
     match sudo_attach(image, fallback) {
         Ok(()) => Ok(fallback.to_path_buf()),
         Err(e) => {
+            if kernel_btrfs() == KernelBtrfs::Missing {
+                bail!(
+                    "can't mount {}: the running kernel has no btrfs support. clove keeps each repo in a btrfs image, so it needs a kernel built with CONFIG_BTRFS_FS",
+                    image.display()
+                );
+            }
             errors.push(format!("sudo: {e:#}"));
             bail!(
                 "can't mount {}: {}. Add this line to /etc/fstab to mount it without sudo:\n  {}",
@@ -438,6 +503,14 @@ pub fn qgroup_bytes(path: &Path) -> Option<(u64, u64)> {
 /// The btrfs backend: one image per repo, snapshots for everything else.
 pub(super) struct Pool;
 
+/// Clone `name`'s checkpoints: (id, subvolume).
+pub(crate) fn checkpoint_subvolumes(l: &Layout, name: &str) -> Vec<(String, PathBuf)> {
+    Pool::subvolumes_in(&l.clone_root().join(CHECKPOINTS).join(name))
+        .into_iter()
+        .filter_map(|p| Some((p.file_name()?.to_string_lossy().to_string(), p)))
+        .collect()
+}
+
 pub(crate) fn image_path(l: &Layout) -> PathBuf {
     l.state.join(Backend::Btrfs.file_name())
 }
@@ -483,6 +556,32 @@ impl Pool {
             Some(_) => Ok(()),
             None => crate::util::write_atomic(&l.state.join("mount"), at.to_string_lossy().as_bytes()),
         }
+    }
+
+    fn trashed(l: &Layout, id: &str) -> PathBuf {
+        l.clone_root().join(TRASH).join(id)
+    }
+
+    fn trashed_checkpoints(l: &Layout, id: &str) -> PathBuf {
+        l.clone_root().join(TRASH_CHECKPOINTS).join(id)
+    }
+
+    fn subvolumes_in(dir: &Path) -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| is_subvolume(p))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn own_bytes_in(dir: &Path) -> u64 {
+        Self::subvolumes_in(dir)
+            .iter()
+            .filter_map(|p| qgroup_bytes(p).map(|(_, own)| own))
+            .sum()
     }
 
     fn checkpoint(l: &Layout, name: &str, id: &str) -> PathBuf {
@@ -571,7 +670,17 @@ impl Store for Pool {
             .iter()
             .filter_map(|n| qgroup_bytes(&l.clone_mount(n)).map(|(_, own)| own))
             .sum();
-        used.saturating_sub(clones)
+        let trash: u64 = std::fs::read_dir(root.join(TRASH))
+            .map(|rd| {
+                rd.flatten()
+                    .filter_map(|e| qgroup_bytes(&e.path()).map(|(_, own)| own))
+                    .sum()
+            })
+            .unwrap_or(0);
+        let trashed_checkpoints: u64 = std::fs::read_dir(root.join(TRASH_CHECKPOINTS))
+            .map(|rd| rd.flatten().map(|e| Self::own_bytes_in(&e.path())).sum())
+            .unwrap_or(0);
+        used.saturating_sub(clones + trash + trashed_checkpoints)
     }
 
     fn clone_create(&self, l: &Layout, g: u32, _name: &str, mount: &Path) -> Result<()> {
@@ -608,7 +717,7 @@ impl Store for Pool {
         if !force && mount.is_dir() {
             let who = users(mount);
             if !who.is_empty() {
-                return Err(Refusal::Busy { users: who }.into());
+                return Err(Refusal::busy(mount, who).into());
             }
         }
         Ok(())
@@ -627,6 +736,93 @@ impl Store for Pool {
 
     fn clone_bytes(&self, _l: &Layout, _name: &str, mount: &Path) -> (u64, u64) {
         qgroup_bytes(mount).unwrap_or((0, 0))
+    }
+
+    // A rename inside the one btrfs volume: O(1), the subvolume keeps its data.
+    fn clone_trash(&self, l: &Layout, mount: &Path, id: &str) -> Result<()> {
+        Self::attach(l)?;
+        if !is_subvolume(mount) {
+            // Nothing to keep: a clone whose subvolume is already gone.
+            if crate::rename::is_empty_or_missing(mount) {
+                return Ok(());
+            }
+            bail!("{} is not a subvolume", mount.display());
+        }
+        let to = Self::trashed(l, id);
+        std::fs::create_dir_all(to.parent().context("trash dir")?)?;
+        std::fs::rename(mount, &to).with_context(|| format!("move {} to the trash", mount.display()))
+    }
+
+    fn clone_untrash(&self, l: &Layout, id: &str, mount: &Path) -> Result<()> {
+        Self::attach(l)?;
+        let from = Self::trashed(l, id);
+        if !is_subvolume(&from) {
+            bail!("{} is missing from the repo's volume", from.display());
+        }
+        if mount.is_dir() {
+            std::fs::remove_dir(mount).with_context(|| format!("{} is not empty", mount.display()))?;
+        }
+        std::fs::rename(&from, mount).with_context(|| format!("move {} back", from.display()))
+    }
+
+    // The whole `.clove-checkpoints/<clone>` folder, renamed: its snapshots go with it.
+    fn checkpoints_trash(&self, l: &Layout, name: &str, id: &str) -> Result<()> {
+        let from = l.clone_root().join(CHECKPOINTS).join(name);
+        let to = Self::trashed_checkpoints(l, id);
+        if !from.is_dir() || to.exists() {
+            return Ok(());
+        }
+        Self::attach(l)?;
+        std::fs::create_dir_all(to.parent().context("trash dir")?)?;
+        std::fs::rename(&from, &to).with_context(|| format!("move {} to the trash", from.display()))?;
+        let _ = std::fs::remove_dir(l.clone_root().join(CHECKPOINTS));
+        Ok(())
+    }
+
+    fn checkpoints_untrash(&self, l: &Layout, id: &str, name: &str) -> Result<()> {
+        let from = Self::trashed_checkpoints(l, id);
+        if !from.is_dir() {
+            return Ok(());
+        }
+        Self::attach(l)?;
+        let to = l.clone_root().join(CHECKPOINTS).join(name);
+        if to.is_dir() {
+            std::fs::remove_dir(&to).with_context(|| format!("{} is not empty", to.display()))?;
+        }
+        std::fs::create_dir_all(to.parent().context("checkpoints dir")?)?;
+        std::fs::rename(&from, &to).with_context(|| format!("move {} back", from.display()))?;
+        let _ = std::fs::remove_dir(l.clone_root().join(TRASH_CHECKPOINTS));
+        Ok(())
+    }
+
+    fn trash_holds(&self, l: &Layout, id: &str) -> bool {
+        is_mounted(&l.clone_root()) && is_subvolume(&Self::trashed(l, id))
+    }
+
+    fn trash_delete(&self, l: &Layout, id: &str) -> Result<()> {
+        if image_path(l).exists() {
+            Self::attach(l)?;
+        }
+        let path = Self::trashed(l, id);
+        Self::delete_if_present(&path)?;
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
+        let cps = Self::trashed_checkpoints(l, id);
+        for p in Self::subvolumes_in(&cps) {
+            subvolume_delete(&p)?;
+        }
+        match std::fs::remove_dir_all(&cps) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+        let _ = std::fs::remove_dir(l.clone_root().join(TRASH_CHECKPOINTS));
+        Ok(())
+    }
+
+    fn trash_bytes(&self, l: &Layout, id: &str) -> u64 {
+        qgroup_bytes(&Self::trashed(l, id)).map_or(0, |(_, own)| own)
+            + Self::own_bytes_in(&Self::trashed_checkpoints(l, id))
     }
 
     fn checkpoint_create(&self, l: &Layout, name: &str, mount: &Path, id: &str) -> Result<()> {
@@ -649,7 +845,7 @@ impl Store for Pool {
         if !force {
             let who = users(mount);
             if !who.is_empty() {
-                return Err(Refusal::Busy { users: who }.into());
+                return Err(Refusal::busy(mount, who).into());
             }
         }
         let aside = Self::checkpoint(l, name, ".rewinding");
@@ -741,7 +937,7 @@ impl Store for Pool {
         if !force {
             let who = users(&at);
             if !who.is_empty() {
-                return Err(Refusal::Busy { users: who }.into());
+                return Err(Refusal::busy(&at, who).into());
             }
         }
         detach(&at, force)?;
@@ -767,6 +963,21 @@ mod tests {
         assert_eq!(parse_size("512").unwrap(), 512);
         assert!(parse_size("3X").is_err());
         assert!(parse_size("G").is_err());
+    }
+
+    #[test]
+    fn kernel_btrfs_reads_filesystems_then_the_module_lists() {
+        let d = tempfile::tempdir().unwrap();
+        let fs = "nodev\tproc\n\txfs\n";
+        assert_eq!(
+            kernel_btrfs_in("nodev\tproc\n\tbtrfs\n", d.path()),
+            KernelBtrfs::Ready
+        );
+        assert_eq!(kernel_btrfs_in(fs, d.path()), KernelBtrfs::Loadable);
+        std::fs::write(d.path().join("modules.dep"), "kernel/fs/xfs/xfs.ko:\n").unwrap();
+        assert_eq!(kernel_btrfs_in(fs, d.path()), KernelBtrfs::Missing);
+        std::fs::write(d.path().join("modules.builtin"), "kernel/fs/btrfs/btrfs.ko\n").unwrap();
+        assert_eq!(kernel_btrfs_in(fs, d.path()), KernelBtrfs::Loadable);
     }
 
     #[test]

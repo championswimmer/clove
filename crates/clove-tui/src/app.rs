@@ -40,6 +40,14 @@ pub enum Effect {
     SetConfig(ConfigWrite),
     /// Persist panel sizes.
     SaveLayout,
+    /// Persist the order of the repos (`clove_core::repo_order`).
+    SaveRepoOrder(Vec<PathBuf>),
+    /// Files clones under a group, or takes them out of theirs, then reloads.
+    SetGroup {
+        root: PathBuf,
+        clones: Vec<String>,
+        group: Option<String>,
+    },
     /// Look for git repos clove doesn't manage yet.
     FindRepos,
     /// Work out what `init` would do for this path.
@@ -64,17 +72,39 @@ pub enum Effect {
         root: PathBuf,
         name: String,
     },
+    /// Read the refresh another process runs, and its log.
+    LoadRefresh {
+        root: PathBuf,
+    },
     /// Scan the processes using the repo's mounted clones.
     LoadProcs {
         root: PathBuf,
+    },
+    /// Measure the repo's disk usage.
+    LoadUsage {
+        root: PathBuf,
+    },
+    /// Read what a clone (or "golden") holds, by kind and folder.
+    LoadUsageInside {
+        root: PathBuf,
+        what: String,
     },
     /// Refresh the agent-session index and link the repo's clones.
     LoadSessions {
         root: PathBuf,
     },
+    /// Read the repo's setup suggestions from its clones' agent sessions.
+    LoadSuggestions {
+        root: PathBuf,
+    },
     /// Hand the terminal to an agent rejoining session `id`; back when it exits.
     Resume {
         id: String,
+    },
+    /// Ask the golden build running for this repo (ours or another
+    /// process's) to stop.
+    CancelRefresh {
+        root: PathBuf,
     },
 }
 
@@ -85,6 +115,8 @@ pub enum Exit {
     /// cd to the path, then run `clove <args>` there (removing the clone the
     /// shell was standing in, which keeps its volume busy).
     CdThen(PathBuf, Vec<String>),
+    /// Open the TUI on that machine over ssh, then come back here.
+    On(String),
 }
 
 /// Reload interval while the filesystem watcher runs: it covers clones, the
@@ -108,6 +140,9 @@ pub const PROCS_OPEN_MS: u64 = 3000;
 pub const SESSIONS_MS: u64 = 60_000;
 /// The same while the sessions list is open (live markers move).
 pub const SESSIONS_OPEN_MS: u64 = 10_000;
+/// How often the setup suggestions are read again: only logs that changed
+/// are, but a busy agent's log changes all the time.
+pub const SUGGEST_MS: u64 = 15 * 60 * 1000;
 /// How often an open TUI looks for a new clove (clove-core caches the check
 /// for 5 minutes).
 pub const UPGRADE_CHECK_MS: u64 = 5 * 60 * 1000;
@@ -164,6 +199,10 @@ pub struct App {
     pub procs: HashMap<PathBuf, Procs>,
     /// Agent sessions linked to each clone, per repo.
     pub sessions: HashMap<PathBuf, clove_core::sessions::Links>,
+    /// Setup suggestions, per repo.
+    pub suggestions: HashMap<PathBuf, clove_core::suggest::Report>,
+    /// The tail of the current repo's background refresh log.
+    pub refresh_log: Vec<String>,
 }
 
 /// When to load, scan and check again: what ran last, and what runs now.
@@ -184,9 +223,15 @@ pub struct Polling {
     /// When the current repo's processes were last scanned; None: scan now.
     pub procs_ms: Option<u64>,
     pub procs_loading: bool,
+    /// When a background refresh of the current repo was last read.
+    pub refresh_ms: Option<u64>,
+    pub refresh_loading: bool,
     /// When the current repo's sessions were last linked; None: now.
     pub sessions_ms: Option<u64>,
     pub sessions_loading: bool,
+    /// When the current repo's setup suggestions were last read; None: now.
+    pub suggest_ms: Option<u64>,
+    pub suggest_loading: bool,
     /// The terminal has focus (terminals that don't say count as focused).
     pub focused: bool,
 }
@@ -265,6 +310,8 @@ impl App {
             folds: HashMap::new(),
             procs: HashMap::new(),
             sessions: HashMap::new(),
+            suggestions: HashMap::new(),
+            refresh_log: vec![],
         }
     }
 
@@ -379,6 +426,15 @@ impl App {
             .find(|j| j.repo == root && (j.target() == Some(name) || j.forks().iter().any(|f| f == name)))
     }
 
+    /// A golden build of the current repo another process runs (the
+    /// service, a terminal): only its status shows it.
+    pub fn background_build(&self) -> Option<&clove_core::RefreshProgress> {
+        if self.golden_job().is_some() {
+            return None;
+        }
+        self.current()?.status.refresh.as_ref()
+    }
+
     /// A running init/refresh on the current repo.
     pub fn golden_job(&self) -> Option<&Job> {
         let root = self.repo()?.root.clone();
@@ -486,6 +542,21 @@ impl App {
                 .is_none_or(|t| self.now_ms.saturating_sub(t) >= every)
     }
 
+    /// Time to read the setup suggestions again: on opening them, then
+    /// every [`SUGGEST_MS`] while the main view shows.
+    pub fn needs_suggestions(&self) -> bool {
+        matches!(&self.modal, None | Some(Modal::Suggest(_)))
+            && self.poll.focused
+            && !self.poll.suggest_loading
+            && self
+                .current()
+                .is_some_and(|d| !d.clones.is_empty() || matches!(self.modal, Some(Modal::Suggest(_))))
+            && self
+                .poll
+                .suggest_ms
+                .is_none_or(|t| self.now_ms.saturating_sub(t) >= SUGGEST_MS)
+    }
+
     /// The agent sessions linked to clone `name` of the current repo, once linked.
     pub fn sessions_of(&self, name: &str) -> Option<&Vec<clove_core::sessions::Link>> {
         self.sessions.get(&self.repo()?.root)?.get(name)
@@ -510,10 +581,48 @@ impl App {
             kind,
             text,
             born_ms: self.now_ms,
+            undo: None,
         });
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
+    }
+
+    /// A toast whose `z` brings removed clones back from the trash.
+    pub fn toast_undo(&mut self, text: String, undo: Undo) {
+        self.toast(ToastKind::Ok, text.clone());
+        if let Some(t) = self.toasts.iter_mut().rev().find(|t| t.text == text) {
+            t.undo = Some(undo);
+        }
+    }
+
+    pub fn undo_offer(&self) -> Option<&Undo> {
+        self.toasts.iter().rev().find_map(|t| t.undo.as_ref())
+    }
+
+    /// `z`: restores what the newest undo toast removed.
+    pub(crate) fn undo(&mut self) -> Vec<Effect> {
+        let Some(i) = self.toasts.iter().rposition(|t| t.undo.is_some()) else {
+            return vec![];
+        };
+        let Some(u) = self.toasts.remove(i).undo else {
+            return vec![];
+        };
+        let mut fx = vec![];
+        for query in u.names {
+            fx.extend(self.spawn_at(
+                Some(u.root.clone()),
+                u.repo.clone(),
+                Task::Restore { query },
+                After::Nothing,
+            ));
+        }
+        fx
+    }
+
+    /// Whether removals in the current repo go to the trash.
+    pub fn trash_on(&self) -> bool {
+        self.current().is_some_and(|d| d.config.trash.keep_secs > 0)
     }
 
     /// Advances animations and expires toasts. Returns true while anything moves.
@@ -544,6 +653,12 @@ impl App {
         if let Some(Modal::Settings(v)) = &mut self.modal {
             moving |= v.scroll.tick();
         }
+        if let Some(Modal::Usage(v)) = &mut self.modal {
+            moving |= match &mut v.inside {
+                Some(i) => i.scroll.tick(),
+                None => v.scroll.tick(),
+            };
+        }
         moving
     }
 
@@ -561,6 +676,7 @@ impl App {
             || self.poll.loading
             || self.tip_pending()
             || matches!(&self.modal, Some(Modal::Diff(v)) if v.busy())
+            || matches!(&self.modal, Some(Modal::Usage(v)) if v.busy())
     }
 
     /// A tooltip may be about to show: keep redrawing so it appears on time.
@@ -583,6 +699,12 @@ impl App {
         if let Some(Modal::Settings(v)) = &mut self.modal {
             v.scroll.snap();
         }
+        if let Some(Modal::Usage(v)) = &mut self.modal {
+            v.scroll.snap();
+            if let Some(i) = &mut v.inside {
+                i.scroll.snap();
+            }
+        }
     }
 
     /// Keeps what a frame drew for input, and the scroll offsets it settled.
@@ -603,6 +725,11 @@ impl App {
             (Some(Modal::Settings(v)), Some(x)) => v.scroll = x,
             (Some(Modal::Doctor(v)), Some(x)) => v.scroll = x,
             (Some(Modal::Removals(v) | Modal::Stats(v)), Some(x)) => v.scroll = x,
+            (Some(Modal::Trash(v)), Some(x)) => v.scroll = x,
+            (Some(Modal::Usage(v)), Some(x)) => match &mut v.inside {
+                Some(i) => i.scroll = x,
+                None => v.scroll = x,
+            },
             _ => {}
         }
         self.drawn = drawn;
@@ -642,6 +769,17 @@ impl App {
                 }
             }
             Msg::PrsChecked => self.poll.loaded_ms = None,
+            Msg::GcProgress(p) => {
+                if let Some(Modal::Gc(g)) = &mut self.modal
+                    && g.running
+                {
+                    g.progress = Some(p);
+                }
+            }
+            Msg::AgentsUpdated(u) => {
+                self.toast(ToastKind::Info, u.message());
+                self.poll.loaded_ms = None;
+            }
             Msg::Upgrade { status, forced } => self.on_upgrade_status(status, forced),
             Msg::Refs {
                 root,
@@ -654,7 +792,16 @@ impl App {
                 self.refs_changed_for_fork();
             }
             Msg::Procs { root, result } => self.on_procs(root, result),
+            Msg::Refresh {
+                root,
+                progress,
+                log,
+                ended,
+            } => self.on_refresh(root, progress, log, ended),
             Msg::Sessions { root, result } => self.on_sessions(root, result),
+            Msg::Usage { root, result } => self.on_usage(root, result),
+            Msg::UsageInside { root, what, result } => self.on_usage_inside(root, what, result),
+            Msg::Suggestions { root, result } => self.on_suggestions(root, result),
             Msg::Checkpoints { root, name, result } => self.on_checkpoints(root, name, result),
             Msg::Diff { root, name, result } => self.on_diff(root, name, result),
             Msg::DiffHighlighted => {}
@@ -698,7 +845,8 @@ impl App {
     }
 
     /// Stores freshly loaded data, keeping the selection on the same clone.
-    pub fn apply_data(&mut self, d: RepoData) {
+    pub fn apply_data(&mut self, mut d: RepoData) {
+        clove_core::groups::sort_by_group(&mut d.clones);
         let is_current = self.repo().is_some_and(|r| r.root == d.root);
         if is_current {
             self.poll.watch = Some(d.watch.clone());
@@ -749,18 +897,26 @@ impl App {
         }
     }
 
-    /// Adds repos clove learned about (e.g. after an init) without reordering,
-    /// and takes their fresh summaries.
+    /// Takes the repos in clove's order (another surface may have moved one)
+    /// with their fresh summaries, and stays on the same repo. A repo clove
+    /// doesn't list yet (opened from inside it, before init) stays first.
     fn merge_repos(&mut self, repos: Vec<RepoTab>) {
-        for r in repos {
-            match self.repos.iter_mut().find(|x| x.root == r.root) {
-                Some(x) => {
-                    if r.summary.is_some() {
-                        x.summary = r.summary;
-                    }
+        let current = self.root();
+        let mut old = std::mem::take(&mut self.repos);
+        let mut merged = Vec::with_capacity(repos.len());
+        for mut r in repos {
+            if let Some(i) = old.iter().position(|x| x.root == r.root) {
+                let x = old.remove(i);
+                if r.summary.is_none() {
+                    r.summary = x.summary;
                 }
-                None => self.repos.push(r),
             }
+            merged.push(r);
+        }
+        old.extend(merged);
+        self.repos = old;
+        if let Some(i) = current.and_then(|c| self.repos.iter().position(|r| r.root == c)) {
+            self.repo_idx = i;
         }
     }
 
@@ -843,14 +999,22 @@ impl App {
             Modal::Sessions(v) => self.sessions_key(v, k),
             Modal::Fork(f) => self.fork_key_input(f, k),
             Modal::Rename(f) => self.rename_key(f, k),
+            Modal::Close(f) => self.close_key(f, k),
+            Modal::Deinit(v) => self.deinit_key(v, k),
             Modal::Gc(g) => self.gc_key(g, k),
             Modal::Doctor(d) => self.doctor_key(d, k),
+            Modal::Machines(v) => self.machines_key(v, k),
+            Modal::Group(p) => self.group_key(p, k),
+            Modal::Suggest(v) => self.suggest_key(v, k),
             Modal::Removals(v) => self.removals_key(v, k),
+            Modal::Trash(v) => self.trash_key(v, k),
             Modal::Stats(v) => self.stats_key(v, k),
+            Modal::Usage(v) => self.usage_key(v, k),
             Modal::ResolveOffer(o) => self.resolve_offer_key(o, k),
             Modal::Settings(v) => self.settings_key(v, k),
             Modal::Diff(v) => self.diff_key(v, k),
             Modal::Job(id) => self.job_key(id, k),
+            Modal::Background => self.background_key(k),
             Modal::AddRepo(v) => self.add_repo_key(v, k),
         };
         // A handler may have opened another modal (or exited); don't clobber it.
@@ -902,6 +1066,9 @@ impl App {
                     Some(h @ (Hit::ScrollDiff | Hit::ScrollDiffList)) => {
                         self.diff_wheel(h == Hit::ScrollDiffList, d)
                     }
+                    Some(Hit::ScrollRemovals) if matches!(self.modal, Some(Modal::Usage(_))) => {
+                        self.usage_wheel(d)
+                    }
                     Some(Hit::ScrollRemovals) => self.removals_wheel(d),
                     Some(Hit::ScrollDoctor) => self.doctor_wheel(d),
                     _ => {}
@@ -950,6 +1117,7 @@ impl App {
                     vec![]
                 }
                 Some(Hit::RenameRow(item)) => self.rename_row_click(item),
+                Some(Hit::CloseRow(item)) => self.close_row_click(item),
                 Some(Hit::Candidate(i)) => self.add_repo_click(i),
                 Some(Hit::Toast(i)) => {
                     if i < self.toasts.len() {

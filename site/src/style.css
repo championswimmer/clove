@@ -570,12 +570,25 @@ html:not(.js) .spark {
   background: rgba(11, 16, 13, 0.92);
   border: 1px solid var(--rule);
   overflow-x: auto;
+  overflow-y: hidden;
   color: var(--ink);
 }
 .doc table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.95rem;
+}
+/* On a phone, wide tables scroll on their own and long paths break, so the
+   page doesn't scroll sideways. */
+@media (max-width: 760px) {
+  .doc table {
+    display: block;
+    overflow-x: auto;
+  }
+  .doc :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .doc th,
 .doc td {
@@ -904,4 +917,359 @@ html:not(.js) .spark {
 }
 .video-close:hover {
   color: var(--ink);
+}
+
+/* Recorded CLI clips (casts.tsx). */
+.cast-screen {
+  min-height: 12rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.cast-screen:empty {
+  aspect-ratio: 16 / 7;
+}
+.cast-tab {
+  color: var(--muted);
+}
+.cast-tab:hover {
+  color: var(--ink);
+}
+.cast-tab[aria-pressed="true"] {
+  background: rgba(124, 196, 155, 0.12);
+  color: var(--bottle);
+}
+.ap-player.asciinema-player-theme-clove {
+  --term-color-foreground: var(--ink);
+  --term-color-background: var(--term);
+  --term-color-0: #1b231e;
+  --term-color-1: #e8806f;
+  --term-color-2: #7cc49b;
+  --term-color-3: #e3c95e;
+  --term-color-4: #8fb4d0;
+  --term-color-5: #c9a3d6;
+  --term-color-6: #86c8c2;
+  --term-color-7: #bcc6bf;
+  --term-color-8: #5f6a63;
+  --term-color-9: #f09a8b;
+  --term-color-10: #9ad6b3;
+  --term-color-11: #ecd77f;
+  --term-color-12: #a9c7df;
+  --term-color-13: #d7b8e2;
+  --term-color-14: #a1d7d2;
+  --term-color-15: #e9eee8;
+}
+
+/* Benchmarks: the macOS/Linux switch. Two radios at the top of the page, and
+   every switch on it is a pair of labels for them. The radios are fixed, so
+   clicking a label far down never scrolls back up to focus them. Without
+   :has(), both platforms show. */
+.os-radio {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.bench:has(#os-macos:checked) [data-os="linux"],
+.bench:has(#os-linux:checked) [data-os="macos"] {
+  display: none;
+}
+.os-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: rgba(13, 17, 15, 0.6);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.os-switch label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.os-switch label:hover {
+  color: var(--ink);
+}
+.bench:has(#os-macos:checked) .os-switch label[for="os-macos"],
+.bench:has(#os-linux:checked) .os-switch label[for="os-linux"] {
+  color: var(--ink);
+  background: rgba(124, 196, 155, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(124, 196, 155, 0.45);
+}
+.bench:has(#os-macos:focus-visible) .os-switch label[for="os-macos"],
+.bench:has(#os-linux:focus-visible) .os-switch label[for="os-linux"] {
+  outline: 2px solid var(--bottle);
+  outline-offset: 2px;
+}
+
+/* Benchmarks: a dot plot row. Marks sit at a percentage of a log axis. */
+.track {
+  position: relative;
+  height: 2.1rem;
+}
+.track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--rule);
+}
+.track .gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(228, 234, 227, 0.07);
+}
+.track .noise {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(228, 234, 227, 0.035) 0 4px,
+    transparent 4px 8px
+  );
+}
+.track .dot {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  padding: 3px;
+  transform: translate(-50%, -50%);
+}
+.track .dot-clove {
+  z-index: 1;
+  filter: drop-shadow(0 0 6px rgba(124, 196, 155, 0.55));
+}
+.js .dotplot [data-reveal] .dot {
+  opacity: 0;
+  transition: opacity 0.5s 0.25s;
+}
+.js .dotplot [data-reveal].in .dot {
+  opacity: 1;
+}
+
+/* Benchmarks: a median bar with the middle half of the runs as a whisker. */
+.spread {
+  position: relative;
+  display: block;
+  height: 10px;
+  min-width: 3rem;
+}
+.spread .bar {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  height: 6px;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+}
+.spread .whisker {
+  position: absolute;
+  top: 4.5px;
+  height: 1px;
+  min-width: 1px;
+  background: var(--ink-2);
+  opacity: 0.8;
+}
+.spread .whisker::before,
+.spread .whisker::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 7px;
+  background: inherit;
+}
+.spread .whisker::before {
+  left: 0;
+}
+.spread .whisker::after {
+  right: 0;
+}
+.setup summary {
+  list-style: none;
+}
+.setup summary::-webkit-details-marker {
+  display: none;
+}
+.setup summary::before {
+  content: "+ ";
+}
+.setup[open] summary::before {
+  content: "- ";
+}
+
+/* Benchmarks: the dot plots' tooltip (bench/tooltip.ts). */
+.track[data-tip-track] {
+  cursor: crosshair;
+  border-radius: 6px;
+}
+.track[data-tip-track]:focus-visible {
+  outline: 1px solid rgba(124, 196, 155, 0.6);
+  outline-offset: 2px;
+}
+.track .dot svg {
+  transition: transform 0.15s;
+}
+.track .dot.on {
+  z-index: 2;
+}
+.track .dot.on svg {
+  transform: scale(1.45);
+}
+.bench-tip {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  padding: 0.55rem 0.7rem 0.6rem;
+  border: 1px solid rgba(228, 234, 227, 0.14);
+  border-radius: 10px;
+  background: rgba(13, 17, 15, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  line-height: 1.45;
+  color: var(--muted);
+  pointer-events: none;
+}
+.bench-tip[hidden] {
+  display: none;
+}
+.bench-tip .tip-head {
+  margin: 0 0 0.35rem;
+  color: var(--dim);
+}
+.bench-tip .tip-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 10px auto 5.5rem auto;
+  column-gap: 0.5rem;
+  row-gap: 1px;
+}
+.bench-tip .tip-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 0.12rem 0.35rem;
+  margin: 0 -0.35rem;
+  border-radius: 5px;
+}
+.bench-tip .tip-row.on {
+  background: rgba(124, 196, 155, 0.12);
+  color: var(--ink-2);
+}
+.bench-tip .tip-name {
+  white-space: nowrap;
+}
+.bench-tip .tip-val {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.bench-tip .tip-off .tip-val {
+  grid-column: 3 / 5;
+  color: var(--dim);
+}
+.bench-tip .tip-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 2px;
+  background: rgba(228, 234, 227, 0.05);
+}
+.bench-tip .tip-med {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  height: 4px;
+  min-width: 2px;
+  border-radius: 0 2px 2px 0;
+  opacity: 0.85;
+}
+.bench-tip .tip-whisk {
+  position: absolute;
+  top: 3.5px;
+  height: 1px;
+  min-width: 1px;
+  background: var(--ink);
+  opacity: 0.75;
+}
+.bench-tip .tip-foot {
+  margin: 0.4rem 0 0;
+  font-size: 0.58rem;
+  color: var(--dim);
+}
+.bench-tip .tip-row.on .tip-val,
+.bench-tip .tip-row.on .tip-name {
+  color: var(--ink);
+}
+.bench-tip .tip-sub {
+  display: none;
+  grid-column: 2 / 5;
+  color: var(--dim);
+}
+.bench-tip .tip-row.on .tip-sub {
+  display: block;
+}
+
+/* Benchmarks: repo cards. Side by side, every card in a row is as tall as
+   the tallest, with "what setup runs" at the bottom. With subgrid (and :has,
+   which hides the other platform's parts), each part is a shared row:
+   header, description, chips, table, facts, notes, setup line up across
+   the row, and an opened setup grows only its own row. */
+.repo-card > .setup {
+  margin-top: 1rem;
+}
+@media (min-width: 64rem) {
+  .repo-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .repo-card > .setup {
+    margin-top: auto;
+    padding-top: 1rem;
+  }
+}
+@supports (grid-template-rows: subgrid) and selector(:has(*)) {
+  @media (min-width: 64rem) {
+    .repo-grid {
+      row-gap: 0;
+    }
+    .repo-card {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 7;
+      row-gap: 0;
+      margin-bottom: 1rem;
+    }
+    .repo-card .os-block {
+      display: contents;
+    }
+    .repo-card > .setup {
+      margin-top: 0;
+    }
+  }
 }

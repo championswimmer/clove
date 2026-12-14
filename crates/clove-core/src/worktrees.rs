@@ -443,6 +443,9 @@ impl Clove {
             by: opts.by,
             reason: opts.reason.clone(),
             branch_deleted,
+            trash: None,
+            pr: None,
+            made_by: vec![],
         });
         Ok(())
     }
@@ -1037,6 +1040,10 @@ mod tests {
                     status_pending: false,
                     forked_from: None,
                     checkpoints: 0,
+                    port_offset: None,
+                    id: None,
+                    group: None,
+                    placed: false,
                 })
             })
             .unwrap();
@@ -1079,6 +1086,10 @@ mod tests {
             status_pending: false,
             forked_from: None,
             checkpoints: 0,
+            port_offset: None,
+            id: None,
+            group: None,
+            placed: false,
         }
     }
 

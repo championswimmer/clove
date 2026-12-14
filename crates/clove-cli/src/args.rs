@@ -8,7 +8,8 @@ Getting started:
   clove init                 build the golden image for this repo (once, slow)
   clove new feat/login       a ready worktree in ~1s, deps and env included
   clove ls                   list clones
-  clove rm feat/login        unmount and delete it, and its branch unless unpushed
+  clove rm feat/login        unmount it into the trash, and its branch unless unpushed
+  clove restore feat/login   bring it back from the trash, files as they were
   clove prune                remove clones (and plain git worktrees) whose PR is merged
   clove adopt ../old-wt      turn a plain git worktree into a clone on its branch
   clove repos                every repo clove manages
@@ -25,7 +26,7 @@ Agents: every command takes --json; `clove new --json` prints the path.";
 #[command(name = "clove", version, about, after_help = AFTER_HELP, max_term_width = 100)]
 pub struct Cli {
     /// Run as if started in <DIR>.
-    #[arg(short = 'C', global = true, value_name = "DIR")]
+    #[arg(short = 'C', id = "chdir", global = true, value_name = "DIR")]
     pub dir: Option<PathBuf>,
     /// Machine-readable output on stdout.
     #[arg(long, global = true)]
@@ -48,27 +49,62 @@ pub enum Cmd {
     /// List clones, then the repo's other git worktrees (ones clove didn't make).
     #[command(visible_alias = "ls")]
     List(ListArgs),
-    /// Turn a plain git worktree into a clone on the same branch. The worktree
-    /// must be clean; it is removed (`git worktree remove`) once the clone exists.
+    /// Turn a plain git worktree into a clone on the same branch. Uncommitted
+    /// changes move with it; the worktree is removed (`git worktree remove`)
+    /// once the clone exists. A locked one is refused.
     Adopt(AdoptArgs),
-    /// Remove clones: unmount, delete the image and the git registration.
-    /// A plain git worktree (path or folder name) goes with `git worktree
+    /// Remove clones: unmount, move them to the trash (`clove restore`
+    /// brings one back until `trash.keep` passes) and drop the git
+    /// registration; --purge deletes at once. A plain git worktree (path or folder name) goes with `git worktree
     /// remove`; with uncommitted changes only when --force (they're listed).
     /// Locked ones and commits on no branch always stay. The branch goes
     /// too unless --keep-branch; one holding unpushed commits the base
     /// lacks stays, with a warning.
     #[command(visible_alias = "rm")]
     Remove(RemoveArgs),
+    /// Give up on a clone's pull request: close the PR on GitHub (via `gh`),
+    /// move the clone to the trash, delete its branch, and delete the remote
+    /// branch if it still points at the clone's commit. A merged or closed PR
+    /// is left as is; with no PR it does the rest. Refuses uncommitted
+    /// changes unless --force. Asks first, unless -y.
+    Close(CloseArgs),
+    /// Bring a removed clone back from the trash at its path, files as they
+    /// were (uncommitted and ignored ones too) with its checkpoints,
+    /// registered with git again, its branch recreated if it was deleted.
+    /// Refuses when the name is taken.
+    Restore(RestoreArgs),
+    /// Removed clones that `clove restore` can bring back: name, age, the
+    /// disk each holds, and how it went. `clove trash empty` deletes them.
+    #[command(args_conflicts_with_subcommands = true)]
+    Trash(TrashArgs),
     /// Rename a clone: its folder, mount point and git registration move to
     /// the new name. The branch follows when it was named after the clone
     /// and never pushed. Refuses while processes use the clone (they would
     /// lose their working directory), unless --force.
     #[command(visible_alias = "mv")]
     Rename(RenameArgs),
+    /// File clones under a group (`clove group feat-a feat-b billing`), take
+    /// them out with --clear, or rename, recolour or dissolve a group. Groups
+    /// are yours: kept under ~/.clove, not in the repo. A clone is in one
+    /// group at most; its forks join it. With one clone, shows its group.
+    #[command(override_usage = "clove group <CLONE>... <GROUP> [--with-forks]
+       clove group <CLONE>... --clear [--with-forks]
+       clove group <CLONE>
+       clove group --rename <OLD> <NEW>
+       clove group --color <GROUP> <COLOR>
+       clove group --ungroup <GROUP>")]
+    Group(GroupArgs),
+    /// The repo's groups with their clones, then groups worth making:
+    /// ungrouped clones whose branches share a word (`feat/billing-retry`,
+    /// `fix/billing-rounding`), with the command that files them.
+    Groups,
     /// Change directory to a clone (needs shell integration). No argument: the main checkout.
     Cd(CdArgs),
     /// Print a clone's worktree path, mounting it if needed.
     Path(PathArgs),
+    /// Print the environment clove's commands get in a clone (CLOVE_CLONE,
+    /// CLOVE_PORT_OFFSET, ...) as `export` lines: `eval "$(clove env)"`.
+    Env(EnvArgs),
     /// A clone's changes against its base: committed, staged, unstaged and
     /// untracked. Pages the patch in a terminal; `--stat` counts per file.
     Diff(DiffArgs),
@@ -102,9 +138,10 @@ pub enum Cmd {
     /// terminal, an editor, an agent in between), ports, age. --stop ends
     /// them; never clove itself or the shell running it.
     Ps(PsArgs),
-    /// Open PRs of clones and what needs attention on them: failing checks,
-    /// review asking for changes or open threads, merge conflicts. Read from
-    /// the PR watcher's cache; with the agent session linked to each clone.
+    /// PRs of clones (open, merged or closed) and what needs attention on the
+    /// open ones: failing checks, review asking for changes or open threads,
+    /// merge conflicts. Read from the PR watcher's cache; with the agent
+    /// session linked to each clone.
     Prs(PrsArgs),
     /// Coding-agent sessions (Claude Code and its subagents, Codex, pi,
     /// Antigravity) linked to clones: the ones that made a clone, ran in it,
@@ -132,12 +169,25 @@ pub enum Cmd {
     /// How fast clones come: median and p90, where the time goes, which
     /// clones reran setup, golden image builds, and the recent creations.
     Stats(StatsArgs),
+    /// Disk this repo's clove state takes, blocks clones share counted once.
+    ///
+    /// One row each for the golden image, each clone (its own bytes, what it
+    /// shares with the golden image, its checkpoints), the spare, the trash,
+    /// state and logs, with what removing each would free. --inside shows
+    /// what a clone holds, by folder.
+    Du(DuArgs),
+    /// Setup steps to add, learned from the agent sessions that ran in this
+    /// repo's clones: installs, builds and codegen agents ran by hand in 2
+    /// clones or more, each with its evidence and an `[[add_step]]` to paste.
+    /// Reads the agents' logs on this machine; writes nothing unless --apply.
+    Suggest(SuggestArgs),
     /// Find leftovers from interrupted operations.
     Gc(GcArgs),
     /// Show the resolved config and where it comes from, or edit one layer.
     #[command(args_conflicts_with_subcommands = true)]
     Config(ConfigArgs),
     /// Every repo clove manages: clones, golden image state, merged clones.
+    #[command(args_conflicts_with_subcommands = true)]
     Repos(ReposArgs),
     /// Refresh the PR cache `clove ls` shows (run in the background by ls).
     #[command(hide = true)]
@@ -151,7 +201,7 @@ pub enum Cmd {
     #[command(hide = true)]
     Spare(SpareArgs),
     /// Delete the golden image and clove's state for this repo.
-    Deinit,
+    Deinit(DeinitArgs),
     /// Background agents: remount clones at login, keep golden images fresh.
     Service(ServiceArgs),
     /// Teach Claude Code, Codex, OpenCode and Pi to use clove: skills, global
@@ -167,6 +217,15 @@ pub enum Cmd {
     /// Terminal UI: repos, clones, live progress. Bare `clove` opens it too.
     #[command(alias = "ui")]
     Tui,
+    /// Other computers you run clove on over SSH, for `clove on` and the app.
+    #[command(args_conflicts_with_subcommands = true)]
+    Machines(MachinesArgs),
+    /// Run clove on another machine over SSH: `clove on lab ls`. No command
+    /// opens its TUI.
+    On(OnArgs),
+    /// Answer clove's desktop app on another computer: one JSON request per
+    /// line on stdin, replies and events on stdout. The app starts it over ssh.
+    Serve(ServeArgs),
     /// Upgrade clove (and the app) with Homebrew, then restart the service.
     /// Other installs get the download link.
     Upgrade(UpgradeArgs),
@@ -198,9 +257,10 @@ pub enum HookAction {
     OpencodeWorktreeAbort,
     /// OpenCode worktree list: JSON on stdin; prints clove's worktree inventory as JSON.
     OpencodeWorktreeList,
-    /// Claude Code UserPromptSubmit/PostToolUse hook: when the clone's PR
-    /// needs attention and the agent wasn't told yet, prints context for it.
-    /// Reads the PR cache only.
+    /// Claude Code UserPromptSubmit/PostToolUse hook: when the PR of the
+    /// clone the agent is in, or of a clone its session made, needs
+    /// attention or was merged or closed, and the agent wasn't told yet,
+    /// prints context for it. Reads clove's PR cache and removal log only.
     Attention {
         /// Who is told: claude (hook JSON on stdin and out) or pi (plain text).
         #[arg(long, default_value = "claude")]
@@ -208,6 +268,10 @@ pub enum HookAction {
         /// Folder the agent works in (default: the hook input's cwd, else this one).
         #[arg(long)]
         dir: Option<PathBuf>,
+        /// The agent's session id (default: the hook input's session_id), so
+        /// it also hears about the clones it made.
+        #[arg(long)]
+        session: Option<String>,
     },
 }
 
@@ -257,16 +321,14 @@ pub enum AgentsAction {
 
 #[derive(Subcommand)]
 pub enum ServiceAction {
-    #[cfg_attr(target_os = "macos", doc = "Install the launchd agents.")]
-    #[cfg_attr(target_os = "linux", doc = "Install the systemd user units.")]
+    /// Install the agents: launchd on macOS, systemd user units on Linux.
     Install {
         /// Fallback check for repos nobody fetches in, e.g. 1h, 4h. Fetches and
         /// pulls trigger a check right away.
         #[arg(long, default_value = "4h")]
         every: String,
     },
-    #[cfg_attr(target_os = "macos", doc = "Remove the launchd agents.")]
-    #[cfg_attr(target_os = "linux", doc = "Remove the systemd user units.")]
+    /// Remove the agents: launchd on macOS, systemd user units on Linux.
     Uninstall,
     /// Show whether the agents are installed.
     Status,
@@ -280,12 +342,25 @@ pub enum ServiceAction {
 }
 
 #[derive(Subcommand)]
+pub enum TrashCmd {
+    /// Delete removed clones for good: these entries (names or ids), else
+    /// every one, or those older than --older-than.
+    Empty {
+        #[arg(add = ArgValueCompleter::new(complete::trashed))]
+        entries: Vec<String>,
+        /// Only entries removed longer ago than this, e.g. 2d, 12h.
+        #[arg(long, value_name = "AGE", conflicts_with = "entries")]
+        older_than: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum SessionsCmd {
     /// Print a session's conversation: prompts, answers, tool calls and
     /// their results (clipped). Takes an id or a unique prefix of one.
     Show {
         id: String,
-        /// Only the last N lines of the log that show something.
+        /// Only the last N items: prompts, answers, tool calls, notes.
         #[arg(long, value_name = "N")]
         last: Option<usize>,
         /// Tool results and thinking in full (as far as clove keeps them).
@@ -308,7 +383,7 @@ pub struct NewArgs {
     /// `pr:123` checks out a pull request. Omit for a generated name.
     #[arg(add = ArgValueCompleter::new(complete::branches))]
     pub branch: Option<String>,
-    /// Start point for a new branch.
+    /// Start point for a new branch. Empty means the configured base.
     #[arg(short, long, add = ArgValueCompleter::new(complete::refs))]
     pub base: Option<String>,
     /// Clone name (default: branch with / turned into -).
@@ -332,6 +407,32 @@ pub struct NewArgs {
     /// Run this command in the clone afterwards, e.g. `-x claude`.
     #[arg(short = 'x', long = "exec", value_name = "CMD", num_args = 1.., allow_hyphen_values = true)]
     pub exec: Option<Vec<String>>,
+    /// The agent session making it, `<agent>:<id>` (default: from the agent's environment).
+    #[arg(long, hide = true, value_name = "AGENT:ID")]
+    pub made_by: Option<String>,
+    /// File it under this group (see `clove group`).
+    #[arg(short, long, add = ArgValueCompleter::new(complete::groups))]
+    pub group: Option<String>,
+    /// Make the clone at this folder (empty or missing) instead of under
+    /// the clone root: the folder becomes the worktree. Run again for a
+    /// clone already there, it mounts it if needed and succeeds. macOS only.
+    #[arg(long, value_name = "DIR", value_hint = clap::ValueHint::DirPath)]
+    pub path: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct DeinitArgs {
+    /// Stop using clove on this repo in one go: remove every clone (running
+    /// its teardown), empty the repo's trash, then deinit. The checkout, its
+    /// branches and .clove.toml stay. Refuses while a clone has uncommitted
+    /// changes, unpushed commits or processes using it, unless --force.
+    #[arg(long)]
+    pub all: bool,
+    /// With --all: go ahead anyway. Uncommitted changes are deleted for good
+    /// (not trashed), commits stay on their branches, busy volumes are
+    /// unmounted from under their processes.
+    #[arg(short, long, requires = "all")]
+    pub force: bool,
 }
 
 #[derive(Args)]
@@ -341,7 +442,10 @@ pub struct RemoveArgs {
     /// Every clone of this repo.
     #[arg(long, conflicts_with = "clones")]
     pub all: bool,
-    /// Discard uncommitted changes and force-unmount busy volumes.
+    /// Remove even with uncommitted changes, and force-unmount busy volumes.
+    /// A clone's changes go to the trash with it (`clove restore` brings
+    /// them back); --purge or `trash.keep = "0"` deletes them. A plain git
+    /// worktree's changes are discarded.
     #[arg(short, long)]
     pub force: bool,
     /// Keep the branch. By default it goes, unless it holds commits that
@@ -362,6 +466,32 @@ pub struct RemoveArgs {
     /// A clone with forks: remove only it; its forks stay, as clones of the image.
     #[arg(long)]
     pub keep_forks: bool,
+    /// Skip the steps' teardown commands.
+    #[arg(long)]
+    pub no_teardown: bool,
+    /// Keep the clone when a teardown command fails (by default it warns
+    /// and the removal goes on).
+    #[arg(long, conflicts_with = "no_teardown")]
+    pub strict_teardown: bool,
+    /// Delete for good instead of moving to the trash.
+    #[arg(long)]
+    pub purge: bool,
+}
+
+#[derive(Args)]
+pub struct RestoreArgs {
+    /// Clone name (its newest entry), branch or trash entry id.
+    #[arg(add = ArgValueCompleter::new(complete::trashed))]
+    pub clone: String,
+    /// Come back under this name, when the old one is taken now.
+    #[arg(long = "as", value_name = "NAME")]
+    pub as_name: Option<String>,
+}
+
+#[derive(Args)]
+pub struct TrashArgs {
+    #[command(subcommand)]
+    pub action: Option<TrashCmd>,
 }
 
 #[derive(Args)]
@@ -383,6 +513,9 @@ pub struct ListArgs {
     /// One flat list: forks not drawn as a tree under their parent.
     #[arg(long)]
     pub flat: bool,
+    /// Only the clones in this group.
+    #[arg(short, long, add = ArgValueCompleter::new(complete::groups), conflicts_with = "worktrees")]
+    pub group: Option<String>,
 }
 
 #[derive(Args)]
@@ -399,6 +532,24 @@ pub struct AdoptArgs {
     /// Stay in the current directory (with shell integration, adopt cds by default).
     #[arg(long)]
     pub no_cd: bool,
+}
+
+#[derive(Args)]
+pub struct CloseArgs {
+    #[arg(add = ArgValueCompleter::new(complete::clones))]
+    pub clone: String,
+    /// Leave the branch on the remote.
+    #[arg(long)]
+    pub keep_remote: bool,
+    /// Comment posted on the PR as it closes.
+    #[arg(long, value_name = "TEXT")]
+    pub comment: Option<String>,
+    /// Close even with uncommitted changes: they go to the trash with the clone.
+    #[arg(short, long)]
+    pub force: bool,
+    /// Don't ask; needed without a terminal, and with --json.
+    #[arg(short, long)]
+    pub yes: bool,
 }
 
 #[derive(Args)]
@@ -419,6 +570,34 @@ pub struct RenameArgs {
 }
 
 #[derive(Args)]
+pub struct GroupArgs {
+    /// Clones, then the group to file them under. With --clear, only clones.
+    #[arg(
+        value_name = "NAME",
+        add = ArgValueCompleter::new(complete::clones_and_groups),
+        required_unless_present_any = ["rename", "color", "ungroup"],
+        conflicts_with_all = ["rename", "color", "ungroup"]
+    )]
+    pub names: Vec<String>,
+    /// Take the clones out of their group.
+    #[arg(long)]
+    pub clear: bool,
+    /// Move the clones' forks (at any depth) with them. Without it, forks
+    /// stay in their groups.
+    #[arg(long, conflicts_with_all = ["rename", "color", "ungroup"])]
+    pub with_forks: bool,
+    /// Rename a group; its clones move with it (into NEW if it exists).
+    #[arg(long, num_args = 2, value_names = ["OLD", "NEW"], conflicts_with_all = ["color", "ungroup", "clear"])]
+    pub rename: Option<Vec<String>>,
+    /// Pick a group's colour: bottle, sage, teal, blue, plum, red, amber or slate.
+    #[arg(long, num_args = 2, value_names = ["GROUP", "COLOR"], conflicts_with_all = ["ungroup", "clear"])]
+    pub color: Option<Vec<String>>,
+    /// Take every clone out of a group, which then no longer exists. The clones stay.
+    #[arg(long, value_name = "GROUP", add = ArgValueCompleter::new(complete::groups), conflicts_with = "clear")]
+    pub ungroup: Option<String>,
+}
+
+#[derive(Args)]
 pub struct CdArgs {
     #[arg(add = ArgValueCompleter::new(complete::clones))]
     pub clone: Option<String>,
@@ -428,6 +607,13 @@ pub struct CdArgs {
 pub struct PathArgs {
     #[arg(add = ArgValueCompleter::new(complete::clones))]
     pub clone: String,
+}
+
+#[derive(Args)]
+pub struct EnvArgs {
+    /// Default: the clone the current directory is in.
+    #[arg(add = ArgValueCompleter::new(complete::clones))]
+    pub clone: Option<String>,
 }
 
 #[derive(Args)]
@@ -463,6 +649,12 @@ pub struct RefreshArgs {
     /// Rerun every warm step, not only those whose inputs changed.
     #[arg(long)]
     pub full: bool,
+    /// Stop the refresh running now (the service's, or another terminal's); the current image stays.
+    #[arg(long, conflicts_with_all = ["if_stale", "full", "prs"])]
+    pub cancel: bool,
+    /// Follow the refresh running now (the service's, or another terminal's), step by step, until it ends.
+    #[arg(long, conflicts_with_all = ["all_repos", "if_stale", "full", "prs", "cancel"])]
+    pub follow: bool,
     /// Also check which clones' PRs are merged, for `clove ls` (the service uses this).
     #[arg(long, hide = true)]
     pub prs: bool,
@@ -565,6 +757,9 @@ pub struct ForkArgs {
     /// Detached HEAD at the source's commit instead of a branch.
     #[arg(long, conflicts_with = "branch")]
     pub detach: bool,
+    /// The agent session making them, `<agent>:<id>` (default: from the agent's environment).
+    #[arg(long, hide = true, value_name = "AGENT:ID")]
+    pub made_by: Option<String>,
 }
 
 #[derive(Args)]
@@ -644,6 +839,17 @@ pub struct LogArgs {
 }
 
 #[derive(Args)]
+pub struct DuArgs {
+    /// Every repo clove manages, with the disk they take together.
+    #[arg(long, conflicts_with = "inside")]
+    pub all_repos: bool,
+    /// What a clone holds, by folder and by kind (node_modules, target,
+    /// .git...). `golden` reads the golden image, `main` the main checkout.
+    #[arg(long, value_name = "CLONE", add = ArgValueCompleter::new(complete::clones))]
+    pub inside: Option<String>,
+}
+
+#[derive(Args)]
 pub struct StatsArgs {
     /// Recent creations listed, newest first.
     #[arg(short = 'n', long, default_value_t = 10)]
@@ -651,6 +857,20 @@ pub struct StatsArgs {
     /// Every repo clove manages, not just this one.
     #[arg(long)]
     pub all_repos: bool,
+}
+
+#[derive(Args)]
+pub struct SuggestArgs {
+    /// A repo clove manages, by name (default: the one you are in).
+    #[arg(long, add = ArgValueCompleter::new(complete::repos))]
+    pub repo: Option<String>,
+    /// Add this suggestion to your config for the repo
+    /// (~/.config/clove/repos/<repo>.toml); asks first in a terminal.
+    #[arg(long, value_name = "NAME")]
+    pub apply: Option<String>,
+    /// With --apply: don't ask.
+    #[arg(short, long, requires = "apply")]
+    pub yes: bool,
 }
 
 #[derive(Args)]
@@ -675,10 +895,25 @@ pub struct ConfigArgs {
 
 #[derive(Args)]
 pub struct ReposArgs {
+    #[command(subcommand)]
+    pub action: Option<ReposAction>,
     /// Instead, git repos on this machine clove doesn't manage yet, most
     /// recently used first (looks in the usual code folders).
     #[arg(long)]
     pub candidates: bool,
+}
+
+#[derive(Subcommand)]
+pub enum ReposAction {
+    /// Move a repo in the list every surface shows (CLI, TUI, app).
+    Move {
+        /// Its name, or a path in it.
+        #[arg(add = ArgValueCompleter::new(complete::repos))]
+        repo: String,
+        /// Where it goes: 1 is first; past the end is last.
+        #[arg(value_parser = clap::value_parser!(u32).range(1..))]
+        position: u32,
+    },
 }
 
 #[derive(Args)]
@@ -692,6 +927,57 @@ pub struct SpareArgs {
 pub struct ServiceArgs {
     #[command(subcommand)]
     pub action: ServiceAction,
+}
+
+#[derive(Args)]
+pub struct MachinesArgs {
+    #[command(subcommand)]
+    pub action: Option<MachinesAction>,
+}
+
+#[derive(Subcommand)]
+pub enum MachinesAction {
+    /// Add a machine, or change the one with that name.
+    Add {
+        name: String,
+        /// The ssh destination: a Host from ~/.ssh/config, or user@host.
+        ssh: String,
+        /// clove's path there, when its login shell doesn't find it.
+        #[arg(long, value_name = "PATH")]
+        clove: Option<String>,
+        /// The app's icon for it, e.g. server, laptop, desktop, cloud, home, database.
+        #[arg(long)]
+        icon: Option<String>,
+        /// The app's colour for it: bottle, sage, teal, blue, plum, red, amber, slate.
+        #[arg(long)]
+        color: Option<String>,
+    },
+    /// Give a machine another name.
+    Rename { name: String, new_name: String },
+    /// Forget a machine.
+    #[command(visible_alias = "rm")]
+    Remove { name: String },
+    /// Connect and show the clove version and system it runs.
+    Check { name: String },
+    /// Install clove's latest release there, in ~/.local/bin, over ssh.
+    /// Needs curl or wget there; system packages are `clove on <name> doctor`'s.
+    Install { name: String },
+}
+
+#[derive(Args)]
+pub struct OnArgs {
+    /// A name from `clove machines`.
+    pub machine: String,
+    /// The clove command to run there, with its arguments.
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    pub args: Vec<String>,
+}
+
+#[derive(Args)]
+pub struct ServeArgs {
+    /// Talk over stdin and stdout (the only transport so far).
+    #[arg(long, required = true)]
+    pub stdio: bool,
 }
 
 #[derive(Args)]
@@ -769,6 +1055,20 @@ mod tests {
         assert!(cli.json && cli.verbose);
         assert_eq!(cli.dir.as_deref(), Some(std::path::Path::new("/w")));
         assert!(parse(&[]).unwrap().cmd.is_none());
+    }
+
+    #[test]
+    fn hook_dir_is_not_dash_c() {
+        let cli = parse(&["-C", "/a", "hook", "attention", "--dir", "/b"]).unwrap();
+        assert_eq!(cli.dir.as_deref(), Some(std::path::Path::new("/a")));
+        let Some(Cmd::Hook(h)) = cli.cmd else { panic!() };
+        assert!(
+            matches!(h.action, HookAction::Attention { dir: Some(d), .. } if d == std::path::Path::new("/b"))
+        );
+        let cli = parse(&["hook", "attention", "--dir", "/b"]).unwrap();
+        assert!(cli.dir.is_none());
+        let cli = parse(&["hook", "check", "--dir", "/b"]).unwrap();
+        assert!(cli.dir.is_none());
     }
 
     #[test]

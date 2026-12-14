@@ -1,5 +1,5 @@
-//! `clove prs`: open PRs of clones, what needs attention on them, and the
-//! agent session that owns each clone.
+//! `clove prs`: PRs of clones (open, merged or closed), what needs
+//! attention on the open ones, and the agent session that owns each clone.
 
 use crate::args::PrsArgs;
 use crate::ctx::Ctx;
@@ -26,10 +26,7 @@ pub fn prs(ctx: &Ctx, a: &PrsArgs) -> Result<()> {
                 continue;
             }
         };
-        if !checks
-            .iter()
-            .any(|m| m.pr.as_ref().is_some_and(|p| p.state == PrState::Open))
-        {
+        if !checks.iter().any(|m| m.pr.is_some()) {
             continue;
         }
         if index.is_none() {
@@ -49,7 +46,7 @@ pub fn prs(ctx: &Ctx, a: &PrsArgs) -> Result<()> {
         return output::emit(&rows);
     }
     if rows.is_empty() {
-        eprintln!("{}", paint(DIM, "no open PRs on clones"));
+        eprintln!("{}", paint(DIM, "no PRs on clones"));
         return Ok(());
     }
     let many = repos.len() > 1;
@@ -60,10 +57,12 @@ pub fn prs(ctx: &Ctx, a: &PrsArgs) -> Result<()> {
     let mut t = Table::new(&heads);
     let w = term_width().saturating_sub(60).clamp(20, 60);
     for r in &rows {
-        let needs = match &r.attention {
-            Some(a) if r.new => styled(RED, format!("● {}", sessions::one_line(&a.summary, w))),
-            Some(a) => styled(YELLOW, sessions::one_line(&a.summary, w)),
-            None => styled(DIM, "-"),
+        let needs = match (&r.state, &r.attention) {
+            (PrState::Merged, _) => styled(GREEN, "merged"),
+            (PrState::Closed, _) => styled(DIM, "closed"),
+            (_, Some(a)) if r.new => styled(RED, format!("● {}", sessions::one_line(&a.summary, w))),
+            (_, Some(a)) => styled(YELLOW, sessions::one_line(&a.summary, w)),
+            (_, None) => styled(DIM, "-"),
         };
         let agent = match &r.session {
             Some(s) => {
@@ -87,8 +86,8 @@ pub fn prs(ctx: &Ctx, a: &PrsArgs) -> Result<()> {
     Ok(())
 }
 
-/// The open PRs among `checks`, with their best session; `is_new` says
-/// whether a PR's attention keys are new to the viewer.
+/// The PRs among `checks`, with their best session; `is_new` says
+/// whether an open PR's attention keys are new to the viewer.
 fn pr_rows(
     repo: &str,
     checks: &[MergeCheck],
@@ -97,7 +96,7 @@ fn pr_rows(
 ) -> Vec<PrRow> {
     let mut out = vec![];
     for m in checks {
-        let Some(pr) = m.pr.as_ref().filter(|p| p.state == PrState::Open) else {
+        let Some(pr) = m.pr.as_ref() else {
             continue;
         };
         let keys = pr
@@ -112,6 +111,7 @@ fn pr_rows(
             clone: m.clone.clone(),
             branch: m.branch.clone(),
             number: pr.number,
+            state: pr.state.clone(),
             title: pr.title.clone(),
             url: pr.url.clone(),
             attention: pr.attention.clone(),
@@ -134,7 +134,7 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn prs_json_lists_open_prs_with_attention_and_best_session() {
+    fn prs_json_lists_prs_with_state_attention_and_best_session() {
         use clove_core::sessions::{Link, Session, Strength};
         let pr = |n: u32, state, reasons: Vec<clove_core::Reason>| clove_core::Pr {
             number: n,
@@ -205,7 +205,11 @@ mod tests {
         });
         insta::assert_snapshot!(serde_json::to_string_pretty(&rows).unwrap());
         let v = serde_json::to_value(&rows).unwrap();
-        assert_eq!(v.as_array().unwrap().len(), 2);
+        assert_eq!(v.as_array().unwrap().len(), 3);
+        assert_eq!(v[0]["state"], "open");
+        assert_eq!(v[2]["clone"], "c");
+        assert_eq!(v[2]["state"], "merged");
+        assert_eq!(v[2]["new"], false);
         assert_eq!(v[0]["clone"], "a");
         assert_eq!(v[0]["number"], 1);
         assert_eq!(v[0]["new"], true);

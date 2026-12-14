@@ -1,0 +1,28 @@
+---
+source: crates/clove-tui/src/tests.rs
+expression: s
+---
+╭ clove ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ app  /work/app                                                                                  8 clones · 7 mounted │
+│ golden  ● gen 3 · a1b2c3d4e5 · 2h old · ↓4 behind origin/main · 1.3G                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ repos ─────────────╮╭ clones 8 ──────────────────────────────────────────────────────────────────────────────────────╮
+│ ▌ app          8 ● ││   NAME                    BRANCH                     CHANGES       AGE    SIZE  PATH           │
+│   mono         2 ● ││ ■ auth  2                                                                                      │
+│   web       set up ││ ● feat-login              feat/login                 dirty ↑2       5m     14M  …eat-login/app │
+│ + add repo         ││ ● pierre-onboarding-flow  pierre/onboarding-flow-v2  clean          4d     14M  …ding-flow/app │
+│                    ││ ■ perf  2                                                                                      │
+│                    ││ ● fix-race                fix/race                   ↑1 ↓3          3h    230M  …/fix-race/app │
+│                    ││ ● └─ fix-race-a in auth   fix/race-a                 clean          3h     14M  …ix-race-a/app │
+│                    ││ □ no group  4                                                                                  │
+│                    ││ ○ spike-cache             spike/cache                unmounted      3h     14M  …ike-cache/app │
+│                    ││ ● detached                detached @9f8e7d6          clean          3h     14M  …/detached/app │
+│                    ││ ● feat-billing-retry      feat/billing-retry         clean          3h     14M  …ing-retry/app │
+│                    ││ ● fix-billing-rounding    fix/billing-rounding       clean          3h     14M  …-rounding/app │
+│ ────────────────── ││                                                                                                │
+│ s settings         ││                                                                                                │
+│ g cleanup          ││                                                                                                │
+│ D doctor           ││                                                                                                │
+│ S service          ││                                                                                                │
+╰────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ⏎ cd  v changes  n new  d remove  u unmount  U update  r refresh  o open  / filter  space mark  ? help  q quit

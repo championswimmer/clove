@@ -1,0 +1,2050 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "monica",
+  "url": "https://github.com/monicahq/monica",
+  "commit": "f88e53b46024e80eb7eb1ef1ac9470e530d5a7f0",
+  "why": "A Laravel app: Composer for PHP, bun for the front end and a Vite build.",
+  "toolchains": [
+    "composer",
+    "php",
+    "bun"
+  ],
+  "machine": {
+    "id": "macos-tart",
+    "target": "tart",
+    "os": "macos",
+    "arch": "arm64",
+    "cpus": 10,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": "Apple M4 Max (Virtual)",
+    "model": "VirtualMac2,1",
+    "mem_gb": 32,
+    "os_version": "macOS 26.6.2"
+  },
+  "started_at": "2026-11-30T04:55:34+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.56.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/Users/admin/clove-bench/monica/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /Users/admin/clove-bench/monica/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "fatal: gitfile does not point to a valid repository: /Users/admin/clove-bench-src/.git",
+      "config": "git config --local:\ngtr.worktrees.dir = /Users/admin/clove-bench/monica/wt/gtr\ngtr.copy.include = .env\ngtr.copy.includeDirs = node_modules\ngtr.copy.includeDirs = public/build\ngtr.copy.includeDirs = vendor\ngtr.hook.postCreate = sh /Users/admin/clove-bench/monica/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/Users/admin/clove-bench/monica/wt/wtp\"\nhooks:\n  post_create:\n    - type: copy\n      from: \".env\"\n      to: \".env\"\n    - type: command\n      command: \"sh /Users/admin/clove-bench/monica/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 5.78066545799993,
+    "main_setup_s": 15.741514333999476,
+    "main_setup_steps": {
+      "bun": 0.9730000495910645,
+      "composer": 13.94100022315979,
+      "assets": 0.7960000038146973
+    },
+    "clove_init_s": 9.37074895799924,
+    "clove_init_disk_bytes": 843251712,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 594.0521669999999
+      },
+      {
+        "step": "mount",
+        "ms": 187.374875
+      },
+      {
+        "step": "checkout",
+        "ms": 481.870083
+      },
+      {
+        "step": "copy files",
+        "ms": 0.254083
+      },
+      {
+        "step": "warm bun",
+        "ms": 954.91475
+      },
+      {
+        "step": "warm composer",
+        "ms": 5448.9088329999995
+      },
+      {
+        "step": "warm assets",
+        "ms": 604.836708
+      },
+      {
+        "step": "index",
+        "ms": 65.123209
+      },
+      {
+        "step": "unmount",
+        "ms": 500.74304199999995
+      }
+    ],
+    "rift_init_s": 0.004202708000775601
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T04:56:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.469501290999688,
+      "create_s": 0.45962320800026646,
+      "setup_s": 6.009872208000161,
+      "disk_bytes": 434061312,
+      "du_bytes": 615841792,
+      "status_s": 0.31120924999959243,
+      "check_ok": true,
+      "check_s": 0.16176075000021228,
+      "rm_s": 1.4454710410000189,
+      "steps": {
+        "bun": 0.13000011444091797,
+        "composer": 5.1590001583099365,
+        "assets": 0.684999942779541
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T04:56:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.7224342080007773,
+      "create_s": 0.7224328330003118,
+      "setup_s": null,
+      "disk_bytes": 3825664,
+      "du_bytes": 615841792,
+      "status_s": 0.144921584000258,
+      "check_ok": true,
+      "check_s": 1.1200440000002345,
+      "rm_s": 0.41099745799965604,
+      "steps": {},
+      "clove": {
+        "total_ms": 699.353375,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.064667
+          },
+          {
+            "step": "mount",
+            "ms": 392.144541
+          },
+          {
+            "step": "checkout",
+            "ms": 135.483875
+          },
+          {
+            "step": "copy files",
+            "ms": 25.084875
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-0-clove/monica"
+    },
+    {
+      "rep": 0,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T04:56:23+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.29670145899945055,
+      "create_s": 0.296699458999683,
+      "setup_s": null,
+      "disk_bytes": 3788800,
+      "du_bytes": 615841792,
+      "status_s": 0.08609500000056869,
+      "check_ok": true,
+      "check_s": 0.7396650410000802,
+      "rm_s": 0.3585225420001734,
+      "steps": {},
+      "clove": {
+        "total_ms": 241.884833,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.3655
+          },
+          {
+            "step": "checkout",
+            "ms": 86.74
+          },
+          {
+            "step": "copy files",
+            "ms": 17.157291
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-0-clove-spare/monica"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T04:56:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.719107167000402,
+      "create_s": 9.71910250000019,
+      "setup_s": null,
+      "disk_bytes": 95383552,
+      "du_bytes": 615849984,
+      "status_s": 0.06183983299979445,
+      "check_ok": true,
+      "check_s": 0.19448537500011298,
+      "rm_s": 1.8198587919996498,
+      "steps": {
+        "bun": 0.04900002479553223,
+        "composer": 5.697999954223633,
+        "assets": 0.8569998741149902
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T04:56:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 12.26561191700057,
+      "create_s": 12.265606959000252,
+      "setup_s": null,
+      "disk_bytes": 96739328,
+      "du_bytes": 615841792,
+      "status_s": 0.3370033750006769,
+      "check_ok": true,
+      "check_s": 0.16605258300023706,
+      "rm_s": 2.0981130840000333,
+      "steps": {
+        "bun": 0.0969998836517334,
+        "composer": 5.059999942779541,
+        "assets": 0.6979999542236328
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T04:57:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.301098750000165,
+      "create_s": 6.301088207999783,
+      "setup_s": null,
+      "disk_bytes": 434233344,
+      "du_bytes": 615841792,
+      "status_s": 0.11381049999999959,
+      "check_ok": true,
+      "check_s": 0.17016529200009245,
+      "rm_s": 1.4576034159999836,
+      "steps": {
+        "bun": 0.13399982452392578,
+        "composer": 5.003999948501587,
+        "assets": 0.6820001602172852
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 6,
+      "warmup": true,
+      "started_at": "2026-11-30T04:57:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.976333499999782,
+      "create_s": 0.3807479589995637,
+      "setup_s": 6.595575540999562,
+      "disk_bytes": 16551936,
+      "du_bytes": 641228800,
+      "status_s": 0.5278130409997175,
+      "check_ok": true,
+      "check_s": 0.3102352920004705,
+      "rm_s": 1.0992192920002708,
+      "steps": {
+        "bun": 0.04400014877319336,
+        "composer": 5.309000015258789,
+        "assets": 1.1949999332427979
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:57:24+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4578168329999244,
+      "create_s": 0.4578156659999877,
+      "setup_s": null,
+      "disk_bytes": 3862528,
+      "du_bytes": 615841792,
+      "status_s": 0.06463641700065637,
+      "check_ok": true,
+      "check_s": 0.5807290829998237,
+      "rm_s": 0.29034608399979334,
+      "steps": {},
+      "clove": {
+        "total_ms": 432.85025,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.08475
+          },
+          {
+            "step": "mount",
+            "ms": 275.029625
+          },
+          {
+            "step": "checkout",
+            "ms": 42.199375
+          },
+          {
+            "step": "copy files",
+            "ms": 20.361792
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-1-clove/monica"
+    },
+    {
+      "rep": 1,
+      "tool": "clove-spare",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:57:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.17814837500009162,
+      "create_s": 0.17814720800015493,
+      "setup_s": null,
+      "disk_bytes": 3784704,
+      "du_bytes": 615841792,
+      "status_s": 0.07151574999988952,
+      "check_ok": true,
+      "check_s": 0.44009100000039325,
+      "rm_s": 0.2808613749994038,
+      "steps": {},
+      "clove": {
+        "total_ms": 153.365833,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.2925
+          },
+          {
+            "step": "checkout",
+            "ms": 35.990625
+          },
+          {
+            "step": "copy files",
+            "ms": 14.360834
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-1-clove-spare/monica"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:57:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 8.14715120800065,
+      "create_s": 8.147147000000587,
+      "setup_s": null,
+      "disk_bytes": 96178176,
+      "du_bytes": 615849984,
+      "status_s": 0.32790708399988944,
+      "check_ok": true,
+      "check_s": 0.1680972499998461,
+      "rm_s": 1.6469990840005266,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 4.869999885559082,
+        "assets": 0.6719999313354492
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:57:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.57611475000067,
+      "create_s": 9.57611212500069,
+      "setup_s": null,
+      "disk_bytes": 96837632,
+      "du_bytes": 615841792,
+      "status_s": 0.31817529199997807,
+      "check_ok": true,
+      "check_s": 0.16450508300022193,
+      "rm_s": 2.045752457999697,
+      "steps": {
+        "bun": 0.0410001277923584,
+        "composer": 4.75,
+        "assets": 0.6620001792907715
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:01+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.277429333999862,
+      "create_s": 6.277424542000517,
+      "setup_s": null,
+      "disk_bytes": 434024448,
+      "du_bytes": 615841792,
+      "status_s": 0.32660766699973465,
+      "check_ok": true,
+      "check_s": 0.16401020800003607,
+      "rm_s": 1.4484040829993319,
+      "steps": {
+        "bun": 0.13499999046325684,
+        "composer": 4.958999872207642,
+        "assets": 0.6889998912811279
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.540361041999859,
+      "create_s": 0.39841400000022986,
+      "setup_s": 6.141933375000008,
+      "disk_bytes": 16670720,
+      "du_bytes": 641228800,
+      "status_s": 0.43378725000002305,
+      "check_ok": true,
+      "check_s": 0.1830668330003391,
+      "rm_s": 1.101132208999843,
+      "steps": {
+        "bun": 0.0410001277923584,
+        "composer": 5.108000040054321,
+        "assets": 0.9600000381469727
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:22+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.322499375000007,
+      "create_s": 0.4265550420004729,
+      "setup_s": 5.8959376250004425,
+      "disk_bytes": 434036736,
+      "du_bytes": 615841792,
+      "status_s": 0.12748575000023266,
+      "check_ok": true,
+      "check_s": 0.18082533399956446,
+      "rm_s": 1.4310704170002282,
+      "steps": {
+        "bun": 0.13700008392333984,
+        "composer": 5.055000066757202,
+        "assets": 0.6689999103546143
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove-spare",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.19456795800033433,
+      "create_s": 0.19456658299986884,
+      "setup_s": null,
+      "disk_bytes": 3784704,
+      "du_bytes": 615841792,
+      "status_s": 0.06675300000006246,
+      "check_ok": true,
+      "check_s": 0.4324995830002081,
+      "rm_s": 0.27529341700028453,
+      "steps": {},
+      "clove": {
+        "total_ms": 171.893792,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.32554099999999997
+          },
+          {
+            "step": "checkout",
+            "ms": 35.273792
+          },
+          {
+            "step": "copy files",
+            "ms": 20.393875
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-2-clove-spare/monica"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.898697042000094,
+      "create_s": 7.898694499999692,
+      "setup_s": null,
+      "disk_bytes": 96231424,
+      "du_bytes": 615849984,
+      "status_s": 0.14567512500070734,
+      "check_ok": true,
+      "check_s": 0.16578158399988752,
+      "rm_s": 1.847529458000281,
+      "steps": {
+        "bun": 0.04500007629394531,
+        "composer": 4.713000059127808,
+        "assets": 0.6790001392364502
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T04:58:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.626180624999506,
+      "create_s": 9.626175624999632,
+      "setup_s": null,
+      "disk_bytes": 97648640,
+      "du_bytes": 615841792,
+      "status_s": 0.3417723749998913,
+      "check_ok": true,
+      "check_s": 0.17795920799926535,
+      "rm_s": 2.1239702920001946,
+      "steps": {
+        "bun": 0.04900002479553223,
+        "composer": 4.801000118255615,
+        "assets": 0.6800000667572021
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.393424957999741,
+      "create_s": 6.393420665999656,
+      "setup_s": null,
+      "disk_bytes": 433852416,
+      "du_bytes": 615841792,
+      "status_s": 0.059164582999983395,
+      "check_ok": true,
+      "check_s": 0.16412470899922482,
+      "rm_s": 1.436865958999988,
+      "steps": {
+        "bun": 0.12400007247924805,
+        "composer": 5.021999835968018,
+        "assets": 0.6670000553131104
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.47115895800016,
+      "create_s": 0.37100124999960826,
+      "setup_s": 6.100148958000318,
+      "disk_bytes": 16949248,
+      "du_bytes": 641228800,
+      "status_s": 0.42092054200020357,
+      "check_ok": true,
+      "check_s": 0.1815147920005984,
+      "rm_s": 1.0920319169999857,
+      "steps": {
+        "bun": 0.0409998893737793,
+        "composer": 5.065000057220459,
+        "assets": 0.9609999656677246
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:26+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.485177790999842,
+      "create_s": 0.43932670800040796,
+      "setup_s": 6.045844917000068,
+      "disk_bytes": 433917952,
+      "du_bytes": 615841792,
+      "status_s": 0.31928995799989934,
+      "check_ok": true,
+      "check_s": 0.16428083400023752,
+      "rm_s": 1.3853253750003205,
+      "steps": {
+        "bun": 0.22499990463256836,
+        "composer": 5.115000009536743,
+        "assets": 0.6710000038146973
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.47464629099977174,
+      "create_s": 0.47464475000015227,
+      "setup_s": null,
+      "disk_bytes": 3854336,
+      "du_bytes": 615841792,
+      "status_s": 0.06259729199973663,
+      "check_ok": true,
+      "check_s": 0.4129630419993191,
+      "rm_s": 0.2903574169995409,
+      "steps": {},
+      "clove": {
+        "total_ms": 445.67175,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.079542
+          },
+          {
+            "step": "mount",
+            "ms": 284.654333
+          },
+          {
+            "step": "checkout",
+            "ms": 38.978792
+          },
+          {
+            "step": "copy files",
+            "ms": 15.55675
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-2-clove/monica"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.897398832999897,
+      "create_s": 7.89739550000013,
+      "setup_s": null,
+      "disk_bytes": 96284672,
+      "du_bytes": 615849984,
+      "status_s": 0.33121954099988216,
+      "check_ok": true,
+      "check_s": 0.17036812500009546,
+      "rm_s": 1.4988207499991404,
+      "steps": {
+        "bun": 0.04799985885620117,
+        "composer": 4.754999876022339,
+        "assets": 0.6599998474121094
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T04:59:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.536175624999487,
+      "create_s": 9.536172041999635,
+      "setup_s": null,
+      "disk_bytes": 96616448,
+      "du_bytes": 615841792,
+      "status_s": 0.33519941699978517,
+      "check_ok": true,
+      "check_s": 0.17309529099929932,
+      "rm_s": 2.0115289589994063,
+      "steps": {
+        "bun": 0.039999961853027344,
+        "composer": 4.728000164031982,
+        "assets": 0.6719999313354492
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.284124750000046,
+      "create_s": 6.284121499999856,
+      "setup_s": null,
+      "disk_bytes": 433963008,
+      "du_bytes": 615841792,
+      "status_s": 0.2653898750004373,
+      "check_ok": true,
+      "check_s": 0.16451054200024373,
+      "rm_s": 1.4267480839998825,
+      "steps": {
+        "bun": 0.11099982261657715,
+        "composer": 4.931999921798706,
+        "assets": 0.6710000038146973
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:20+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.511845291999634,
+      "create_s": 0.35510887500004173,
+      "setup_s": 6.156728083999951,
+      "disk_bytes": 16801792,
+      "du_bytes": 641228800,
+      "status_s": 0.4280249579996962,
+      "check_ok": true,
+      "check_s": 0.17895525000039925,
+      "rm_s": 1.0948080420002952,
+      "steps": {
+        "bun": 0.042999982833862305,
+        "composer": 5.119000196456909,
+        "assets": 0.9600000381469727
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.520508541000709,
+      "create_s": 0.47239041600005294,
+      "setup_s": 6.0481092090003585,
+      "disk_bytes": 434216960,
+      "du_bytes": 615841792,
+      "status_s": 0.320210250000855,
+      "check_ok": true,
+      "check_s": 0.16311145899999246,
+      "rm_s": 1.4556753329998173,
+      "steps": {
+        "bun": 0.20200014114379883,
+        "composer": 5.129000186920166,
+        "assets": 0.6809999942779541
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.45738183299999946,
+      "create_s": 0.457380374999957,
+      "setup_s": null,
+      "disk_bytes": 3850240,
+      "du_bytes": 615841792,
+      "status_s": 0.06395645800057537,
+      "check_ok": true,
+      "check_s": 0.4403097499998694,
+      "rm_s": 0.28183604199966794,
+      "steps": {},
+      "clove": {
+        "total_ms": 434.982084,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.06229200000000001
+          },
+          {
+            "step": "mount",
+            "ms": 282.747584
+          },
+          {
+            "step": "checkout",
+            "ms": 38.71175
+          },
+          {
+            "step": "copy files",
+            "ms": 16.036209
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-3-clove/monica"
+    },
+    {
+      "rep": 3,
+      "tool": "clove-spare",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.17151137499968172,
+      "create_s": 0.17151029099932202,
+      "setup_s": null,
+      "disk_bytes": 3784704,
+      "du_bytes": 615841792,
+      "status_s": 0.07335412500015082,
+      "check_ok": true,
+      "check_s": 0.4361894169996958,
+      "rm_s": 0.31306150000000343,
+      "steps": {},
+      "clove": {
+        "total_ms": 148.924791,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.306125
+          },
+          {
+            "step": "checkout",
+            "ms": 44.710208
+          },
+          {
+            "step": "copy files",
+            "ms": 18.3565
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-3-clove-spare/monica"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:00:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.605204208999567,
+      "create_s": 9.605198917000052,
+      "setup_s": null,
+      "disk_bytes": 96743424,
+      "du_bytes": 615841792,
+      "status_s": 0.34015329199974076,
+      "check_ok": true,
+      "check_s": 0.17765383400001156,
+      "rm_s": 2.0698657920002006,
+      "steps": {
+        "bun": 0.04499983787536621,
+        "composer": 4.765999794006348,
+        "assets": 0.6700000762939453
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:05+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.34999204199994,
+      "create_s": 6.349982917000489,
+      "setup_s": null,
+      "disk_bytes": 433844224,
+      "du_bytes": 615841792,
+      "status_s": 0.10934766700029286,
+      "check_ok": true,
+      "check_s": 0.1614648330005366,
+      "rm_s": 1.4091405839999425,
+      "steps": {
+        "bun": 0.14800000190734863,
+        "composer": 5.031999826431274,
+        "assets": 0.6720001697540283
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.665639708000526,
+      "create_s": 0.3464187919998949,
+      "setup_s": 6.3192135829995095,
+      "disk_bytes": 16670720,
+      "du_bytes": 641228800,
+      "status_s": 0.4304747500000303,
+      "check_ok": true,
+      "check_s": 0.17401916600010736,
+      "rm_s": 1.3783506660001876,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 5.170000076293945,
+        "assets": 1.0739998817443848
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:27+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.41457787499985,
+      "create_s": 0.45405004100030055,
+      "setup_s": 5.960522083999422,
+      "disk_bytes": 434294784,
+      "du_bytes": 615841792,
+      "status_s": 0.31729325000014796,
+      "check_ok": true,
+      "check_s": 0.2080855829999564,
+      "rm_s": 1.45233108299999,
+      "steps": {
+        "bun": 0.1530001163482666,
+        "composer": 5.0940001010894775,
+        "assets": 0.6760001182556152
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4326981669992165,
+      "create_s": 0.43269670799963933,
+      "setup_s": null,
+      "disk_bytes": 3858432,
+      "du_bytes": 615841792,
+      "status_s": 0.06327658299960603,
+      "check_ok": true,
+      "check_s": 0.42448249999961263,
+      "rm_s": 0.3095149589998982,
+      "steps": {},
+      "clove": {
+        "total_ms": 410.999417,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.06370799999999999
+          },
+          {
+            "step": "mount",
+            "ms": 275.737
+          },
+          {
+            "step": "checkout",
+            "ms": 31.523875
+          },
+          {
+            "step": "copy files",
+            "ms": 22.598792
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-4-clove/monica"
+    },
+    {
+      "rep": 4,
+      "tool": "clove-spare",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:42+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.17702154100061307,
+      "create_s": 0.17701970800044364,
+      "setup_s": null,
+      "disk_bytes": 3792896,
+      "du_bytes": 615841792,
+      "status_s": 0.07038279099924694,
+      "check_ok": true,
+      "check_s": 0.41436958299982507,
+      "rm_s": 0.27583791699998983,
+      "steps": {},
+      "clove": {
+        "total_ms": 154.167125,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.283375
+          },
+          {
+            "step": "checkout",
+            "ms": 35.7465
+          },
+          {
+            "step": "copy files",
+            "ms": 13.968791
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-4-clove-spare/monica"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.897589166999751,
+      "create_s": 7.897585499999877,
+      "setup_s": null,
+      "disk_bytes": 96419840,
+      "du_bytes": 615849984,
+      "status_s": 0.11617524999928719,
+      "check_ok": true,
+      "check_s": 0.1703957919999084,
+      "rm_s": 1.5124034999998912,
+      "steps": {
+        "bun": 0.046000003814697266,
+        "composer": 4.710000038146973,
+        "assets": 0.6550002098083496
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:01:58+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.508484333000524,
+      "create_s": 6.508480874999805,
+      "setup_s": null,
+      "disk_bytes": 433868800,
+      "du_bytes": 615841792,
+      "status_s": 0.26343645799988735,
+      "check_ok": true,
+      "check_s": 0.1614791249994596,
+      "rm_s": 1.4160002079997867,
+      "steps": {
+        "bun": 0.19299983978271484,
+        "composer": 5.0980000495910645,
+        "assets": 0.6749999523162842
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.570404916999905,
+      "create_s": 0.4164162500001112,
+      "setup_s": 6.153976750000766,
+      "disk_bytes": 17518592,
+      "du_bytes": 641228800,
+      "status_s": 0.4368873330004135,
+      "check_ok": true,
+      "check_s": 0.17556716600029176,
+      "rm_s": 1.2087179580003067,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 5.127000093460083,
+        "assets": 0.9530000686645508
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:20+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.520756707999681,
+      "create_s": 0.43910583300021244,
+      "setup_s": 6.081644707999658,
+      "disk_bytes": 434008064,
+      "du_bytes": 615841792,
+      "status_s": 0.2850422499996057,
+      "check_ok": true,
+      "check_s": 0.1605084579996401,
+      "rm_s": 1.4245404590001272,
+      "steps": {
+        "bun": 0.14300012588500977,
+        "composer": 5.197000026702881,
+        "assets": 0.7019999027252197
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.43343195900069986,
+      "create_s": 0.4334305000002132,
+      "setup_s": null,
+      "disk_bytes": 3813376,
+      "du_bytes": 615841792,
+      "status_s": 0.06282504200044059,
+      "check_ok": true,
+      "check_s": 0.4346737910000229,
+      "rm_s": 0.2573868749996109,
+      "steps": {},
+      "clove": {
+        "total_ms": 408.5474579999999,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.07925
+          },
+          {
+            "step": "mount",
+            "ms": 265.77441699999997
+          },
+          {
+            "step": "checkout",
+            "ms": 31.836333
+          },
+          {
+            "step": "copy files",
+            "ms": 23.9085
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-5-clove/monica"
+    },
+    {
+      "rep": 5,
+      "tool": "clove-spare",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.20297624999966501,
+      "create_s": 0.20297508299972833,
+      "setup_s": null,
+      "disk_bytes": 3784704,
+      "du_bytes": 615841792,
+      "status_s": 0.07008512500033248,
+      "check_ok": true,
+      "check_s": 0.4250792909997472,
+      "rm_s": 0.2754956669996318,
+      "steps": {},
+      "clove": {
+        "total_ms": 175.920917,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.29975
+          },
+          {
+            "step": "checkout",
+            "ms": 49.775166000000006
+          },
+          {
+            "step": "copy files",
+            "ms": 23.405667
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-5-clove-spare/monica"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.918734959000176,
+      "create_s": 7.918731708999985,
+      "setup_s": null,
+      "disk_bytes": 96190464,
+      "du_bytes": 615849984,
+      "status_s": 0.33254404199942655,
+      "check_ok": true,
+      "check_s": 0.17006025000046066,
+      "rm_s": 1.5184254999994664,
+      "steps": {
+        "bun": 0.0409998893737793,
+        "composer": 4.757999897003174,
+        "assets": 0.6739997863769531
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:02:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.507179707999967,
+      "create_s": 9.507176457999776,
+      "setup_s": null,
+      "disk_bytes": 96632832,
+      "du_bytes": 615841792,
+      "status_s": 0.340132000000267,
+      "check_ok": true,
+      "check_s": 0.16394191600011254,
+      "rm_s": 2.08562237499973,
+      "steps": {
+        "bun": 0.0410001277923584,
+        "composer": 4.700000047683716,
+        "assets": 0.6909999847412109
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.540110707999702,
+      "create_s": 0.3331619159998809,
+      "setup_s": 6.2069416250005816,
+      "disk_bytes": 16666624,
+      "du_bytes": 641228800,
+      "status_s": 0.4186347909999313,
+      "check_ok": true,
+      "check_s": 0.17482049999944138,
+      "rm_s": 1.211076999999932,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 5.175999879837036,
+        "assets": 0.9570000171661377
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.611834541999997,
+      "create_s": 0.45273679199999606,
+      "setup_s": 6.159089708000465,
+      "disk_bytes": 434073600,
+      "du_bytes": 615841792,
+      "status_s": 0.31730904200048826,
+      "check_ok": true,
+      "check_s": 0.16085216700048477,
+      "rm_s": 1.402190041000722,
+      "steps": {
+        "bun": 0.16300010681152344,
+        "composer": 5.2900002002716064,
+        "assets": 0.6710000038146973
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.4319147090000115,
+      "create_s": 0.4319130839994614,
+      "setup_s": null,
+      "disk_bytes": -12288,
+      "du_bytes": 615841792,
+      "status_s": 0.05950475000008737,
+      "check_ok": true,
+      "check_s": 0.4131405829994037,
+      "rm_s": 0.2883049170004597,
+      "steps": {},
+      "clove": {
+        "total_ms": 408.144083,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.058875
+          },
+          {
+            "step": "mount",
+            "ms": 259.74545900000004
+          },
+          {
+            "step": "checkout",
+            "ms": 35.627792
+          },
+          {
+            "step": "copy files",
+            "ms": 14.784666
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-6-clove/monica"
+    },
+    {
+      "rep": 6,
+      "tool": "clove-spare",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.17283995900015725,
+      "create_s": 0.17283854200013593,
+      "setup_s": null,
+      "disk_bytes": 3788800,
+      "du_bytes": 615841792,
+      "status_s": 0.06279825000001438,
+      "check_ok": true,
+      "check_s": 0.4118474580000111,
+      "rm_s": 0.2644075000007433,
+      "steps": {},
+      "clove": {
+        "total_ms": 151.855917,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.397417
+          },
+          {
+            "step": "checkout",
+            "ms": 45.139542
+          },
+          {
+            "step": "copy files",
+            "ms": 30.189292
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-6-clove-spare/monica"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.9114504999997735,
+      "create_s": 7.911447209000471,
+      "setup_s": null,
+      "disk_bytes": 96276480,
+      "du_bytes": 615849984,
+      "status_s": 0.16628337499969348,
+      "check_ok": true,
+      "check_s": 0.16570383300040703,
+      "rm_s": 1.5611235410005975,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 4.682000160217285,
+        "assets": 0.6700000762939453
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:03:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.590430792000006,
+      "create_s": 9.590427832999922,
+      "setup_s": null,
+      "disk_bytes": 96747520,
+      "du_bytes": 615841792,
+      "status_s": 0.18093725000017002,
+      "check_ok": true,
+      "check_s": 0.17595887500010576,
+      "rm_s": 2.2056273329999385,
+      "steps": {
+        "bun": 0.04200005531311035,
+        "composer": 4.773999929428101,
+        "assets": 0.6649999618530273
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.691940624999916,
+      "create_s": 6.69193741700019,
+      "setup_s": null,
+      "disk_bytes": 433905664,
+      "du_bytes": 615841792,
+      "status_s": 0.31439141600003495,
+      "check_ok": true,
+      "check_s": 0.16362829199988482,
+      "rm_s": 1.4912053329999253,
+      "steps": {
+        "bun": 0.24699997901916504,
+        "composer": 5.083000183105469,
+        "assets": 0.8580000400543213
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.534007958000075,
+      "create_s": 0.46137158300007286,
+      "setup_s": 6.072631082999578,
+      "disk_bytes": 433852416,
+      "du_bytes": 615841792,
+      "status_s": 0.3206932909997704,
+      "check_ok": true,
+      "check_s": 0.16457474999970145,
+      "rm_s": 1.4416484169996693,
+      "steps": {
+        "bun": 0.3190000057220459,
+        "composer": 5.04800009727478,
+        "assets": 0.6710000038146973
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/base-bench-7-git-worktree"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:27+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.42262899999968795,
+      "create_s": 0.42262708300040686,
+      "setup_s": null,
+      "disk_bytes": 3821568,
+      "du_bytes": 615841792,
+      "status_s": 0.06083679099992878,
+      "check_ok": true,
+      "check_s": 0.41218025000034686,
+      "rm_s": 0.2701722499996322,
+      "steps": {},
+      "clove": {
+        "total_ms": 399.172125,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 0.067125
+          },
+          {
+            "step": "mount",
+            "ms": 260.332708
+          },
+          {
+            "step": "checkout",
+            "ms": 31.632
+          },
+          {
+            "step": "copy files",
+            "ms": 24.864375000000003
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-7-clove/monica"
+    },
+    {
+      "rep": 7,
+      "tool": "clove-spare",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:31+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.16626787499990314,
+      "create_s": 0.16626529099994514,
+      "setup_s": null,
+      "disk_bytes": 3784704,
+      "du_bytes": 615841792,
+      "status_s": 0.06719366699962848,
+      "check_ok": true,
+      "check_s": 0.4183289170005082,
+      "rm_s": 0.2630738329999076,
+      "steps": {},
+      "clove": {
+        "total_ms": 144.027917,
+        "timings": [
+          {
+            "step": "claim spare",
+            "ms": 0.3812910000000001
+          },
+          {
+            "step": "checkout",
+            "ms": 35.08075
+          },
+          {
+            "step": "copy files",
+            "ms": 27.3195
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/Users/admin/clove-bench/monica/monica.clove/bench-7-clove-spare/monica"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 7.769019207999918,
+      "create_s": 7.769015541000044,
+      "setup_s": null,
+      "disk_bytes": 96096256,
+      "du_bytes": 615849984,
+      "status_s": 0.15135179100070673,
+      "check_ok": true,
+      "check_s": 0.1674351249994288,
+      "rm_s": 1.6349418330000844,
+      "steps": {
+        "bun": 0.039999961853027344,
+        "composer": 4.628999948501587,
+        "assets": 0.6539998054504395
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T05:04:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 9.36846266700013,
+      "create_s": 9.368459458999496,
+      "setup_s": null,
+      "disk_bytes": 96612352,
+      "du_bytes": 615841792,
+      "status_s": 0.1070943750000879,
+      "check_ok": true,
+      "check_s": 0.16638829199928296,
+      "rm_s": 2.0442252919992825,
+      "steps": {
+        "bun": 0.03900003433227539,
+        "composer": 4.601999998092651,
+        "assets": 0.6670000553131104
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T05:05:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.373487541999566,
+      "create_s": 6.373484208999798,
+      "setup_s": null,
+      "disk_bytes": 433967104,
+      "du_bytes": 615841792,
+      "status_s": 0.0915618330000143,
+      "check_ok": true,
+      "check_s": 0.16443100000014965,
+      "rm_s": 1.537752291000288,
+      "steps": {
+        "bun": 0.11599993705749512,
+        "composer": 5.072999954223633,
+        "assets": 0.6809999942779541
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 6,
+      "warmup": false,
+      "started_at": "2026-11-30T05:05:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 6.7502690419996725,
+      "create_s": 0.5085115419997237,
+      "setup_s": 6.241751333000138,
+      "disk_bytes": 16486400,
+      "du_bytes": 641228800,
+      "status_s": 0.4320237089996226,
+      "check_ok": true,
+      "check_s": 0.18517795800016756,
+      "rm_s": 1.2972777920003864,
+      "steps": {
+        "bun": 0.042999982833862305,
+        "composer": 5.190999984741211,
+        "assets": 0.9739999771118164
+      },
+      "path": "/Users/admin/clove-bench/monica/wt/rift/bench-7-rift"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "bun",
+      "composer"
+    ],
+    "dropped": {},
+    "added": [
+      "assets"
+    ],
+    "steps": [
+      {
+        "name": "bun",
+        "warm": "bun install --frozen-lockfile",
+        "setup": "bun install --frozen-lockfile",
+        "watch": [
+          "bun.lock",
+          "bun.lockb"
+        ],
+        "tool": "bun"
+      },
+      {
+        "name": "composer",
+        "warm": "composer install --no-interaction --no-progress",
+        "setup": "composer install --no-interaction --no-progress",
+        "watch": [
+          "composer.lock",
+          "composer.json"
+        ],
+        "tool": "composer"
+      },
+      {
+        "name": "assets",
+        "warm": "bun run build",
+        "setup": "bun run build",
+        "watch": [
+          "resources/",
+          "vite.config.js",
+          "bun.lock",
+          "package.json"
+        ],
+        "tool": "bun"
+      }
+    ],
+    "env": {},
+    "after_new": [],
+    "local_files": [
+      ".env"
+    ],
+    "dep_dirs": [
+      "node_modules",
+      "public/build",
+      "vendor"
+    ],
+    "check": "php artisan --version && test -f public/build/manifest.json",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && bun install --frozen-lockfile ) || { echo \"fail bun\" >>\"$log\"; exit 1; }\necho \"step bun $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && composer install --no-interaction --no-progress ) || { echo \"fail composer\" >>\"$log\"; exit 1; }\necho \"step composer $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && bun run build ) || { echo \"fail assets\" >>\"$log\"; exit 1; }\necho \"step assets $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 6655,
+  "fs": "apfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "8021076",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 6.520508541000709,
+        "p25": 6.449877832999846,
+        "p75": 6.527382332999878,
+        "min": 6.322499375000007,
+        "max": 6.611834541999997,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 434036736,
+        "p25": 433963008.0,
+        "p75": 434145280.0,
+        "min": 433852416,
+        "max": 434294784,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615841792,
+        "p25": 615841792.0,
+        "p75": 615841792.0,
+        "min": 615841792,
+        "max": 615841792,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.31730904200048826,
+        "p25": 0.30116774999987683,
+        "p75": 0.3197501040003772,
+        "min": 0.12748575000023266,
+        "max": 0.3206932909997704,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.43343195900069986,
+        "p25": 0.432306437999614,
+        "p75": 0.4575993329999619,
+        "min": 0.42262899999968795,
+        "max": 0.47464629099977174,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 3850240,
+        "p25": 3817472.0,
+        "p75": 3856384.0,
+        "min": -12288,
+        "max": 3862528,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615841792,
+        "p25": 615841792.0,
+        "p75": 615841792.0,
+        "min": 615841792,
+        "max": 615841792,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.06282504200044059,
+        "p25": 0.0617170414998327,
+        "p75": 0.0636165205000907,
+        "min": 0.05950475000008737,
+        "max": 0.06463641700065637,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.17702154100061307,
+        "p25": 0.17217566699991949,
+        "p75": 0.18635816650021297,
+        "min": 0.16626787499990314,
+        "max": 0.20297624999966501,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 3784704,
+        "p25": 3784704.0,
+        "p75": 3786752.0,
+        "min": 3784704,
+        "max": 3792896,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615841792,
+        "p25": 615841792.0,
+        "p75": 615841792.0,
+        "min": 615841792,
+        "max": 615841792,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.07008512500033248,
+        "p25": 0.06697333349984547,
+        "p75": 0.07094927049956823,
+        "min": 0.06279825000001438,
+        "max": 0.07335412500015082,
+        "n": 7
+      }
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 7.898697042000094,
+        "p25": 7.897493999999824,
+        "p75": 7.915092729499975,
+        "min": 7.769019207999918,
+        "max": 8.14715120800065,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 96231424,
+        "p25": 96184320.0,
+        "p75": 96280576.0,
+        "min": 96096256,
+        "max": 96419840,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615849984,
+        "p25": 615849984.0,
+        "p75": 615849984.0,
+        "min": 615849984,
+        "max": 615849984,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.16628337499969348,
+        "p25": 0.14851345800070703,
+        "p75": 0.3295633124998858,
+        "min": 0.11617524999928719,
+        "max": 0.33254404199942655,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 9.57611475000067,
+        "p25": 9.521677666499727,
+        "p75": 9.597817500499787,
+        "min": 9.36846266700013,
+        "max": 9.626180624999506,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 96743424,
+        "p25": 96624640.0,
+        "p75": 96792576.0,
+        "min": 96612352,
+        "max": 97648640,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615841792,
+        "p25": 615841792.0,
+        "p75": 615841792.0,
+        "min": 615841792,
+        "max": 615841792,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.33519941699978517,
+        "p25": 0.24955627100007405,
+        "p75": 0.3401426460000039,
+        "min": 0.1070943750000879,
+        "max": 0.3417723749998913,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 6.373487541999566,
+        "p25": 6.317058395999993,
+        "p75": 6.450954645500133,
+        "min": 6.277429333999862,
+        "max": 6.691940624999916,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 433905664,
+        "p25": 433860608.0,
+        "p75": 433965056.0,
+        "min": 433844224,
+        "max": 434024448,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 615841792,
+        "p25": 615841792.0,
+        "p75": 615841792.0,
+        "min": 615841792,
+        "max": 615841792,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.26343645799988735,
+        "p25": 0.10045475000015358,
+        "p75": 0.28989064550023613,
+        "min": 0.059164582999983395,
+        "max": 0.32660766699973465,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 6.540361041999859,
+        "p25": 6.525977999999668,
+        "p75": 6.618022312500216,
+        "min": 6.47115895800016,
+        "max": 6.7502690419996725,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 16670720,
+        "p25": 16668672.0,
+        "p75": 16875520.0,
+        "min": 16486400,
+        "max": 17518592,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 641228800,
+        "p25": 641228800.0,
+        "p75": 641228800.0,
+        "min": 641228800,
+        "max": 641228800,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.4304747500000303,
+        "p25": 0.4244727499999499,
+        "p75": 0.43290547949982283,
+        "min": 0.4186347909999313,
+        "max": 0.4368873330004135,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T05:05:24+00:00"
+}

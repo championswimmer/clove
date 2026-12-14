@@ -125,9 +125,12 @@ fn show(ctx: &Ctx, id: &str, last: Option<usize>, full: bool) -> Result<()> {
     let (_, s, _) = sessions::lookup(id)?;
     let t = Transcript::open(&s)?;
     let total = t.len();
-    let from = last.map_or(0, |n| total.saturating_sub(n));
+    let tail = last.map(|n| t.last_items(n)).transpose()?;
     if ctx.json {
-        return output::emit(&t.range(from, total)?);
+        return match tail {
+            Some(p) => output::emit(&p),
+            None => output::emit(&t.range(0, total)?),
+        };
     }
     let when = |at: u64| clove_core::util::human_age(clove_core::util::now_unix().saturating_sub(at));
     let label = sessions::source(&s.source).map_or("agent", |x| x.label());
@@ -158,55 +161,58 @@ fn show(ctx: &Ctx, id: &str, last: Option<usize>, full: bool) -> Result<()> {
             .collect::<Vec<_>>()
             .join("\n")
     };
+    let print = |it: Item| match it {
+        Item::User { text, at } => {
+            println!("\n{} {}", paint(MAGENTA.bold(), "› you"), paint(DIM, when(at)));
+            println!("{}", indent(&text, "  "));
+        }
+        Item::Assistant { text, .. } => {
+            println!("\n{}", paint(CYAN.bold(), label));
+            println!("{}", indent(&text, "  "));
+        }
+        Item::Thinking { text, .. } => {
+            if full {
+                println!("{}", paint(DIM, indent(&text, "  ∴ ")));
+            } else {
+                println!("  {}", paint(DIM, format!("∴ thinking ({} chars)", text.len())));
+            }
+        }
+        Item::Tool {
+            name,
+            input,
+            result,
+            result_lines,
+            error,
+            agent,
+            ..
+        } => {
+            println!("  {} {}", paint(BOLD, format!("⏺ {name}")), paint(DIM, &input));
+            if let Some(a) = agent {
+                println!("    {}", paint(DIM, format!("subagent: clove sessions show {a}")));
+            }
+            if let Some(r) = result {
+                let style = if error { RED } else { DIM };
+                let body = clip(r.trim(), if full { usize::MAX } else { 3 });
+                let n = if result_lines > 3 && full {
+                    format!(" ({result_lines} lines)")
+                } else {
+                    String::new()
+                };
+                println!("{}{}", paint(style, indent(&body, "    ⎿ ")), paint(DIM, n));
+            }
+        }
+        Item::Note { text, .. } => println!("  {}", paint(DIM, format!("· {text}"))),
+    };
+    if let Some(p) = tail {
+        p.items.into_iter().for_each(print);
+        return Ok(());
+    }
     // Pages keep memory flat on a huge log.
-    let mut at = from;
+    let mut at = 0;
     while at < total {
         let page = t.range(at, (at + 500).min(total))?;
         at = page.end;
-        for it in page.items {
-            match it {
-                Item::User { text, at } => {
-                    println!("\n{} {}", paint(MAGENTA.bold(), "› you"), paint(DIM, when(at)));
-                    println!("{}", indent(&text, "  "));
-                }
-                Item::Assistant { text, .. } => {
-                    println!("\n{}", paint(CYAN.bold(), label));
-                    println!("{}", indent(&text, "  "));
-                }
-                Item::Thinking { text, .. } => {
-                    if full {
-                        println!("{}", paint(DIM, indent(&text, "  ∴ ")));
-                    } else {
-                        println!("  {}", paint(DIM, format!("∴ thinking ({} chars)", text.len())));
-                    }
-                }
-                Item::Tool {
-                    name,
-                    input,
-                    result,
-                    result_lines,
-                    error,
-                    agent,
-                    ..
-                } => {
-                    println!("  {} {}", paint(BOLD, format!("⏺ {name}")), paint(DIM, &input));
-                    if let Some(a) = agent {
-                        println!("    {}", paint(DIM, format!("subagent: clove sessions show {a}")));
-                    }
-                    if let Some(r) = result {
-                        let style = if error { RED } else { DIM };
-                        let body = clip(r.trim(), if full { usize::MAX } else { 3 });
-                        let n = if result_lines > 3 && full {
-                            format!(" ({result_lines} lines)")
-                        } else {
-                            String::new()
-                        };
-                        println!("{}{}", paint(style, indent(&body, "    ⎿ ")), paint(DIM, n));
-                    }
-                }
-                Item::Note { text, .. } => println!("  {}", paint(DIM, format!("· {text}"))),
-            }
-        }
+        page.items.into_iter().for_each(print);
     }
     Ok(())
 }

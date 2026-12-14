@@ -29,7 +29,8 @@ expression: "same(&v, old)"
       },
       "copied": [
         ".env"
-      ]
+      ],
+      "failed_steps": []
     }
   },
   {

@@ -33,6 +33,17 @@ const MARK: &str = ".clove-dir-store";
 
 pub(super) struct Dir;
 
+/// Apparent bytes of the files under `p`.
+fn du(p: &Path) -> u64 {
+    match p.symlink_metadata() {
+        Ok(m) if m.is_dir() => std::fs::read_dir(p)
+            .map(|rd| rd.flatten().map(|e| du(&e.path())).sum())
+            .unwrap_or(0),
+        Ok(m) if m.is_file() => m.len(),
+        _ => 0,
+    }
+}
+
 fn tree(dir: PathBuf) -> PathBuf {
     dir.join(Backend::Dir.file_name())
 }
@@ -195,6 +206,10 @@ impl Store for Dir {
 
     fn clone_bytes(&self, _l: &Layout, _name: &str, _mount: &Path) -> (u64, u64) {
         (0, 0)
+    }
+
+    fn trash_bytes(&self, l: &Layout, id: &str) -> u64 {
+        du(&l.trash_entry(id))
     }
 
     fn checkpoint_create(&self, l: &Layout, name: &str, mount: &Path, id: &str) -> Result<()> {

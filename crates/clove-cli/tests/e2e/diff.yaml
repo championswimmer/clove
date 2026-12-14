@@ -1,0 +1,34 @@
+about: diff counts committed, staged, unstaged and untracked changes against the base, per file (--stat, --json) and per package (--packages).
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove new feat/d --json
+    capture: { d: path }
+  - run: clove diff feat-d --stat
+    expect: { stderr: ["nothing committed, staged or modified"] }
+
+  - sh: >
+      printf 'a\nb\n' > committed.txt && git add committed.txt && git commit -qm c &&
+      printf 's\n' > staged.txt && git add staged.txt &&
+      printf 'more\n' >> app.txt &&
+      mkdir -p web && printf '{}\n' > web/package.json && printf 'u\nv\nw\n' > web/untracked.txt
+    in: ${d}
+
+  - run: clove diff feat-d --json
+    expect:
+      json:
+        base: origin/main
+        files:
+          - { path: committed.txt, change: added, added: 2, removed: 0 }
+          - { path: staged.txt, change: added, added: 1 }
+          - { path: app.txt, change: modified, added: 1, removed: 0 }
+          - { path: web/untracked.txt, change: added, added: 3, group: web }
+  - name: --stat, run from inside the clone
+    run: clove diff --stat
+    in: ${d}
+    expect: { stdout: [committed.txt, staged.txt, app.txt, web/untracked.txt, "5 files vs origin/main"] }
+  - run: clove diff feat-d --packages
+    expect: { stdout: ["web", "(repository root)"] }
+  - name: the patch, piped
+    run: clove diff feat-d
+    expect: { stdout: ["+++ b/committed.txt", "+more", "+u"] }

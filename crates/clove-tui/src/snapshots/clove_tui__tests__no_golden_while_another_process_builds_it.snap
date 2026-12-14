@@ -1,0 +1,24 @@
+---
+source: crates/clove-tui/src/tests.rs
+expression: s
+---
+╭ clove ───────────────────────────────────────────────────────────────────────────────────────────╮
+│ app  /work/app                                                              0 clones · 0 mounted │
+│ golden  ⠴ building in the background · 4/6 · warm generate · 42s · l to watch · x cancels        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ repos ─────────────╮╭ clones 0 ──────────────────────────────────────────────────────────────────╮
+│ ▌ app            ⠴ ││                                                                            │
+│   mono         2 ● ││                                 ▄▄██████▄▄                                 │
+│   web       set up ││                                ███▀    ▀██▀                                │
+│ + add repo         ││                                ███    ▄█                                   │
+│                    ││                                ███   ██▀                                   │
+│                    ││                                ███▄    ▄██▄                                │
+│                    ││                                 ▀▀██████▀▀                                 │
+│                    ││                                                                            │
+│ ────────────────── ││                         app has no golden image yet                        │
+│ s settings         ││                                                                            │
+│ g cleanup          ││            ⠴ building it in the background · 4/6 · warm generate           │
+│ D doctor           ││                     started by `clove init` (pid 4821)                     │
+│ S service          ││                                                                            │
+╰────────────────────╯╰────────────────────────────────────────────────────────────────────────────╯
+ x cancel refresh  l watch  tab repo  s settings  g cleanup  L log  t timings  ? help  q quit

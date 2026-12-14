@@ -1,6 +1,7 @@
 // Realistic state for the browser build: three repos on a dev laptop.
 
 import type {
+  AttentionReason,
   Check,
   Checkpoint,
   CloneInfo,
@@ -116,6 +117,7 @@ function golden(p: Partial<GoldenStatus> & Pick<GoldenStatus, "generation" | "co
     timings: [],
     steps: [],
     dirty: false,
+    failed_steps: [],
     age_secs: age,
     behind: 0,
     image_bytes: GB,
@@ -191,6 +193,9 @@ export function seed(): Map<string, MockRepo> {
         age: 50 * 60,
         head: "8f3c2a1e9b7d",
         checkpoints: 2,
+        port_offset: 10,
+        id: "3fa2c91b",
+        group: "onboarding",
       }),
       // A fork of the one above (`clove fork`), trying another approach.
       clone("mono", {
@@ -203,6 +208,7 @@ export function seed(): Map<string, MockRepo> {
         age: 6 * 60,
         head: "2b9e41c07a5d",
         forked_from: "feat-onboarding-checklist",
+        group: "onboarding",
       }),
       // Four more tries at the same checklist: five forks in all.
       ...(["b", "c", "d", "e"] as const).map((x, i) =>
@@ -216,6 +222,7 @@ export function seed(): Map<string, MockRepo> {
           age: (5 - i) * 60,
           head: "2b9e41c07a5d",
           forked_from: "feat-onboarding-checklist",
+          group: "onboarding",
         }),
       ),
       // Modified, on the previous image: amber, a little muted.
@@ -230,6 +237,7 @@ export function seed(): Map<string, MockRepo> {
         age: 22 * 3600,
         golden_generation: 13,
         head: "6e7f8091a2b3",
+        group: "cache",
       }),
       // A long name: its label is cut to fit, and shows in full on hover.
       clone("mono", {
@@ -254,6 +262,8 @@ export function seed(): Map<string, MockRepo> {
           golden_generation: 13,
           head: "0d1e2f3a4b5c",
           forked_from: "chore-bump-vite",
+          // Filed apart from its parent: the map and the list show it with a dot.
+          ...(x === "a" ? { group: "onboarding" } : {}),
         }),
       ),
       // A chain three forks deep: each one forked from the last.
@@ -267,6 +277,7 @@ export function seed(): Map<string, MockRepo> {
           age: (30 - i * 8) * 60,
           head: "a90e3f1c7d22",
           forked_from: i ? `fix-cache-stampede${"-a".repeat(i)}` : "fix-cache-stampede",
+          group: "cache",
         }),
       ),
       clone("mono", {
@@ -276,7 +287,7 @@ export function seed(): Map<string, MockRepo> {
         head: "c41d07be22a9",
         image_bytes: 12 * MB,
         age: 22 * 60,
-        // Removed while a forgotten shell in a detached Rex session sat in it.
+        // Removed while a forgotten shell in a detached tmux session sat in it.
         removing_when_free: true,
       }),
       clone("mono", {
@@ -287,6 +298,7 @@ export function seed(): Map<string, MockRepo> {
         image_bytes: 96 * MB,
         age: 38 * 60,
         head: "a90e3f1c7d22",
+        group: "cache",
       }),
       clone("mono", {
         name: "feat-billing-v2",
@@ -305,6 +317,28 @@ export function seed(): Map<string, MockRepo> {
           { step: "checkout", ms: 240 },
           { step: "setup pnpm", ms: 6_820 },
         ],
+      }),
+      // Shares "billing" with feat-billing-v2: the app suggests grouping them.
+      clone("mono", {
+        name: "fix-billing-rounding",
+        own_bytes: 7 * MB,
+        branch: "fix/billing-rounding",
+        ahead: 1,
+        image_bytes: 64 * MB,
+        age: 4 * 3600,
+        head: "77ab12cd34ef",
+      }),
+      // Merged, but a terminal tab is still open in it: cleanup keeps it.
+      clone("mono", {
+        name: "docs-api-guide",
+        own_bytes: 9 * MB,
+        branch: "docs/api-guide",
+        ahead: 1,
+        behind: 4,
+        image_bytes: 1.2 * GB,
+        age: 30 * 3600,
+        golden_generation: 13,
+        head: "4c5d6e7f8a9b",
       }),
       clone("mono", {
         name: "chore-bump-vite",
@@ -374,6 +408,7 @@ export function seed(): Map<string, MockRepo> {
     ],
     prs: [
       check("chore-bump-vite", "chore/bump-vite", "prune", "PR #1428 merged", { number: 1428, state: "merged" }, 22),
+      check("docs-api-guide", "docs/api-guide", "prune", "PR #1437 merged", { number: 1437, state: "merged" }, 9),
       check(
         "fix-cache-stampede",
         "fix/cache-stampede",
@@ -528,7 +563,99 @@ export function seed(): Map<string, MockRepo> {
       { name: "origin/main", kind: "remote", age: 80_000, subject: "fix: og image size" },
     ],
   });
+  if (PR_CASES) addPrCases(repos.get("/Users/ada/src/clove"));
+  if (BG_INIT) repos.set(BG_INIT_ROOT, unbuilt());
   return repos;
+}
+
+/** `?bginit=1`: an `api` repo with no golden image yet, which `clove init` builds from a terminal. */
+const BG_INIT = !!new URLSearchParams(globalThis.location?.search).get("bginit");
+export const BG_INIT_ROOT = "/Users/ada/src/api";
+
+function unbuilt(): MockRepo {
+  return {
+    status: {
+      name: "api",
+      root: BG_INIT_ROOT,
+      id: "api-7c2f9e10",
+      state: "/Users/ada/.clove/repos/api-7c2f9e10",
+      clone_root: `${BG_INIT_ROOT}.clove`,
+      base: "origin/main",
+      backend: "asif",
+      golden: null,
+      steps: [pnpm],
+      steps_detected: true,
+    },
+    clones: [],
+    gc: [],
+    prs: [],
+    worktrees: [],
+    stale: null,
+    layers: [],
+    refs: [{ name: "origin/main", kind: "remote", age: 900, subject: "feat: rate limits per key" }],
+  };
+}
+
+/** `?prcases=1`: the clove repo gets a clone per PR state and attention reason, to see their marks on the map. */
+const PR_CASES = !!new URLSearchParams(globalThis.location?.search).get("prcases");
+
+function addPrCases(r: MockRepo | undefined) {
+  if (!r) return;
+  const why = (reasons: AttentionReason[], summary: string) => ({ reasons, summary });
+  const cases: [string, "open" | "merged" | "closed", Pr["attention"], Partial<CloneInfo>?][] = [
+    ["pr-open", "open", null],
+    ["pr-open-modified", "open", null, { dirty: true, ahead: 3, behind: 12 }],
+    ["pr-open-behind", "open", null, { ahead: 2, behind: 40 }],
+    ["pr-open-forked", "open", null, { forked_from: "pr-open" }],
+    [
+      "pr-checks-failing",
+      "open",
+      why([{ kind: "checks_failing", jobs: ["rust-linux", "macos"] }], "CI failing in rust-linux, macos"),
+    ],
+    ["pr-changes-requested", "open", why([{ kind: "changes_requested" }], "review requests changes")],
+    ["pr-unresolved-threads", "open", why([{ kind: "unresolved_threads", count: 3 }], "3 unresolved threads")],
+    ["pr-conflicts", "open", why([{ kind: "conflicts" }], "conflicts with main")],
+    [
+      "pr-everything",
+      "open",
+      why(
+        [
+          { kind: "checks_failing", jobs: ["rust-linux"] },
+          { kind: "changes_requested" },
+          { kind: "unresolved_threads", count: 2 },
+          { kind: "conflicts" },
+        ],
+        "CI failing in rust-linux; review requests changes; 2 unresolved threads; conflicts with main",
+      ),
+    ],
+    ["pr-merged", "merged", null],
+    ["pr-merged-modified", "merged", null, { dirty: true }],
+    ["pr-merged-old-image", "merged", null, { golden_generation: 1 }],
+    ["pr-closed", "closed", null],
+  ];
+  cases.forEach(([name, state, attention, extra], i) => {
+    r.clones.push(
+      clone("clove", {
+        name,
+        own_bytes: 20 * MB,
+        branch: name,
+        ahead: 1,
+        age: (i + 1) * 600,
+        golden_generation: 3,
+        ...extra,
+      }),
+    );
+    r.prs.push(
+      check(
+        name,
+        name,
+        state === "merged" ? "prune" : "keep",
+        `PR #${200 + i} ${state}`,
+        { number: 200 + i, state, attention },
+        20,
+      ),
+    );
+  });
 }
 
 export const machineChecks: Check[] = [

@@ -30,52 +30,146 @@
     {
       "id": "terminal",
       "label": "Terminal",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "ghostty",
       "label": "Ghostty",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "iterm",
       "label": "iTerm",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "warp",
       "label": "Warp",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
+    },
+    {
+      "id": "rex",
+      "label": "Rex",
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "kitty",
       "label": "kitty",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "alacritty",
       "label": "Alacritty",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "wezterm",
       "label": "WezTerm",
-      "kind": "terminal"
+      "kind": "terminal",
+      "remote": true
     },
     {
       "id": "vscode",
       "label": "VS Code",
-      "kind": "editor"
+      "kind": "editor",
+      "remote": true
+    },
+    {
+      "id": "vscode-insiders",
+      "label": "VS Code Insiders",
+      "kind": "editor",
+      "remote": true
     },
     {
       "id": "cursor",
       "label": "Cursor",
-      "kind": "editor"
+      "kind": "editor",
+      "remote": true
+    },
+    {
+      "id": "windsurf",
+      "label": "Windsurf",
+      "kind": "editor",
+      "remote": true
+    },
+    {
+      "id": "vscodium",
+      "label": "VSCodium",
+      "kind": "editor",
+      "remote": true
     },
     {
       "id": "zed",
       "label": "Zed",
-      "kind": "editor"
+      "kind": "editor",
+      "remote": true
+    },
+    {
+      "id": "sublime",
+      "label": "Sublime Text",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "xcode",
+      "label": "Xcode",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "intellij",
+      "label": "IntelliJ IDEA",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "goland",
+      "label": "GoLand",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "webstorm",
+      "label": "WebStorm",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "pycharm",
+      "label": "PyCharm",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "rustrover",
+      "label": "RustRover",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "clion",
+      "label": "CLion",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "phpstorm",
+      "label": "PhpStorm",
+      "kind": "editor",
+      "remote": false
+    },
+    {
+      "id": "rubymine",
+      "label": "RubyMine",
+      "kind": "editor",
+      "remote": false
     }
   ]
 }

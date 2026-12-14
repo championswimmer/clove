@@ -1,5 +1,5 @@
 import { attentionOf } from "@/lib/attention";
-import type { CloneInfo, OtherWorktree, Pr } from "@/lib/types";
+import type { CloneInfo, OtherWorktree, Pr, PrState } from "@/lib/types";
 
 /** A world-space rectangle; x/y is the top-left corner. */
 export type Box = { x: number; y: number; w: number; h: number };
@@ -33,9 +33,11 @@ export function textWidth(text: string, font: string) {
   return measure.measureText(text).width;
 }
 
-export type StatePart = { text: string; tone?: "amber" | "sage" | "rose"; arrow?: "up" | "down" };
+export type StatePart = { text: string; tone?: "amber" | "sage" | "rose"; arrow?: "up" | "down"; pr?: PrState };
+/** Room a PR icon takes before its number in a state line. */
+export const PR_ICON_W = 10;
 
-/** The small line under a clone's name: modified, ↑↓, #PR. */
+/** The small line under a clone's name: modified, ↑↓, its PR. */
 export function cloneState(c: CloneInfo, pr: Pr | null | undefined): StatePart[] {
   if (c.failed_steps.length || c.issue || c.operation) {
     const text = c.operation ? `${c.operation}: conflicts` : c.issue || `${c.failed_steps.join(", ")} failed`;
@@ -43,14 +45,15 @@ export function cloneState(c: CloneInfo, pr: Pr | null | undefined): StatePart[]
   }
   if (!c.mounted) return [{ text: "unmounted" }];
   const parts: StatePart[] = [];
-  if (pr?.state === "merged") parts.push({ text: "merged", tone: "sage" });
+  if (pr?.state === "merged") parts.push({ text: String(pr.number), tone: "sage", pr: "merged" });
   // Needs attention: the PR leads, so a cut label keeps it.
-  if (attentionOf(pr)) parts.push({ text: `#${pr?.number}!`, tone: "rose" });
+  if (attentionOf(pr)) parts.push({ text: `${pr?.number}!`, tone: "rose", pr: "open" });
   if (c.dirty) parts.push({ text: "modified", tone: "amber" });
   else if (!c.ahead && pr?.state !== "merged") parts.push({ text: "clean" });
   if (c.ahead) parts.push({ text: String(c.ahead), arrow: "up" });
   if (c.behind) parts.push({ text: String(c.behind), arrow: "down" });
-  if (pr?.state === "open" && !attentionOf(pr)) parts.push({ text: `#${pr.number}` });
+  if (pr?.state === "open" && !attentionOf(pr)) parts.push({ text: String(pr.number), pr: "open" });
+  if (pr?.state === "closed") parts.push({ text: String(pr.number), pr: "closed" });
   return parts;
 }
 
@@ -65,7 +68,7 @@ export function worktreeState(w: OtherWorktree): StatePart[] {
 export function labelSize(name: string, state: StatePart[]) {
   const nameW = textWidth(name, `500 12px ${SANS}`) + 12;
   const stateW =
-    state.reduce((n, p) => n + textWidth(p.text, `10.5px ${SANS}`) + (p.arrow ? 10 : 0), 0) +
+    state.reduce((n, p) => n + textWidth(p.text, `10.5px ${SANS}`) + (p.arrow ? 10 : 0) + (p.pr ? PR_ICON_W : 0), 0) +
     8 * (state.length - 1) +
     12;
   return { w: Math.min(LABEL_MAX, Math.ceil(Math.max(nameW, stateW)) + 2), h: LABEL_H };

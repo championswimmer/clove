@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { CloveError } from "@/lib/errors";
+import { toast } from "@/lib/toast";
 import { setUi, useUi } from "@/lib/ui";
 
 /** As clove_core::repo::sanitize_name: what the name will really be. */
@@ -85,13 +85,15 @@ export function RenameCloneDialog() {
 
   return (
     <AlertDialog open={!!rename} onOpenChange={(o) => !o && close()}>
-      <AlertDialogContent className="max-w-[440px] gap-5 rounded-xl sm:max-w-[440px]">
+      <AlertDialogContent width="md" className="gap-5">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-[15px]">
             Rename <span className="font-mono">{c?.name}</span>
           </AlertDialogTitle>
           <AlertDialogDescription className="text-[13px] leading-relaxed">
-            Its folder, disk image and git registration move to the new name, so its path changes.
+            {c?.placed
+              ? "It stays in the folder it was made in (clove new --path); its disk image and git registration move to the new name."
+              : "Its folder, disk image and git registration move to the new name, so its path changes."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

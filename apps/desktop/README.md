@@ -31,6 +31,9 @@ pnpm test           # vitest: map layout and scene, fork tree, clone actions, op
 With `pnpm dev` running, `pnpm screenshots` saves light and dark PNGs of each
 screen to `screenshots/` (Playwright, against the mock).
 `node scripts/screenshots.mjs <baseUrl> <name>` takes one.
+`node scripts/screenshots.mjs --site <baseUrl>` refreshes the app shots on
+clove.fast (`site/public/shots/app-*.png`); `site/scripts/tui-shots.sh` makes
+the terminal UI ones from demo data.
 
 ## Where things are
 

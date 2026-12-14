@@ -1,4 +1,13 @@
-about: update rebases a clone onto the latest base, stops on conflicts, and --continue, --abort, --autostash.
+about: update rebases a clone onto the latest base, stops on conflicts, and --continue, --abort, --autostash, --merge/--rebase, --no-fetch, --all, --resolve (a fake claude).
+bin:
+  claude: |
+    #!/bin/sh
+    printf '%s\n' "$1" > ${tmp}/resolver-prompt
+    for i in 1 2 3 4 5; do
+      [ -d "$(git rev-parse --git-path rebase-merge)" ] || exit 0
+      echo "resolved-by-agent $i" > app.txt && git add app.txt
+      GIT_EDITOR=true git rebase --continue >/dev/null 2>&1
+    done
 fixture: basic
 steps:
   - run: clove init --yes --json
@@ -66,3 +75,34 @@ steps:
     in: ${u}
   - run: clove update feat-u --merge --json
     expect: { json: [{ update: { result: updated, strategy: merge } }], exist: ["${u}/c.txt"] }
+
+  - name: --rebase overrides update.strategy = "merge"
+    run: clove config set update.strategy merge --json
+  - sh: echo d > d.txt && git add d.txt && git commit -qm d && git push -q origin main
+    in: ${seed}
+  - run: clove update feat-u --rebase --json
+    expect: { json: [{ update: { result: updated, strategy: rebase } }], exist: ["${u}/d.txt"] }
+
+  - name: --no-fetch uses the base as last fetched
+    sh: echo e > e.txt && git add e.txt && git commit -qm e && git push -q origin main
+    in: ${seed}
+  - run: clove update feat-u --no-fetch --json
+    expect: { json: [{ clone: feat-u, update: { result: up_to_date } }], absent: ["${u}/e.txt"] }
+  - name: --all updates every clone
+    run: clove new feat/v --no-fetch --json
+  - run: clove update --all --json
+    expect:
+      json: [{ clone: feat-u, update: { result: updated, strategy: merge } }, { clone: feat-v, update: { result: updated } }]
+      exist: ["${u}/e.txt", "${clones}/feat-v/app/e.txt"]
+
+  - name: --resolve hands a stopped update to the resolver (update.resolver, claude by default)
+    sh: echo theirs2 > app.txt && git commit -qam theirs2 && git push -q origin main
+    in: ${seed}
+  - sh: echo ours2 > app.txt && git commit -qam ours2
+    in: ${u}
+  - run: clove update feat-u --rebase --json
+    expect: { exit: 1, json: [{ update: { result: conflict, files: [app.txt] } }] }
+  - run: clove update feat-u --resolve --json
+    expect: { stderr: [starting Claude in feat-u, update finished], contains: { "${u}/app.txt": resolved-by-agent, "${tmp}/resolver-prompt": app.txt } }
+  - run: clove ls --json
+    expect: { json: [{ name: feat-u, operation: null, dirty: false }] }

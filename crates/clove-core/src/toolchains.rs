@@ -117,7 +117,8 @@ fn has(dir: &Path, f: &str) -> bool {
 const UV_SYNC: &str = "env -u PYTHONPATH uv sync --frozen";
 
 /// In detection order: Env, then Install groups in order of first
-/// appearance, then Build. Within a group, earlier entries win.
+/// appearance (JavaScript last, see `detect`), then Build. Within a group,
+/// earlier entries win.
 pub const TOOLCHAINS: &[Toolchain] = &[
     Toolchain {
         id: "mise",
@@ -786,7 +787,7 @@ mod tests {
             .into_iter()
             .map(|s| s.name)
             .collect();
-        assert_eq!(names, ["pnpm-web", "maven"]);
+        assert_eq!(names, ["maven", "pnpm-web"]);
         assert_eq!(
             crate::detect::plan(r.path(), DEFAULT_NESTED_INSTALLS).installs,
             ["web"]
@@ -800,7 +801,7 @@ mod tests {
             .into_iter()
             .map(|s| s.name)
             .collect();
-        assert_eq!(names, ["yarn", "bundler"]);
+        assert_eq!(names, ["bundler", "yarn"], "JavaScript installs go last");
         let names: Vec<String> = detect(&["uv.lock", "poetry.lock", "pdm.lock"])
             .into_iter()
             .map(|s| s.name)
@@ -829,7 +830,7 @@ mod tests {
         assert_eq!(p.skipped_installs, ["api", "svc/s0", "svc/s1", "svc/s2"]);
         assert_eq!(p.skipped_groups, [("go".to_string(), 4)]);
         let names: Vec<String> = steps(r.path(), 3).into_iter().map(|s| s.name).collect();
-        assert_eq!(names, ["pnpm", "pnpm-web", "uv-api"]);
+        assert_eq!(names, ["uv-api", "pnpm", "pnpm-web"]);
         // Within the cap, Go comes in too.
         assert!(crate::detect::plan(r.path(), 4).skipped_groups.is_empty());
     }
@@ -957,7 +958,7 @@ mod tests {
             .into_iter()
             .map(|s| s.name)
             .collect();
-        assert_eq!(names, ["yarn", "uv"]);
+        assert_eq!(names, ["uv", "yarn"]);
     }
 
     #[test]

@@ -1,0 +1,1697 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "jellyfin",
+  "url": "https://github.com/jellyfin/jellyfin",
+  "commit": "ce2884c0efbe3e973d757504a418900fc83671b5",
+  "why": ".NET 10: `dotnet restore` and `dotnet build` of a 40-project solution.",
+  "toolchains": [
+    "dotnet"
+  ],
+  "machine": {
+    "id": "linux-orbstack",
+    "target": "orb",
+    "os": "linux",
+    "arch": "aarch64",
+    "cpus": 15,
+    "host": "Mac16,6, Apple M4 Max, 64 GB",
+    "runner": null,
+    "cpu": null,
+    "mem_gb": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, kernel 7.2.12-orbstack-00394-gbecdd6130068"
+  },
+  "started_at": "2026-11-30T00:35:29+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 7,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.43.0",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`; then dotnet build Jellyfin.slnx --no-restore",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`; then dotnet build Jellyfin.slnx --no-restore",
+      "supported": false,
+      "reason": "the spare is macOS only: on Linux a clone is a btrfs snapshot, with no mount to prepare"
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/var/tmp/clove-bench/jellyfin/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /var/tmp/clove-bench/jellyfin/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "git gtr version 3.1.0",
+      "config": "git config --local:\ngtr.worktrees.dir = /var/tmp/clove-bench/jellyfin/wt/gtr\ngtr.copy.includeDirs = Emby.Naming/bin\ngtr.copy.includeDirs = Emby.Naming/obj\ngtr.copy.includeDirs = Emby.Photos/bin\ngtr.copy.includeDirs = Emby.Photos/obj\ngtr.copy.includeDirs = Emby.Server.Implementations/bin\ngtr.copy.includeDirs = Emby.Server.Implementations/obj\ngtr.copy.includeDirs = Jellyfin.Api/bin\ngtr.copy.includeDirs = Jellyfin.Api/obj\ngtr.copy.includeDirs = Jellyfin.Data/bin\ngtr.copy.includeDirs = Jellyfin.Data/obj\ngtr.copy.includeDirs = Jellyfin.Server.Implementations/bin\ngtr.copy.includeDirs = Jellyfin.Server.Implementations/obj\ngtr.copy.includeDirs = Jellyfin.Server/bin\ngtr.copy.includeDirs = Jellyfin.Server/obj\ngtr.copy.includeDirs = MediaBrowser.Common/bin\ngtr.copy.includeDirs = MediaBrowser.Common/obj\ngtr.copy.includeDirs = MediaBrowser.Controller/bin\ngtr.copy.includeDirs = MediaBrowser.Controller/obj\ngtr.copy.includeDirs = MediaBrowser.LocalMetadata/bin\ngtr.copy.includeDirs = MediaBrowser.LocalMetadata/obj\ngtr.copy.includeDirs = MediaBrowser.MediaEncoding/bin\ngtr.copy.includeDirs = MediaBrowser.MediaEncoding/obj\ngtr.copy.includeDirs = MediaBrowser.Model/bin\ngtr.copy.includeDirs = MediaBrowser.Model/obj\ngtr.copy.includeDirs = MediaBrowser.Providers/bin\ngtr.copy.includeDirs = MediaBrowser.Providers/obj\ngtr.copy.includeDirs = MediaBrowser.XbmcMetadata/bin\ngtr.copy.includeDirs = MediaBrowser.XbmcMetadata/obj\ngtr.copy.includeDirs = src/Jellyfin.CodeAnalysis/bin\ngtr.copy.includeDirs = src/Jellyfin.CodeAnalysis/obj\ngtr.copy.includeDirs = src/Jellyfin.Database/Jellyfin.Database.Implementations/bin\ngtr.copy.includeDirs = src/Jellyfin.Database/Jellyfin.Database.Implementations/obj\ngtr.copy.includeDirs = src/Jellyfin.Database/Jellyfin.Database.Providers.Sqlite/bin\ngtr.copy.includeDirs = src/Jellyfin.Database/Jellyfin.Database.Providers.Sqlite/obj\ngtr.copy.includeDirs = src/Jellyfin.Drawing.Skia/bin\ngtr.copy.includeDirs = src/Jellyfin.Drawing.Skia/obj\ngtr.copy.includeDirs = src/Jellyfin.Drawing/bin\ngtr.copy.includeDirs = src/Jellyfin.Drawing/obj\ngtr.copy.includeDirs = src/Jellyfin.Extensions/bin\ngtr.copy.includeDirs = src/Jellyfin.Extensions/obj\ngtr.copy.includeDirs = src/Jellyfin.LiveTv/bin\ngtr.copy.includeDirs = src/Jellyfin.LiveTv/obj\ngtr.copy.includeDirs = src/Jellyfin.MediaEncoding.Hls/bin\ngtr.copy.includeDirs = src/Jellyfin.MediaEncoding.Hls/obj\ngtr.copy.includeDirs = src/Jellyfin.MediaEncoding.Keyframes/bin\ngtr.copy.includeDirs = src/Jellyfin.MediaEncoding.Keyframes/obj\ngtr.copy.includeDirs = src/Jellyfin.Networking/bin\ngtr.copy.includeDirs = src/Jellyfin.Networking/obj\ngtr.copy.includeDirs = tests/Jellyfin.Api.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Api.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Common.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Common.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Controller.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Controller.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Drawing.Skia.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Drawing.Skia.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Extensions.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Extensions.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.LiveTv.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.LiveTv.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Hls.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Hls.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Keyframes.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Keyframes.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.MediaEncoding.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Model.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Model.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Naming.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Naming.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Networking.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Networking.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Providers.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Providers.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Server.Implementations.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Server.Implementations.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Server.Integration.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Server.Integration.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.Server.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.Server.Tests/obj\ngtr.copy.includeDirs = tests/Jellyfin.XbmcMetadata.Tests/bin\ngtr.copy.includeDirs = tests/Jellyfin.XbmcMetadata.Tests/obj\ngtr.hook.postCreate = sh /var/tmp/clove-bench/jellyfin/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/var/tmp/clove-bench/jellyfin/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /var/tmp/clove-bench/jellyfin/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": true,
+      "reason": null
+    }
+  },
+  "one_time": {
+    "fetch_s": 1.9902736640069634,
+    "main_setup_s": 30.957736388896592,
+    "main_setup_steps": {
+      "dotnet-restore": 1.2250001430511475,
+      "dotnet-build": 29.723000049591064
+    }
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-30T00:35:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.16496184596326,
+      "create_s": 0.10249188996385783,
+      "setup_s": 42.062443539034575,
+      "disk_bytes": 76578816,
+      "du_bytes": 6006980608,
+      "status_s": 0.09034521400462836,
+      "check_ok": true,
+      "check_s": 0.00038187706377357244,
+      "rm_s": 0.06289909908082336,
+      "steps": {
+        "dotnet-restore": 1.130000114440918,
+        "dotnet-build": 40.920000076293945
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-30T00:36:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.23485964606516,
+      "create_s": 46.23484647995792,
+      "setup_s": null,
+      "disk_bytes": 66510848,
+      "du_bytes": 6008340480,
+      "status_s": 0.00978004198987037,
+      "check_ok": true,
+      "check_s": 0.00036346004344522953,
+      "rm_s": 0.02224096900317818,
+      "steps": {},
+      "clove": {
+        "total_ms": 1225.246116,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 8.802745000000002
+          },
+          {
+            "step": "mount",
+            "ms": 0.31171
+          },
+          {
+            "step": "checkout",
+            "ms": 6.981987
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1192.328311
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-0-clove/jellyfin"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-30T00:37:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 47.04650143196341,
+      "create_s": 47.046499931951985,
+      "setup_s": null,
+      "disk_bytes": 79896576,
+      "du_bytes": 6007779328,
+      "status_s": 0.09012975404039025,
+      "check_ok": true,
+      "check_s": 0.0003820009296759963,
+      "rm_s": 0.08175663591828197,
+      "steps": {
+        "dotnet-restore": 1.124000072479248,
+        "dotnet-build": 45.65999984741211
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-30T00:37:52+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.110159573028795,
+      "create_s": 45.11015548999421,
+      "setup_s": null,
+      "disk_bytes": 77586432,
+      "du_bytes": 6007685120,
+      "status_s": 0.09119229996576905,
+      "check_ok": true,
+      "check_s": 0.00038204307202249765,
+      "rm_s": 0.5979108479805291,
+      "steps": {
+        "dotnet-restore": 1.2179999351501465,
+        "dotnet-build": 43.06500005722046
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-30T00:38:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.45308394206222,
+      "create_s": 42.45308281702455,
+      "setup_s": null,
+      "disk_bytes": 25473024,
+      "du_bytes": 6006775808,
+      "status_s": 0.0760593619197607,
+      "check_ok": true,
+      "check_s": 0.00029541796538978815,
+      "rm_s": 0.06751986697781831,
+      "steps": {
+        "dotnet-restore": 1.1120002269744873,
+        "dotnet-build": 41.235000133514404
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 0,
+      "tool": "rift",
+      "order": 5,
+      "warmup": true,
+      "started_at": "2026-11-30T00:39:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.44565038301516,
+      "create_s": 0.0253239810699597,
+      "setup_s": 43.42030248395167,
+      "disk_bytes": 54517760,
+      "du_bytes": 6012211200,
+      "status_s": 0.09104371699504554,
+      "check_ok": true,
+      "check_s": 0.0003550848923623562,
+      "rm_s": 0.06900841498281807,
+      "steps": {
+        "dotnet-restore": 1.3619999885559082,
+        "dotnet-build": 42.04099988937378
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-0-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:40:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.5864381439751,
+      "create_s": 43.58643631008454,
+      "setup_s": null,
+      "disk_bytes": 65191936,
+      "du_bytes": 6008340480,
+      "status_s": 0.006374734919518232,
+      "check_ok": true,
+      "check_s": 0.00036362605169415474,
+      "rm_s": 0.022475678008049726,
+      "steps": {},
+      "clove": {
+        "total_ms": 1329.008381,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 16.453569
+          },
+          {
+            "step": "mount",
+            "ms": 0.648002
+          },
+          {
+            "step": "checkout",
+            "ms": 13.625432
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1277.533289
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-1-clove/jellyfin"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:40:58+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.63602954696398,
+      "create_s": 45.6360247139819,
+      "setup_s": null,
+      "disk_bytes": 80121856,
+      "du_bytes": 6007779328,
+      "status_s": 0.089020287967287,
+      "check_ok": true,
+      "check_s": 0.0003497570287436247,
+      "rm_s": 0.07906927296426147,
+      "steps": {
+        "dotnet-restore": 1.373000144958496,
+        "dotnet-build": 44.032999992370605
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:41:46+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.718857957050204,
+      "create_s": 45.7188523740042,
+      "setup_s": null,
+      "disk_bytes": 77565952,
+      "du_bytes": 6007685120,
+      "status_s": 0.09547019703313708,
+      "check_ok": true,
+      "check_s": 0.00037209002766758204,
+      "rm_s": 0.596616534050554,
+      "steps": {
+        "dotnet-restore": 1.1540000438690186,
+        "dotnet-build": 43.70300006866455
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:42:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 47.407764864037745,
+      "create_s": 47.40776232199278,
+      "setup_s": null,
+      "disk_bytes": 25559040,
+      "du_bytes": 6006775808,
+      "status_s": 0.09430760506074876,
+      "check_ok": true,
+      "check_s": 0.00031620904337614775,
+      "rm_s": 0.06497644004411995,
+      "steps": {
+        "dotnet-restore": 1.1059999465942383,
+        "dotnet-build": 46.21000003814697
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:43:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.459992663003504,
+      "create_s": 0.031004088930785656,
+      "setup_s": 45.42898478300776,
+      "disk_bytes": 54546432,
+      "du_bytes": 6011817984,
+      "status_s": 0.09406384907197207,
+      "check_ok": true,
+      "check_s": 0.0003691719612106681,
+      "rm_s": 0.08440305606927723,
+      "steps": {
+        "dotnet-restore": 1.1649999618530273,
+        "dotnet-build": 44.24499988555908
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-1-rift"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:44:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.03468176792376,
+      "create_s": 0.09868661698419601,
+      "setup_s": 44.93599294300657,
+      "disk_bytes": 76656640,
+      "du_bytes": 6006980608,
+      "status_s": 0.09084314096253365,
+      "check_ok": true,
+      "check_s": 0.00037371297366917133,
+      "rm_s": 0.06937540299259126,
+      "steps": {
+        "dotnet-restore": 1.13100004196167,
+        "dotnet-build": 43.793999910354614
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:45:00+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.49531776504591,
+      "create_s": 45.495312890037894,
+      "setup_s": null,
+      "disk_bytes": 77570048,
+      "du_bytes": 6007779328,
+      "status_s": 0.09534531796816736,
+      "check_ok": true,
+      "check_s": 0.0003788350149989128,
+      "rm_s": 0.08229197189211845,
+      "steps": {
+        "dotnet-restore": 1.1129999160766602,
+        "dotnet-build": 44.11999988555908
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:45:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.948591773048975,
+      "create_s": 44.94859039795119,
+      "setup_s": null,
+      "disk_bytes": 77742080,
+      "du_bytes": 6007685120,
+      "status_s": 0.09130180301144719,
+      "check_ok": true,
+      "check_s": 0.0003377109533175826,
+      "rm_s": 0.5821722890250385,
+      "steps": {
+        "dotnet-restore": 1.1390001773834229,
+        "dotnet-build": 42.99500012397766
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:46:36+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.19337435695343,
+      "create_s": 46.19337289896794,
+      "setup_s": null,
+      "disk_bytes": 143577088,
+      "du_bytes": 6006775808,
+      "status_s": 0.0916738900123164,
+      "check_ok": true,
+      "check_s": 0.0018166410736739635,
+      "rm_s": 0.08030870696529746,
+      "steps": {
+        "dotnet-restore": 1.1790001392364502,
+        "dotnet-build": 44.92400002479553
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "rift",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:47:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 48.05710612691473,
+      "create_s": 0.010594967985525727,
+      "setup_s": 48.04650970106013,
+      "disk_bytes": 54546432,
+      "du_bytes": 6011817984,
+      "status_s": 0.09246179298497736,
+      "check_ok": true,
+      "check_s": 0.00039433594793081284,
+      "rm_s": 0.08554737805388868,
+      "steps": {
+        "dotnet-restore": 1.184000015258789,
+        "dotnet-build": 46.85099983215332
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-2-rift"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:48:15+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.351693144999444,
+      "create_s": 0.0749403570080176,
+      "setup_s": 44.276750871911645,
+      "disk_bytes": 9424896,
+      "du_bytes": 6006980608,
+      "status_s": 0.08626829902641475,
+      "check_ok": true,
+      "check_s": 0.00039141904562711716,
+      "rm_s": 0.06937528296839446,
+      "steps": {
+        "dotnet-restore": 1.0759999752044678,
+        "dotnet-build": 43.19099998474121
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:49:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.44451401999686,
+      "create_s": 45.444512353045866,
+      "setup_s": null,
+      "disk_bytes": 64139264,
+      "du_bytes": 6008340480,
+      "status_s": 0.005127363954670727,
+      "check_ok": true,
+      "check_s": 0.0003853769740089774,
+      "rm_s": 0.0202932859538123,
+      "steps": {},
+      "clove": {
+        "total_ms": 1167.554605,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 7.652337
+          },
+          {
+            "step": "mount",
+            "ms": 0.196918
+          },
+          {
+            "step": "checkout",
+            "ms": 3.987315
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1142.252873
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-2-clove/jellyfin"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:49:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 47.926009745919146,
+      "create_s": 47.92600895394571,
+      "setup_s": null,
+      "disk_bytes": 80367616,
+      "du_bytes": 6007685120,
+      "status_s": 0.08362675493117422,
+      "check_ok": true,
+      "check_s": 0.000380001962184906,
+      "rm_s": 0.588719006977044,
+      "steps": {
+        "dotnet-restore": 1.1150000095367432,
+        "dotnet-build": 45.98200011253357
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:50:41+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.812341653043404,
+      "create_s": 44.81234048702754,
+      "setup_s": null,
+      "disk_bytes": 76550144,
+      "du_bytes": 6006775808,
+      "status_s": 0.08210579003207386,
+      "check_ok": true,
+      "check_s": 0.00039912702050060034,
+      "rm_s": 0.0696801079902798,
+      "steps": {
+        "dotnet-restore": 1.1349999904632568,
+        "dotnet-build": 43.60300016403198
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "rift",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:51:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.21650398802012,
+      "create_s": 0.03359769401140511,
+      "setup_s": 42.18290208594408,
+      "disk_bytes": 3493888,
+      "du_bytes": 6011817984,
+      "status_s": 0.0875627730274573,
+      "check_ok": true,
+      "check_s": 0.0003526689251884818,
+      "rm_s": 0.09109341399744153,
+      "steps": {
+        "dotnet-restore": 1.1800000667572021,
+        "dotnet-build": 40.98099994659424
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-3-rift"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:52:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.9159796719905,
+      "create_s": 0.07552438403945416,
+      "setup_s": 44.840453120996244,
+      "disk_bytes": 76587008,
+      "du_bytes": 6006980608,
+      "status_s": 0.08326485205907375,
+      "check_ok": true,
+      "check_s": 0.0004869599360972643,
+      "rm_s": 0.07319593394640833,
+      "steps": {
+        "dotnet-restore": 1.1579999923706055,
+        "dotnet-build": 43.6710000038147
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:53:00+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.672128844074905,
+      "create_s": 45.67212788609322,
+      "setup_s": null,
+      "disk_bytes": 60764160,
+      "du_bytes": 6008340480,
+      "status_s": 0.005055814050137997,
+      "check_ok": true,
+      "check_s": 0.0003620849456638098,
+      "rm_s": 0.01987316703889519,
+      "steps": {},
+      "clove": {
+        "total_ms": 1213.9340080000002,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 9.521665
+          },
+          {
+            "step": "mount",
+            "ms": 0.354252
+          },
+          {
+            "step": "checkout",
+            "ms": 5.410398000000001
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1179.687406
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-3-clove/jellyfin"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:53:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.92422754596919,
+      "create_s": 45.924226753995754,
+      "setup_s": null,
+      "disk_bytes": 79962112,
+      "du_bytes": 6007779328,
+      "status_s": 0.09113385900855064,
+      "check_ok": true,
+      "check_s": 0.0003786269808188081,
+      "rm_s": 0.08597362600266933,
+      "steps": {
+        "dotnet-restore": 1.309999942779541,
+        "dotnet-build": 44.36400008201599
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:54:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.774521722923964,
+      "create_s": 44.774520597886294,
+      "setup_s": null,
+      "disk_bytes": 76476416,
+      "du_bytes": 6006775808,
+      "status_s": 0.13331156293861568,
+      "check_ok": true,
+      "check_s": 0.0006419199053198099,
+      "rm_s": 0.1358445759397,
+      "steps": {
+        "dotnet-restore": 1.1429998874664307,
+        "dotnet-build": 43.51600003242493
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "rift",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T00:55:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.93849887303077,
+      "create_s": 0.020810185000300407,
+      "setup_s": 43.91768614703324,
+      "disk_bytes": 3526656,
+      "du_bytes": 6011817984,
+      "status_s": 0.09225128195248544,
+      "check_ok": true,
+      "check_s": 0.0003314180066809058,
+      "rm_s": 0.09368566307239234,
+      "steps": {
+        "dotnet-restore": 1.1579999923706055,
+        "dotnet-build": 42.74499988555908
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-4-rift"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T00:56:11+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.896067874040455,
+      "create_s": 0.10148186807055026,
+      "setup_s": 43.79458350595087,
+      "disk_bytes": 76611584,
+      "du_bytes": 6006980608,
+      "status_s": 0.09203403105493635,
+      "check_ok": true,
+      "check_s": 0.0003175840247422457,
+      "rm_s": 0.06520073395222425,
+      "steps": {
+        "dotnet-restore": 1.1129999160766602,
+        "dotnet-build": 42.6710000038147
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T00:56:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.84524844400585,
+      "create_s": 43.84524761000648,
+      "setup_s": null,
+      "disk_bytes": 62984192,
+      "du_bytes": 6008340480,
+      "status_s": 0.00484823202714324,
+      "check_ok": true,
+      "check_s": 0.0004012100398540497,
+      "rm_s": 0.020111431018449366,
+      "steps": {},
+      "clove": {
+        "total_ms": 1253.70093,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 22.835486
+          },
+          {
+            "step": "mount",
+            "ms": 0.470294
+          },
+          {
+            "step": "checkout",
+            "ms": 9.098919
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1197.477532
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-4-clove/jellyfin"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T00:57:45+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 42.90416378295049,
+      "create_s": 42.90416286699474,
+      "setup_s": null,
+      "disk_bytes": 79818752,
+      "du_bytes": 6007779328,
+      "status_s": 0.09471383492927998,
+      "check_ok": true,
+      "check_s": 0.00037383497692644596,
+      "rm_s": 0.08426749403588474,
+      "steps": {
+        "dotnet-restore": 1.113999843597412,
+        "dotnet-build": 41.54900002479553
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T00:58:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.16610418597702,
+      "create_s": 46.16610293602571,
+      "setup_s": null,
+      "disk_bytes": 77590528,
+      "du_bytes": 6007685120,
+      "status_s": 0.09642184304539114,
+      "check_ok": true,
+      "check_s": 0.0004375019343569875,
+      "rm_s": 0.6046356899896637,
+      "steps": {
+        "dotnet-restore": 1.1200001239776611,
+        "dotnet-build": 44.20799994468689
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "rift",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T00:59:19+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.189529714989476,
+      "create_s": 0.015612034942023456,
+      "setup_s": 46.17391609691549,
+      "disk_bytes": 3543040,
+      "du_bytes": 6011817984,
+      "status_s": 0.09083314996678382,
+      "check_ok": true,
+      "check_s": 0.00032441900111734867,
+      "rm_s": 0.08425724296830595,
+      "steps": {
+        "dotnet-restore": 1.2809998989105225,
+        "dotnet-build": 44.882999897003174
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-5-rift"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T01:00:08+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.315092558041215,
+      "create_s": 0.10575618105940521,
+      "setup_s": 44.20933404308744,
+      "disk_bytes": 76660736,
+      "du_bytes": 6006980608,
+      "status_s": 0.08275148598477244,
+      "check_ok": true,
+      "check_s": 0.00037200201768428087,
+      "rm_s": 0.07115509605500847,
+      "steps": {
+        "dotnet-restore": 1.126999855041504,
+        "dotnet-build": 43.07200002670288
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T01:00:54+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 46.93709099292755,
+      "create_s": 46.93708970095031,
+      "setup_s": null,
+      "disk_bytes": 64512000,
+      "du_bytes": 6008340480,
+      "status_s": 0.004814232001081109,
+      "check_ok": true,
+      "check_s": 0.0003977100132033229,
+      "rm_s": 0.01827796397265047,
+      "steps": {},
+      "clove": {
+        "total_ms": 1207.7854160000002,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 12.314185
+          },
+          {
+            "step": "mount",
+            "ms": 0.37571
+          },
+          {
+            "step": "checkout",
+            "ms": 6.947909
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1168.81256
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-5-clove/jellyfin"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T01:01:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.52987946302164,
+      "create_s": 43.52987854601815,
+      "setup_s": null,
+      "disk_bytes": 80080896,
+      "du_bytes": 6007779328,
+      "status_s": 0.08288711099885404,
+      "check_ok": true,
+      "check_s": 0.0003674599574878812,
+      "rm_s": 0.08141164598055184,
+      "steps": {
+        "dotnet-restore": 1.1559998989105225,
+        "dotnet-build": 42.1470000743866
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T01:02:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.37199478794355,
+      "create_s": 44.37199353799224,
+      "setup_s": null,
+      "disk_bytes": 77647872,
+      "du_bytes": 6007685120,
+      "status_s": 0.08311223692726344,
+      "check_ok": true,
+      "check_s": 0.0003822940634563565,
+      "rm_s": 0.5926777150016278,
+      "steps": {
+        "dotnet-restore": 1.122999906539917,
+        "dotnet-build": 42.45300006866455
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T01:03:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.265132118947804,
+      "create_s": 43.26513132697437,
+      "setup_s": null,
+      "disk_bytes": 25305088,
+      "du_bytes": 6006775808,
+      "status_s": 0.0829049029853195,
+      "check_ok": true,
+      "check_s": 0.00040058500599116087,
+      "rm_s": 0.0705600930377841,
+      "steps": {
+        "dotnet-restore": 1.1469998359680176,
+        "dotnet-build": 42.03600001335144
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-5-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T01:04:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.59420580195729,
+      "create_s": 0.07474015490151942,
+      "setup_s": 43.51946335507091,
+      "disk_bytes": 76615680,
+      "du_bytes": 6006980608,
+      "status_s": 0.0817892310442403,
+      "check_ok": true,
+      "check_s": 0.0003919600276276469,
+      "rm_s": 0.06790008000098169,
+      "steps": {
+        "dotnet-restore": 1.0939998626708984,
+        "dotnet-build": 42.41600012779236
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-6-git-worktree"
+    },
+    {
+      "rep": 6,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T01:04:49+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.27134191605728,
+      "create_s": 44.27134104107972,
+      "setup_s": null,
+      "disk_bytes": 60989440,
+      "du_bytes": 6008340480,
+      "status_s": 0.004543771967291832,
+      "check_ok": true,
+      "check_s": 0.0003715850180014968,
+      "rm_s": 0.021074353018775582,
+      "steps": {},
+      "clove": {
+        "total_ms": 1243.881506,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 14.365195
+          },
+          {
+            "step": "mount",
+            "ms": 0.493294
+          },
+          {
+            "step": "checkout",
+            "ms": 10.976845
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1195.064311
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-6-clove/jellyfin"
+    },
+    {
+      "rep": 6,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T01:05:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.852157440036535,
+      "create_s": 43.852156605920754,
+      "setup_s": null,
+      "disk_bytes": 80089088,
+      "du_bytes": 6007779328,
+      "status_s": 0.08174268901348114,
+      "check_ok": true,
+      "check_s": 0.00036754400935024023,
+      "rm_s": 0.08199310698546469,
+      "steps": {
+        "dotnet-restore": 1.122999906539917,
+        "dotnet-build": 42.496999979019165
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-6-worktrunk"
+    },
+    {
+      "rep": 6,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T01:06:23+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.91306494502351,
+      "create_s": 43.91306402802002,
+      "setup_s": null,
+      "disk_bytes": 77795328,
+      "du_bytes": 6007685120,
+      "status_s": 0.08697192301042378,
+      "check_ok": true,
+      "check_s": 0.0004244189476594329,
+      "rm_s": 0.5842523409519345,
+      "steps": {
+        "dotnet-restore": 1.1480000019073486,
+        "dotnet-build": 41.93499994277954
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-6-gtr"
+    },
+    {
+      "rep": 6,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T01:07:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.030397084890865,
+      "create_s": 44.030395626905374,
+      "setup_s": null,
+      "disk_bytes": 25509888,
+      "du_bytes": 6006775808,
+      "status_s": 0.08759505103807896,
+      "check_ok": true,
+      "check_s": 0.002587971044704318,
+      "rm_s": 0.07213389198295772,
+      "steps": {
+        "dotnet-restore": 1.0839998722076416,
+        "dotnet-build": 42.83200001716614
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-6-wtp"
+    },
+    {
+      "rep": 6,
+      "tool": "rift",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T01:07:56+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.9482899219729,
+      "create_s": 0.028570596943609416,
+      "setup_s": 44.91971532406751,
+      "disk_bytes": 54542336,
+      "du_bytes": 6011817984,
+      "status_s": 0.08471412002108991,
+      "check_ok": true,
+      "check_s": 0.0003692939644679427,
+      "rm_s": 0.08631308702751994,
+      "steps": {
+        "dotnet-restore": 1.126000165939331,
+        "dotnet-build": 43.769999980926514
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-6-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-30T01:08:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.49462979892269,
+      "create_s": 43.49462879891507,
+      "setup_s": null,
+      "disk_bytes": 64843776,
+      "du_bytes": 6008340480,
+      "status_s": 0.00472998502664268,
+      "check_ok": true,
+      "check_s": 0.00035287393257021904,
+      "rm_s": 0.020937019027769566,
+      "steps": {},
+      "clove": {
+        "total_ms": 1348.408683,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 9.765714
+          },
+          {
+            "step": "mount",
+            "ms": 0.310835
+          },
+          {
+            "step": "checkout",
+            "ms": 7.191869
+          },
+          {
+            "step": "setup dotnet-restore",
+            "ms": 1312.32109
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/jellyfin.clove/bench-7-clove/jellyfin"
+    },
+    {
+      "rep": 7,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-30T01:09:30+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.53933546692133,
+      "create_s": 43.53933467599563,
+      "setup_s": null,
+      "disk_bytes": 79806464,
+      "du_bytes": 6007779328,
+      "status_s": 0.08026416995562613,
+      "check_ok": true,
+      "check_s": 0.0003215409815311432,
+      "rm_s": 0.08401315798982978,
+      "steps": {
+        "dotnet-restore": 1.1480000019073486,
+        "dotnet-build": 42.15899991989136
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wt-bench-7-worktrunk"
+    },
+    {
+      "rep": 7,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-30T01:10:16+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.334393030032516,
+      "create_s": 44.334391780081205,
+      "setup_s": null,
+      "disk_bytes": 77660160,
+      "du_bytes": 6007685120,
+      "status_s": 0.08003930607810616,
+      "check_ok": true,
+      "check_s": 0.0003609179984778166,
+      "rm_s": 0.5769372220383957,
+      "steps": {
+        "dotnet-restore": 1.13100004196167,
+        "dotnet-build": 42.38000011444092
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/gtr/bench-7-gtr"
+    },
+    {
+      "rep": 7,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-30T01:11:04+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 45.151362683973275,
+      "create_s": 45.151361642056145,
+      "setup_s": null,
+      "disk_bytes": 25505792,
+      "du_bytes": 6006775808,
+      "status_s": 0.09799476200714707,
+      "check_ok": true,
+      "check_s": 0.0003583329962566495,
+      "rm_s": 0.1071894250344485,
+      "steps": {
+        "dotnet-restore": 1.127000093460083,
+        "dotnet-build": 43.907999992370605
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/wtp/bench-7-wtp"
+    },
+    {
+      "rep": 7,
+      "tool": "rift",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-30T01:11:51+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 43.13255372305866,
+      "create_s": 0.026511867064982653,
+      "setup_s": 43.106039731996134,
+      "disk_bytes": 54513664,
+      "du_bytes": 6011822080,
+      "status_s": 0.099957678001374,
+      "check_ok": true,
+      "check_s": 0.00038487405981868505,
+      "rm_s": 0.08487414091359824,
+      "steps": {
+        "dotnet-restore": 1.1119999885559082,
+        "dotnet-build": 41.978999853134155
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/rift/bench-7-rift"
+    },
+    {
+      "rep": 7,
+      "tool": "git-worktree",
+      "order": 5,
+      "warmup": false,
+      "started_at": "2026-11-30T01:12:37+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 44.93706617504358,
+      "create_s": 0.11020921601448208,
+      "setup_s": 44.82685466692783,
+      "disk_bytes": 76640256,
+      "du_bytes": 6006980608,
+      "status_s": 0.09225626406259835,
+      "check_ok": true,
+      "check_s": 0.0003999170148745179,
+      "rm_s": 0.06895568803884089,
+      "steps": {
+        "dotnet-restore": 1.1099998950958252,
+        "dotnet-build": 43.70700001716614
+      },
+      "path": "/var/tmp/clove-bench/jellyfin/wt/base-bench-7-git-worktree"
+    }
+  ],
+  "setup": {
+    "detected": [],
+    "dropped": {},
+    "added": [
+      "dotnet-restore",
+      "dotnet-build"
+    ],
+    "steps": [
+      {
+        "name": "dotnet-restore",
+        "warm": "dotnet restore Jellyfin.slnx",
+        "setup": "dotnet restore Jellyfin.slnx",
+        "watch": [],
+        "tool": "dotnet"
+      },
+      {
+        "name": "dotnet-build",
+        "warm": "dotnet build Jellyfin.slnx --no-restore",
+        "watch": [],
+        "tool": "dotnet"
+      }
+    ],
+    "env": {
+      "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+      "DOTNET_NOLOGO": "1",
+      "DOTNET_CLI_USE_MSBUILD_SERVER": "0",
+      "MSBUILDDISABLENODEREUSE": "1",
+      "UseSharedCompilation": "false"
+    },
+    "after_new": [
+      "dotnet build Jellyfin.slnx --no-restore"
+    ],
+    "local_files": [],
+    "dep_dirs": [
+      "Emby.Naming/bin",
+      "Emby.Naming/obj",
+      "Emby.Photos/bin",
+      "Emby.Photos/obj",
+      "Emby.Server.Implementations/bin",
+      "Emby.Server.Implementations/obj",
+      "Jellyfin.Api/bin",
+      "Jellyfin.Api/obj",
+      "Jellyfin.Data/bin",
+      "Jellyfin.Data/obj",
+      "Jellyfin.Server.Implementations/bin",
+      "Jellyfin.Server.Implementations/obj",
+      "Jellyfin.Server/bin",
+      "Jellyfin.Server/obj",
+      "MediaBrowser.Common/bin",
+      "MediaBrowser.Common/obj",
+      "MediaBrowser.Controller/bin",
+      "MediaBrowser.Controller/obj",
+      "MediaBrowser.LocalMetadata/bin",
+      "MediaBrowser.LocalMetadata/obj",
+      "MediaBrowser.MediaEncoding/bin",
+      "MediaBrowser.MediaEncoding/obj",
+      "MediaBrowser.Model/bin",
+      "MediaBrowser.Model/obj",
+      "MediaBrowser.Providers/bin",
+      "MediaBrowser.Providers/obj",
+      "MediaBrowser.XbmcMetadata/bin",
+      "MediaBrowser.XbmcMetadata/obj",
+      "src/Jellyfin.CodeAnalysis/bin",
+      "src/Jellyfin.CodeAnalysis/obj",
+      "src/Jellyfin.Database/Jellyfin.Database.Implementations/bin",
+      "src/Jellyfin.Database/Jellyfin.Database.Implementations/obj",
+      "src/Jellyfin.Database/Jellyfin.Database.Providers.Sqlite/bin",
+      "src/Jellyfin.Database/Jellyfin.Database.Providers.Sqlite/obj",
+      "src/Jellyfin.Drawing.Skia/bin",
+      "src/Jellyfin.Drawing.Skia/obj",
+      "src/Jellyfin.Drawing/bin",
+      "src/Jellyfin.Drawing/obj",
+      "src/Jellyfin.Extensions/bin",
+      "src/Jellyfin.Extensions/obj",
+      "src/Jellyfin.LiveTv/bin",
+      "src/Jellyfin.LiveTv/obj",
+      "src/Jellyfin.MediaEncoding.Hls/bin",
+      "src/Jellyfin.MediaEncoding.Hls/obj",
+      "src/Jellyfin.MediaEncoding.Keyframes/bin",
+      "src/Jellyfin.MediaEncoding.Keyframes/obj",
+      "src/Jellyfin.Networking/bin",
+      "src/Jellyfin.Networking/obj",
+      "tests/Jellyfin.Api.Tests/bin",
+      "tests/Jellyfin.Api.Tests/obj",
+      "tests/Jellyfin.Common.Tests/bin",
+      "tests/Jellyfin.Common.Tests/obj",
+      "tests/Jellyfin.Controller.Tests/bin",
+      "tests/Jellyfin.Controller.Tests/obj",
+      "tests/Jellyfin.Drawing.Skia.Tests/bin",
+      "tests/Jellyfin.Drawing.Skia.Tests/obj",
+      "tests/Jellyfin.Extensions.Tests/bin",
+      "tests/Jellyfin.Extensions.Tests/obj",
+      "tests/Jellyfin.LiveTv.Tests/bin",
+      "tests/Jellyfin.LiveTv.Tests/obj",
+      "tests/Jellyfin.MediaEncoding.Hls.Tests/bin",
+      "tests/Jellyfin.MediaEncoding.Hls.Tests/obj",
+      "tests/Jellyfin.MediaEncoding.Keyframes.Tests/bin",
+      "tests/Jellyfin.MediaEncoding.Keyframes.Tests/obj",
+      "tests/Jellyfin.MediaEncoding.Tests/bin",
+      "tests/Jellyfin.MediaEncoding.Tests/obj",
+      "tests/Jellyfin.Model.Tests/bin",
+      "tests/Jellyfin.Model.Tests/obj",
+      "tests/Jellyfin.Naming.Tests/bin",
+      "tests/Jellyfin.Naming.Tests/obj",
+      "tests/Jellyfin.Networking.Tests/bin",
+      "tests/Jellyfin.Networking.Tests/obj",
+      "tests/Jellyfin.Providers.Tests/bin",
+      "tests/Jellyfin.Providers.Tests/obj",
+      "tests/Jellyfin.Server.Implementations.Tests/bin",
+      "tests/Jellyfin.Server.Implementations.Tests/obj",
+      "tests/Jellyfin.Server.Integration.Tests/bin",
+      "tests/Jellyfin.Server.Integration.Tests/obj",
+      "tests/Jellyfin.Server.Tests/bin",
+      "tests/Jellyfin.Server.Tests/obj",
+      "tests/Jellyfin.XbmcMetadata.Tests/bin",
+      "tests/Jellyfin.XbmcMetadata.Tests/obj"
+    ],
+    "check": "test -f Jellyfin.Server/bin/Debug/net10.0/jellyfin.dll",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && dotnet restore Jellyfin.slnx ) || { echo \"fail dotnet-restore\" >>\"$log\"; exit 1; }\necho \"step dotnet-restore $t0 $(now)\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && dotnet build Jellyfin.slnx --no-restore ) || { echo \"fail dotnet-build\" >>\"$log\"; exit 1; }\necho \"step dotnet-build $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 2701,
+  "fs": "btrfs",
+  "main_dirty_after_setup": [],
+  "clove_commit": "1f0313b",
+  "summary": {
+    "git-worktree": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.351693144999444,
+        "p25": 44.105580216040835,
+        "p75": 44.92652292351704,
+        "min": 43.59420580195729,
+        "max": 45.03468176792376,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 76615680,
+        "p25": 76599296.0,
+        "p75": 76648448.0,
+        "min": 9424896,
+        "max": 76660736,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6006980608,
+        "p25": 6006980608.0,
+        "p75": 6006980608.0,
+        "min": 6006980608,
+        "max": 6006980608,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.08626829902641475,
+        "p25": 0.0830081690219231,
+        "p75": 0.091438586008735,
+        "min": 0.0817892310442403,
+        "max": 0.09225626406259835,
+        "n": 7
+      }
+    },
+    "clove": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.27134191605728,
+        "p25": 43.715843293990474,
+        "p75": 45.55832143203588,
+        "min": 43.49462979892269,
+        "max": 46.93709099292755,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 64139264,
+        "p25": 61986816.0,
+        "p75": 64677888.0,
+        "min": 60764160,
+        "max": 65191936,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6008340480,
+        "p25": 6008340480.0,
+        "p75": 6008340480.0,
+        "min": 6008340480,
+        "max": 6008340480,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.00484823202714324,
+        "p25": 0.004772108513861895,
+        "p75": 0.005091589002404362,
+        "min": 0.004543771967291832,
+        "max": 0.006374734919518232,
+        "n": 7
+      }
+    },
+    "clove-spare": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    },
+    "worktrunk": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 43.852157440036535,
+        "p25": 43.53460746497149,
+        "p75": 45.56567365600495,
+        "min": 42.90416378295049,
+        "max": 45.92422754596919,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 79962112,
+        "p25": 79812608.0,
+        "p75": 80084992.0,
+        "min": 77570048,
+        "max": 80121856,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6007779328,
+        "p25": 6007779328.0,
+        "p75": 6007779328.0,
+        "min": 6007779328,
+        "max": 6007779328,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.089020287967287,
+        "p25": 0.08231490000616759,
+        "p75": 0.09292384696891531,
+        "min": 0.08026416995562613,
+        "max": 0.09534531796816736,
+        "n": 7
+      }
+    },
+    "gtr": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.948591773048975,
+        "p25": 44.35319390898803,
+        "p75": 45.94248107151361,
+        "min": 43.91306494502351,
+        "max": 47.926009745919146,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 77660160,
+        "p25": 77619200.0,
+        "p75": 77768704.0,
+        "min": 77565952,
+        "max": 80367616,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6007685120,
+        "p25": 6007685120.0,
+        "p75": 6007685120.0,
+        "min": 6007685120,
+        "max": 6007685120,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.08697192301042378,
+        "p25": 0.08336949592921883,
+        "p75": 0.09338600002229214,
+        "min": 0.08003930607810616,
+        "max": 0.09642184304539114,
+        "n": 7
+      }
+    },
+    "wtp": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.812341653043404,
+        "p25": 44.402459403907415,
+        "p75": 45.67236852046335,
+        "min": 43.265132118947804,
+        "max": 47.407764864037745,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 25559040,
+        "p25": 25507840.0,
+        "p75": 76513280.0,
+        "min": 25305088,
+        "max": 143577088,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6006775808,
+        "p25": 6006775808.0,
+        "p75": 6006775808.0,
+        "min": 6006775808,
+        "max": 6006775808,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.0916738900123164,
+        "p25": 0.08524997701169923,
+        "p75": 0.09615118353394791,
+        "min": 0.08210579003207386,
+        "max": 0.13331156293861568,
+        "n": 7
+      }
+    },
+    "rift": {
+      "runs": 7,
+      "failed": 0,
+      "ready_s": {
+        "median": 44.9482899219729,
+        "p25": 43.535526298044715,
+        "p75": 45.82476118899649,
+        "min": 42.21650398802012,
+        "max": 48.05710612691473,
+        "n": 7
+      },
+      "disk_bytes": {
+        "median": 54513664,
+        "p25": 3534848.0,
+        "p75": 54544384.0,
+        "min": 3493888,
+        "max": 54546432,
+        "n": 7
+      },
+      "du_bytes": {
+        "median": 6011817984,
+        "p25": 6011817984.0,
+        "p75": 6011817984.0,
+        "min": 6011817984,
+        "max": 6011822080,
+        "n": 7
+      },
+      "status_s": {
+        "median": 0.09225128195248544,
+        "p25": 0.08919796149712056,
+        "p75": 0.09326282102847472,
+        "min": 0.08471412002108991,
+        "max": 0.099957678001374,
+        "n": 7
+      }
+    }
+  },
+  "finished_at": "2026-11-30T01:13:24+00:00"
+}

@@ -5,15 +5,27 @@ import { Toaster } from "@/components/ui/sonner";
 import { useHotkey } from "@/hooks/use-hotkey";
 import { cycleAppearance } from "@/hooks/use-theme";
 import { listen } from "@/lib/bridge";
+import { useMachine } from "@/lib/machine";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { keys, useAutoPruneToasts, useCheckUpgradeNow, useRepoChanges, useRepoList, useUpgrade } from "@/lib/queries";
+import {
+  keys,
+  useAgentsUpdateToasts,
+  useAutoPruneToasts,
+  useCheckUpgradeNow,
+  useRepoChanges,
+  useRepoList,
+  useUpgrade,
+} from "@/lib/queries";
 import { getUi, setUi } from "@/lib/ui";
 import { AddRepoDialog } from "./add-repo-dialog";
+import { CloseCloneDialog } from "./close-clone-dialog";
 import { CommandPalette } from "./command-palette";
+import { GroupEditDialog, GroupPickDialog } from "./groups";
 import { NewCloneDialog } from "./new-clone-dialog";
 import { OpsPanel } from "./ops-panel";
 import { ProcessesDialog } from "./processes";
 import { RemoveCloneDialog } from "./remove-clone-dialog";
+import { RemoveRepoDialog } from "./remove-repo-dialog";
 import { RenameCloneDialog } from "./rename-clone-dialog";
 import { RewindDialog } from "./rewind-dialog";
 import { RAIL, SIDEBAR, Sidebar } from "./sidebar";
@@ -23,8 +35,10 @@ import { AdoptDialog, RemoveWorktreeDialog } from "./worktree-dialogs";
 
 export function AppShell() {
   const navigate = useNavigate();
+  const machine = useMachine();
   useRepoChanges();
   useAutoPruneToasts();
+  useAgentsUpdateToasts();
   useUpgradeWatch();
   const { data: repos } = useRepoList();
   const params = useParams({ strict: false }) as { repoId?: string };
@@ -85,7 +99,7 @@ export function AppShell() {
           <Sidebar compact={collapsed} />
         </div>
         <main className="relative mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[10px] bg-background shadow-[var(--pane-shadow)]">
-          <div className="route-view flex min-h-0 flex-1 flex-col">
+          <div key={machine ?? ""} className="route-view flex min-h-0 flex-1 flex-col">
             <Outlet />
           </div>
           <OpsPanel />
@@ -97,9 +111,13 @@ export function AppShell() {
       <RemoveCloneDialog />
       <RewindDialog />
       <RenameCloneDialog />
+      <GroupPickDialog />
+      <GroupEditDialog />
+      <CloseCloneDialog />
       <ProcessesDialog />
       <RemoveWorktreeDialog />
       <AdoptDialog />
+      <RemoveRepoDialog />
       <UpgradeDialog />
       <Toaster position="bottom-right" offset={{ right: 16, bottom: 16 }} />
     </div>

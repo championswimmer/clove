@@ -52,6 +52,13 @@ impl Layout {
     pub fn checkpoint_dir(&self, name: &str, id: &str) -> PathBuf {
         self.checkpoints_dir(name).join(id)
     }
+    /// Removed clones kept for `clove restore`, one folder per entry.
+    pub fn trash_dir(&self) -> PathBuf {
+        self.state.join("trash")
+    }
+    pub fn trash_entry(&self, id: &str) -> PathBuf {
+        self.trash_dir().join(id)
+    }
     /// Where clones appear: `clone_root`, unless the repo's Linux volume was
     /// mounted elsewhere (udisks picks /run/media/...), recorded in `state/mount`.
     /// Read each time: mounting the volume can record it.

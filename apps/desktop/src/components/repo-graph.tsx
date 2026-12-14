@@ -1,8 +1,9 @@
-import { ChevronsDownUp, ChevronsUpDown, Minus, Plus, Scan } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, FolderInput, Minus, Plus, Scan } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { ColorItems, GroupMenuItems } from "@/components/groups";
 import { BulbArt } from "@/components/map/bulb";
 import { type DrawerItem, MapDrawer } from "@/components/map/drawer";
+import { EmptyMapBuild } from "@/components/map/empty-build";
 import { ageOf, type LabelSpot } from "@/components/map/geometry";
 import { ringsLayout } from "@/components/map/layout";
 import { forest, forksOf, isFolded, lineageOf } from "@/components/map/lineage";
@@ -18,14 +19,18 @@ import { type Pull, usePull } from "@/components/map/pull";
 import { CloneRadialMenu, ImageRadialMenu } from "@/components/map/radial-menu";
 import { Scene } from "@/components/map/scene";
 import { bulbSeed, type MapScene, type SceneNode, SceneView } from "@/components/map/svg-map";
+import { PointerMenu } from "@/components/pointer-menu";
 import { busy } from "@/components/processes";
+import { Shortcut } from "@/components/shortcut";
 import { Button } from "@/components/ui/button";
 import { type Box, useMapCamera } from "@/hooks/use-map-camera";
 import { startOp, useOps } from "@/lib/ops";
 import { usePrefs } from "@/lib/prefs";
-import { openIn, usePrCheck, useProcesses, usePrs } from "@/lib/queries";
+import { openIn, useGroupColors, useGroups, usePrCheck, useProcesses, usePrs, useRefreshProgress } from "@/lib/queries";
+import { backgroundBuild, isGoldenOp, refreshLabel } from "@/lib/refresh";
+import { toast } from "@/lib/toast";
 import type { CloneInfo, OtherWorktree, RepoStatus } from "@/lib/types";
-import { setBulbs, setUi, useUi } from "@/lib/ui";
+import { setBulbs, setMarked, setUi, useMarked, useUi } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 /** Room the worktree shelf takes at the bottom of the viewport. */
@@ -65,9 +70,15 @@ export function RepoGraph({
   const onMap = useMemo(() => clones.filter((c) => !ripped.has(c.name)), [clones, ripped]);
   /** The menu a press just closed, so clicking its node again toggles it shut. */
   const justClosed = useRef<{ key: string; at: number } | null>(null);
+  /** Clones picked for a bulk action, shared with the list's checkboxes. */
+  const markedList = useMarked(status.root);
+  const marked = useMemo(() => new Set(markedList), [markedList]);
+  /** A Shift-drag on empty canvas: its corners, in viewport pixels. */
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const clearSelection = useCallback(() => {
     setSelection(null);
-  }, []);
+    setMarked(status.root, []);
+  }, [status.root]);
   /** The open radial menu: what it is on. It follows that node's animated place. */
   const [radial, setRadial] = useState<{
     target: MenuTarget;
@@ -87,16 +98,22 @@ export function RepoGraph({
   const openBulbs = useMemo(() => new Set(openList ?? []), [openList]);
   const closedBulbs = useMemo(() => new Set(closedList ?? []), [closedList]);
   const { data: prs } = usePrs(status.root);
+  const groupColors = useGroupColors(status.root);
+  const [groupMenu, setGroupMenu] = useState<{
+    name: string;
+    at: { x: number; y: number };
+    what: "menu" | "color";
+  } | null>(null);
+  const groupColorNames = useGroups(status.root).data?.groups;
   usePrCheck(status.root);
   const { data: procs } = useProcesses(status.root);
   const ops = useOps();
-  const refreshing = ops.some(
-    (o) => o.status === "running" && o.req.root === status.root && (o.req.kind === "refresh" || o.req.kind === "init"),
-  );
-  const refreshOp = ops.find(
-    (o) => o.status === "running" && o.req.root === status.root && (o.req.kind === "refresh" || o.req.kind === "init"),
-  );
-  const refreshStep = refreshOp?.steps[refreshOp.steps.length - 1]?.name ?? null;
+  const refreshOp = ops.find((o) => isGoldenOp(o, status.root));
+  // Another process's build (the service) lights the bulb the same way.
+  const bg = backgroundBuild(status, ops);
+  const refreshing = !!refreshOp || !!bg;
+  const live = useRefreshProgress(status.root, refreshing).data;
+  const refreshStep = refreshLabel(live ?? bg, refreshOp?.steps[refreshOp.steps.length - 1]?.name ?? null);
   // A refresh that just failed: said under the bulb for a few seconds.
   const failedOp = ops.find(
     (o) =>
@@ -365,7 +382,7 @@ export function RepoGraph({
     };
     const forks = all.length - 1;
     toast(forks ? `Removing ${name} and ${forks} fork${forks === 1 ? "" : "s"}` : `Removing ${name}`, {
-      description: clone.branch ? `Branches go too, unless they have commits the base lacks.` : undefined,
+      id: `removing:${name}`,
       duration: 5000,
       action: {
         label: "Undo",
@@ -494,6 +511,28 @@ export function RepoGraph({
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, [viewport]);
+  // `g` moves the picked clone (or the one whose ring is open) to a group, as on the list.
+  const groupTarget = useRef<string | undefined>(undefined);
+  groupTarget.current = radial?.target.kind === "clone" ? radial.target.name : picked?.name;
+  const justMarqueed = useRef(false);
+  const markedRef = useRef(markedList);
+  markedRef.current = markedList;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "g" || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const t = event.target as Element | null;
+      if (t?.closest("input, textarea, [contenteditable], [role=dialog], [role=alertdialog]")) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const many = markedRef.current;
+      const name = groupTarget.current;
+      if (!name && !many.length) return;
+      event.preventDefault();
+      dismissRadial();
+      setUi({ groupPick: { root: status.root, clones: many.length ? [...many] : [name as string] } });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dismissRadial, status.root]);
   // Escape closes an open menu (the menu handles that); with none open, it picks nothing.
   const radialOpen = useRef(false);
   radialOpen.current = !!radial;
@@ -527,6 +566,24 @@ export function RepoGraph({
         ref={viewport}
         {...bindings}
         onClickCapture={(event) => {
+          // The click ending a marquee isn't a click.
+          if (justMarqueed.current) {
+            justMarqueed.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          // Shift or Cmd on a clone picks or unpicks it, instead of opening its ring.
+          const label = (event.target as Element).closest("[aria-label^='Clone ']")?.getAttribute("aria-label");
+          if (label && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+            const name = label.slice("Clone ".length);
+            if (clones.some((c) => c.name === name)) {
+              event.preventDefault();
+              event.stopPropagation();
+              setMarked(status.root, (now) => (now.has(name) ? [...now].filter((n) => n !== name) : [...now, name]));
+              return;
+            }
+          }
           // The click ending a pull, or a pan (the camera's), isn't a click.
           swallowClick(event);
           if (!event.isPropagationStopped()) bindings.onClickCapture(event);
@@ -534,6 +591,16 @@ export function RepoGraph({
         onClick={(event) => {
           // A click on empty canvas (not a pan or a pull: those swallow theirs) picks nothing.
           if ((event.target as Element).closest('button, [role="button"], [role="menu"], fieldset')) return;
+          // On a group's band, it opens the group's menu. The camera captured the
+          // pointer, so the click lands here, not on the band: look underneath.
+          const band = document
+            .elementsFromPoint(event.clientX, event.clientY)
+            .find((el) => el instanceof SVGElement && el.dataset.group !== undefined) as SVGElement | undefined;
+          const group = band?.dataset.group;
+          if (group) {
+            setGroupMenu({ name: group, at: { x: event.clientX, y: event.clientY }, what: "menu" });
+            return;
+          }
           clearSelection();
         }}
         onPointerDown={(event) => {
@@ -543,7 +610,42 @@ export function RepoGraph({
             justClosed.current = { key: menuKey(radial.target), at: event.timeStamp };
             dismissRadial();
           }
+          // Shift-drag on empty canvas draws a marquee; a plain drag still pans.
+          const onNode = (event.target as Element).closest('button, [role="button"], [role="menu"], fieldset');
+          if (event.shiftKey && event.button === 0 && !onNode && !hand) {
+            const r = event.currentTarget.getBoundingClientRect();
+            const x = event.clientX - r.left;
+            const y = event.clientY - r.top;
+            setMarquee({ x0: x, y0: y, x1: x, y1: y });
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.preventDefault();
+            return;
+          }
           bindings.onPointerDown(event);
+        }}
+        onPointerMove={(event) => {
+          if (!marquee) return bindings.onPointerMove(event);
+          const r = event.currentTarget.getBoundingClientRect();
+          setMarquee({ ...marquee, x1: event.clientX - r.left, y1: event.clientY - r.top });
+        }}
+        onPointerUp={(event) => {
+          if (!marquee) return bindings.onPointerUp(event);
+          const [l, rgt] = [Math.min(marquee.x0, marquee.x1), Math.max(marquee.x0, marquee.x1)];
+          const [t, b] = [Math.min(marquee.y0, marquee.y1), Math.max(marquee.y0, marquee.y1)];
+          setMarquee(null);
+          if (rgt - l < 4 && b - t < 4) return;
+          justMarqueed.current = true;
+          const inside = layout.nodes
+            .filter((n) => {
+              const x = n.x * camera.scale + camera.x;
+              const y = n.y * camera.scale + camera.y;
+              return x >= l && x <= rgt && y >= t && y <= b;
+            })
+            .map((n) => n.clone.name);
+          // Adds to what's picked, as Shift does elsewhere.
+          setMarked(status.root, (now) => [...now, ...inside]);
+          dismissRadial();
+          setSelection(null);
         }}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: This canvas implements keyboard pan, zoom, and fit.
         tabIndex={0}
@@ -563,8 +665,11 @@ export function RepoGraph({
           style={{
             width: layout.width,
             height: layout.height,
-            transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`,
-            transformOrigin: "top left",
+            // `zoom`, not `scale()`: WebKit scales a transformed layer as a
+            // bitmap, so the map went blurry when zoomed in. `zoom` scales the
+            // translate too, hence the division.
+            zoom: camera.scale,
+            transform: `translate(${camera.x / camera.scale}px, ${camera.y / camera.scale}px)`,
           }}
         >
           {empty ? (
@@ -579,15 +684,67 @@ export function RepoGraph({
               >
                 <BulbArt seed={bulbSeed(status.name)} />
               </svg>
-              Build a golden image to start branching.
-              <Button size="sm" disabled={refreshing} onClick={() => void startOp({ kind: "init", root: status.root })}>
-                Build golden image
-              </Button>
+              {refreshing ? (
+                <EmptyMapBuild status={status} build={bg ? (live ?? bg) : null} steps={(live ?? bg)?.steps ?? []} />
+              ) : (
+                <>
+                  Build a golden image to start branching.
+                  <Button size="sm" onClick={() => void startOp({ kind: "init", root: status.root })}>
+                    Build golden image
+                  </Button>
+                </>
+              )}
             </div>
           ) : (
-            <SceneView layout={layout} ctx={ctx} scene={scene} />
+            <SceneView
+              layout={layout}
+              ctx={ctx}
+              scene={scene}
+              groupColors={groupColors}
+              marked={marked}
+              onGroupMenu={(name, at, what) => setGroupMenu({ name, at, what })}
+            />
           )}
         </div>
+        {marquee && (
+          <div
+            aria-hidden
+            className="map-marquee pointer-events-none absolute z-10"
+            style={{
+              left: Math.min(marquee.x0, marquee.x1),
+              top: Math.min(marquee.y0, marquee.y1),
+              width: Math.abs(marquee.x1 - marquee.x0),
+              height: Math.abs(marquee.y1 - marquee.y0),
+            }}
+          />
+        )}
+        {markedList.length > 0 && (
+          <div
+            role="toolbar"
+            aria-label="Picked clones"
+            className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-popover py-1 pr-1 pl-3.5 text-[12.5px] shadow-md"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <span className="tabular-nums">{markedList.length} selected</span>
+            <span className="text-faint">·</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 rounded-full px-2.5 text-[12.5px]"
+              onClick={() => setUi({ groupPick: { root: status.root, clones: [...markedList] } })}
+            >
+              <FolderInput className="size-3.5" /> Move to group… <Shortcut keys="g" className="ml-0.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-full px-2.5 text-[12.5px]"
+              onClick={() => setMarked(status.root, [])}
+            >
+              Clear
+            </Button>
+          </div>
+        )}
         <WorktreeShelf worktrees={worktrees} ctx={ctx} />
         {radial && (
           <Anchored scene={scene} target={radial.target} camera={camera}>
@@ -610,6 +767,7 @@ export function RepoGraph({
               <ImageRadialMenu
                 status={status}
                 refreshing={refreshing}
+                refreshStep={refreshStep}
                 x={0}
                 y={0}
                 hole={menuHole}
@@ -688,6 +846,20 @@ export function RepoGraph({
           </Button>
         </div>
       </div>
+      {/* Outside the map's viewport: its pointer handlers would take the menu's clicks for a pan. */}
+      {groupMenu && (
+        <PointerMenu at={groupMenu.at} onClose={() => setGroupMenu(null)}>
+          {groupMenu.what === "color" ? (
+            <ColorItems
+              root={status.root}
+              name={groupMenu.name}
+              current={groupColorNames?.find((g) => g.name === groupMenu.name)?.color}
+            />
+          ) : (
+            <GroupMenuItems root={status.root} name={groupMenu.name} />
+          )}
+        </PointerMenu>
+      )}
     </section>
   );
 }

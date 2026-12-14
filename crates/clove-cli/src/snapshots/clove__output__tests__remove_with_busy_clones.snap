@@ -11,6 +11,9 @@ expression: "same(&v, old)"
       "zsh (pid 12)"
     ]
   },
+  "trashed": [
+    "a"
+  ],
   "removed_worktrees": [
     "/w/plain"
   ]

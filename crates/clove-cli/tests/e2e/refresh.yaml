@@ -1,0 +1,45 @@
+about: refresh reruns only the warm steps whose inputs changed on the base (all with --full), --if-stale skips a fresh image, --all-repos covers every repo.
+fixture: two_steps
+steps:
+  - run: clove init --yes --json
+    expect: { json: { generation: 1, steps: [deps, tools] } }
+
+  - name: a fresh image is left alone
+    run: clove refresh --if-stale --json
+    expect: { stdout: ["null"] }
+  - run: clove status --json
+    expect: { json: { golden: { generation: 1 } } }
+
+  - name: lock.txt changes on the base; only deps reruns
+    sh: echo v2 > lock.txt && git commit -qam v2 && git push -q origin main
+    in: ${seed}
+  - run: git fetch -q && clove refresh --if-stale --json
+    expect:
+      json: { generation: 2, timings: [{ step: warm deps }] }
+      not_json: { timings: [{ step: warm tools }] }
+  - name: a new clone carries the new deps output and the old tools one, without rerunning setup
+    run: clove new after --json
+    expect: { json: { golden_generation: 2, failed_steps: [] } }
+    capture: { a: path }
+  - run: grep -c . out/deps-runs out/tools-runs
+    in: ${a}
+    expect:
+      stdout: ["out/deps-runs:2", "out/tools-runs:1"]
+      contains: { out/deps: v2, out/tools: t1 }
+      absent: [out/deps-setup, out/tools-setup]
+
+  - name: --full reruns every warm step
+    run: clove -v refresh --full
+    expect: { stderr: [warm deps, warm tools, golden gen 3] }
+  - run: clove new full --json
+    capture: { f: path }
+  - run: grep -c . out/deps-runs out/tools-runs
+    in: ${f}
+    expect: { stdout: ["out/deps-runs:3", "out/tools-runs:2"] }
+  - name: clones made before keep their files
+    run: grep -c . out/deps-runs
+    in: ${a}
+    expect: { stdout: ["2"] }
+
+  - run: clove refresh --all-repos --json
+    expect: { json: [{ repo: app, golden: { generation: 4 } }] }

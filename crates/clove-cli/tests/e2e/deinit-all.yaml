@@ -1,0 +1,57 @@
+about: deinit --all removes every clone, empties the trash and deinits in one go; it refuses uncommitted changes, unpushed commits and busy clones unless --force, and leaves the checkout and branches alone.
+fixture: basic
+steps:
+  - run: clove init --yes --json
+  - run: clove status --json
+    capture: { state: state }
+
+  - run: clove new feat/clean --json
+  - run: clove new feat/gone --json
+  - run: clove rm feat-gone --json
+    expect: { json: { removed: [feat-gone] } }
+
+  - run: clove new feat/dirty --json
+    capture: { dirty: path }
+  - sh: echo d > d.txt
+    in: ${dirty}
+  - run: clove new feat/ahead --json
+    capture: { ahead: path }
+  - sh: echo a > a.txt && git add a.txt && git commit -qm ahead
+    in: ${ahead}
+  - run: clove new feat/busy --json
+    capture: { busy: path }
+  - spawn: sleep 300
+    as: sleeper
+    in: ${busy}
+
+  - name: plain deinit points at --all
+    run: clove deinit --json
+    expect: { exit: 1, json: { error: "~clove deinit --all" } }
+
+  - name: work that would be lost is listed and nothing goes
+    run: clove deinit --all --json
+    expect:
+      exit: 1
+      json: { error: "~feat-dirty: uncommitted changes" }
+      stdout: ["feat-ahead: 1 unpushed commit", "feat-busy: in use by"]
+      exist: ["${dirty}/d.txt", "${clones}/feat-clean"]
+  - run: clove ls --json
+    expect: { json: [{ name: feat-clean }, { name: feat-dirty }, { name: feat-ahead }, { name: feat-busy }] }
+
+  - name: --force removes them all, empties the trash and deinits
+    run: clove deinit --all --force --json
+    expect:
+      json: { deinit: app, removed: [feat-clean, feat-dirty, feat-ahead, feat-busy], trash_emptied: 1, freed_bytes: "*" }
+      absent: ["${state}", "${clones}"]
+      exist: [.clove.toml, .env, lock.txt]
+  - kill: sleeper
+  - name: committed work stays on its branch
+    run: git log -1 --format=%s feat/ahead
+    expect: { stdout: [ahead] }
+  - run: clove repos --json
+    expect: { json: [] }
+  - run: clove status --json
+    expect: { json: { golden: null, clones: 0 } }
+  - name: init works again from scratch
+    run: clove init --yes --json
+    expect: { json: { generation: 1 } }

@@ -13,7 +13,6 @@ import {
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  Code,
   Columns2,
   FileDiff as FileDiffIcon,
   Folder,
@@ -37,8 +36,8 @@ import { useTheme } from "@/hooks/use-theme";
 import { api } from "@/lib/api";
 import { isTauri } from "@/lib/bridge";
 import { highlightWorker, useParsedPatch } from "@/lib/diff-workers";
-import { APP_LABELS, setPrefs, usePrefs } from "@/lib/prefs";
-import { openIn, useCloneDiff, useClones, useRepo } from "@/lib/queries";
+import { setPrefs, usePrefs } from "@/lib/prefs";
+import { useCloneDiff, useClones, useRepo } from "@/lib/queries";
 import type { CloneDiff, FileAttrs, Package } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -209,17 +208,6 @@ export function DiffPage() {
             Wrap long lines <Shortcut keys="w" className="ml-1" />
           </TooltipContent>
         </Tooltip>
-        {clone && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 text-[12.5px]"
-            onClick={() => void openIn(clone.path, prefs.editor)}
-          >
-            <Code className="size-3.5" />
-            {APP_LABELS[prefs.editor]}
-          </Button>
-        )}
       </PaneHeader>
 
       {diff.error || parsed.error ? (

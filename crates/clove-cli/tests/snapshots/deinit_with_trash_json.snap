@@ -1,0 +1,8 @@
+---
+source: crates/clove-cli/tests/cli.rs
+---
+$ clove deinit --json
+exit: 1
+--- stdout
+{"error":"the trash holds 4 removed clones; `clove trash empty` deletes them for good, or `clove deinit --all` does it all"}
+--- stderr

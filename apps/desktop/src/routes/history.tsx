@@ -5,16 +5,10 @@ import { RepoMark } from "@/components/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { since } from "@/lib/format";
 import { copyText, useHistory, useStats } from "@/lib/queries";
+import { REMOVED_BY } from "@/lib/trash";
 import type { Created, Removed, RepoStats } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const BY: Record<Removed["by"], string> = {
-  hand: "Removed",
-  prune: "Pruned",
-  "auto-prune": "Auto-pruned",
-  "claude-hook": "Removed by Claude Code",
-  "opencode-hook": "Removed by OpenCode",
-};
+import { RestoreButton } from "@/routes/trash";
 
 /** `clove log --all-repos`: what clove removed, when, by what, why, and how to get the branch back. */
 export function HistoryPage() {
@@ -70,7 +64,9 @@ export function RemovalList({ entries }: { entries: Removed[] }) {
           <RepoMark name={e.repo} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate">
-              <span className={e.by === "auto-prune" ? "text-amber" : "text-muted-foreground"}>{BY[e.by]} </span>
+              <span className={e.by === "auto-prune" ? "text-amber" : "text-muted-foreground"}>
+                {REMOVED_BY[e.by]}{" "}
+              </span>
               <span className="font-medium">{e.name}</span>
               {e.kind === "worktree" && <span className="text-faint"> (git worktree)</span>}
               <span className="text-faint"> · {e.repo}</span>
@@ -79,7 +75,9 @@ export function RemovalList({ entries }: { entries: Removed[] }) {
               {[e.reason, e.branch ?? "detached"].filter(Boolean).join(" · ")}
             </span>
           </span>
-          {e.restore ? (
+          {e.in_trash && e.trash ? (
+            <RestoreButton root={e.root} id={e.trash} name={e.name} />
+          ) : e.restore ? (
             <button
               type="button"
               title="Copy the command that brings the branch back"

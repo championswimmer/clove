@@ -1,9 +1,9 @@
 use super::shell_init::{hint_shell_init, hint_shell_reload};
-use crate::args::{CdArgs, PathArgs, RunArgs};
+use crate::args::{CdArgs, EnvArgs, PathArgs, RunArgs};
 use crate::ctx::Ctx;
 use crate::output;
 use crate::shell;
-use anstream::println;
+use anstream::{print, println};
 use anyhow::{Context, Result};
 use clove_core::{Clove, Exec};
 use std::path::Path;
@@ -36,6 +36,21 @@ pub fn path(ctx: &Ctx, a: &PathArgs) -> Result<()> {
     Ok(())
 }
 
+pub fn env(ctx: &Ctx, a: &EnvArgs) -> Result<()> {
+    let c = ctx.repo()?;
+    let name = c.resolve(a.clone.as_deref().unwrap_or("."))?;
+    let path = c.mount(&name)?;
+    let env = c.clone_env(&path, &name);
+    if ctx.json {
+        return output::emit(&output::EnvOut {
+            identity: c.identity(&name)?,
+            env,
+        });
+    }
+    print!("{}", clove_core::identity::exports(&env));
+    Ok(())
+}
+
 pub fn run(ctx: &Ctx, a: &RunArgs) -> Result<()> {
     let c = ctx.repo()?;
     let name = c.resolve(&a.clone)?;
@@ -60,7 +75,7 @@ pub fn exec_in(c: &Clove, name: &str, path: &Path, command: &[String]) -> Result
     let err = std::process::Command::new(&prog)
         .args(&args)
         .current_dir(path)
-        .envs(c.step_env(path, name))
+        .envs(c.clone_env(path, name))
         .exec();
     Err(err).with_context(|| format!("exec {prog}"))
 }

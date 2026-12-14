@@ -79,6 +79,7 @@ pub fn run(start_dir: &Path) -> Result<()> {
         .ok()
     };
     app.poll.watching = watcher.is_some();
+    worker::check_agents(tx.clone());
 
     while app.exit.is_none() {
         app.now_ms = start.elapsed().as_millis() as u64;
@@ -94,10 +95,25 @@ pub fn run(start_dir: &Path) -> Result<()> {
         {
             effects.push(Effect::LoadProcs { root });
         }
+        if app.needs_refresh_poll()
+            && let Some(root) = app.root()
+        {
+            effects.push(Effect::LoadRefresh { root });
+        }
+        if app.needs_usage()
+            && let Some(root) = app.root()
+        {
+            effects.push(Effect::LoadUsage { root });
+        }
         if app.needs_sessions()
             && let Some(root) = app.root()
         {
             effects.push(Effect::LoadSessions { root });
+        }
+        if app.needs_suggestions()
+            && let Some(root) = app.root()
+        {
+            effects.push(Effect::LoadSuggestions { root });
         }
         if app.needs_upgrade_check() && std::env::var_os("CLOVE_NO_UPDATE_CHECK").is_none() {
             effects.push(Effect::CheckUpgrade { force: false });
@@ -138,6 +154,14 @@ pub fn run(start_dir: &Path) -> Result<()> {
     }
     drop(term);
 
+    if let Some(Exit::On(name)) = &app.exit {
+        let m = clove_core::machines::get(name)?;
+        let status = m.ssh(&["tui".into()], true).status();
+        if let Err(e) = status {
+            eprintln!("clove: run ssh: {e}");
+        }
+        return run(start_dir);
+    }
     if let Some(Exit::CdThen(path, args)) = &app.exit
         && let Some(f) = std::env::var_os("CLOVE_CD_FILE")
     {
@@ -231,6 +255,13 @@ fn perform(e: Effect, app: &mut App, tx: &mpsc::Sender<Msg>, term: &mut Term) {
         }
         Effect::LoadDiff { root, name } => diffview::load_diff(tx.clone(), root, name),
         Effect::LoadCheckpoints { root, name } => modals::rewind::load_checkpoints(tx.clone(), root, name),
+        Effect::LoadRefresh { root } => {
+            if !app.poll.refresh_loading {
+                app.poll.refresh_loading = true;
+                app.poll.refresh_ms = Some(app.now_ms);
+                modals::background::load(tx.clone(), root);
+            }
+        }
         Effect::LoadProcs { root } => {
             if !app.poll.procs_loading {
                 app.poll.procs_loading = true;
@@ -238,11 +269,24 @@ fn perform(e: Effect, app: &mut App, tx: &mpsc::Sender<Msg>, term: &mut Term) {
                 modals::procs::load_procs(tx.clone(), root);
             }
         }
+        Effect::LoadUsage { root } => {
+            if app.usage_asked() {
+                modals::usage::load_usage(tx.clone(), root);
+            }
+        }
+        Effect::LoadUsageInside { root, what } => modals::usage::load_inside(tx.clone(), root, what),
         Effect::LoadSessions { root } => {
             if !app.poll.sessions_loading {
                 app.poll.sessions_loading = true;
                 app.poll.sessions_ms = Some(app.now_ms);
                 modals::sessions::load_sessions(tx.clone(), root);
+            }
+        }
+        Effect::LoadSuggestions { root } => {
+            if !app.poll.suggest_loading {
+                app.poll.suggest_loading = true;
+                app.poll.suggest_ms = Some(app.now_ms);
+                modals::suggest::load_suggestions(tx.clone(), root);
             }
         }
         Effect::Resume { id } => {
@@ -266,6 +310,40 @@ fn perform(e: Effect, app: &mut App, tx: &mpsc::Sender<Msg>, term: &mut Term) {
         Effect::SaveLayout => {
             if let Err(e) = app.panes.save(&panes::Panes::path()) {
                 app.toast(model::ToastKind::Err, format!("saving panel sizes: {e}"));
+            }
+        }
+        Effect::SetGroup { root, clones, group } => {
+            let res = clove_core::Clove::open(&root).and_then(|c| c.set_group(&clones, group.as_deref()));
+            match res {
+                Ok(names) => {
+                    let who = match names.as_slice() {
+                        [one] => one.clone(),
+                        many => format!("{} clones", many.len()),
+                    };
+                    let msg = match &group {
+                        Some(g) => format!("{who} → {g}"),
+                        None => format!("{who} ungrouped"),
+                    };
+                    app.toast(model::ToastKind::Ok, msg);
+                    app.poll.loaded_ms = None;
+                }
+                Err(e) => app.toast(model::ToastKind::Err, format!("{e:#}")),
+            }
+        }
+        Effect::CancelRefresh { root } => {
+            match clove_core::Clove::open(&root).and_then(|c| c.cancel_refresh()) {
+                Ok(Some(p)) => app.toast(
+                    model::ToastKind::Info,
+                    format!("cancelling: {}; the current image stays", p.describe()),
+                ),
+                Ok(None) => app.toast(model::ToastKind::Info, "no refresh running"),
+                Err(e) => app.toast(model::ToastKind::Err, format!("{e:#}")),
+            }
+            app.poll.loaded_ms = None;
+        }
+        Effect::SaveRepoOrder(roots) => {
+            if let Err(e) = clove_core::repo_order::set(&roots) {
+                app.toast(model::ToastKind::Err, format!("saving the repo order: {e:#}"));
             }
         }
         Effect::EditConfig(path) => {

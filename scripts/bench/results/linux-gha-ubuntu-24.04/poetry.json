@@ -1,0 +1,1129 @@
+{
+  "schema": "clove-bench/1",
+  "repo": "poetry",
+  "url": "https://github.com/python-poetry/poetry",
+  "commit": "3cc663a738522c90dc2b50fcadc74e39ada4b73a",
+  "why": "Poetry's own repo: one `poetry install`, the small Python case.",
+  "toolchains": [
+    "poetry"
+  ],
+  "machine": {
+    "id": "linux-gha-ubuntu-24.04",
+    "target": "ci",
+    "os": "linux",
+    "arch": "x86_64",
+    "cpus": 4,
+    "host": null,
+    "runner": "ubuntu-24.04",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "mem_gb": 15,
+    "os_version": "Ubuntu 24.04.5 LTS, kernel 7.0.0-1018-aws"
+  },
+  "started_at": "2026-11-29T23:30:21+00:00",
+  "complete": true,
+  "plan": {
+    "runs": 5,
+    "warmup": 1,
+    "order": "round-robin, rotated by one each repetition"
+  },
+  "tools": {
+    "git-worktree": {
+      "url": "https://git-scm.com/docs/git-worktree",
+      "version": "git version 2.56.1",
+      "config": "git worktree add -b <branch> <path> origin/main; copy the main checkout's ignored env files; run setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "clove": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare off; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": true,
+      "reason": null
+    },
+    "clove-spare": {
+      "url": "https://github.com/pierre-borckmans/clove",
+      "version": "clove 0.1.22",
+      "config": "clove new <branch> --no-fetch, spare on; config: fetch=false, no service, no auto refresh; steps as in the result's `steps`",
+      "supported": false,
+      "reason": "the spare is macOS only: on Linux a clone is a btrfs snapshot, with no mount to prepare"
+    },
+    "worktrunk": {
+      "url": "https://github.com/max-sixty/worktrunk",
+      "version": "wt v0.83.0",
+      "config": "user config (WORKTRUNK_CONFIG_PATH):\nworktree-path = \"/home/runner/work/_temp/bench/poetry/wt/wt-{{ branch | sanitize }}\"\n\n[[pre-start]]\ncopy = \"wt step copy-ignored\"\n\n[[pre-start]]\nsetup = \"sh /home/runner/work/_temp/bench/poetry/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "gtr": {
+      "url": "https://github.com/coderabbitai/git-worktree-runner",
+      "version": "git gtr version 3.1.0",
+      "config": "git config --local:\ngtr.worktrees.dir = /home/runner/work/_temp/bench/poetry/wt/gtr\ngtr.copy.includeDirs = .venv\ngtr.hook.postCreate = sh /home/runner/work/_temp/bench/poetry/setup.sh",
+      "supported": true,
+      "reason": null
+    },
+    "wtp": {
+      "url": "https://github.com/satococoa/wtp",
+      "version": "wtp version 2.11.1",
+      "config": ".wtp.yml in the main checkout (excluded from git):\nversion: \"1.0\"\ndefaults:\n  base_dir: \"/home/runner/work/_temp/bench/poetry/wt/wtp\"\nhooks:\n  post_create:\n    - type: command\n      command: \"sh /home/runner/work/_temp/bench/poetry/setup.sh\"\n",
+      "supported": true,
+      "reason": null
+    },
+    "rift": {
+      "url": "https://github.com/anomalyco/rift",
+      "version": "rift 0.0.13",
+      "config": "rift init (once), then rift create <main checkout> --copy-all --into <dir>: a copy-on-write copy of the warm main checkout, ignored files included; then git switch -c <branch> and setup.sh",
+      "supported": false,
+      "reason": "rift needs reflinks (btrfs or XFS) and has no plain-copy fallback; the work dir is on ext4"
+    }
+  },
+  "one_time": {
+    "fetch_s": 0.3630212059999849,
+    "main_setup_s": 3.835753473000011,
+    "main_setup_steps": {
+      "poetry": 3.81499981880188
+    },
+    "clove_init_s": 2.3731933860000254,
+    "clove_init_disk_bytes": 159633408,
+    "clove_init_timings": [
+      {
+        "step": "create image",
+        "ms": 63.823648999999996
+      },
+      {
+        "step": "mount",
+        "ms": 0.118846
+      },
+      {
+        "step": "checkout",
+        "ms": 62.129805000000005
+      },
+      {
+        "step": "warm poetry",
+        "ms": 1836.274791
+      },
+      {
+        "step": "index",
+        "ms": 25.548969
+      },
+      {
+        "step": "unmount",
+        "ms": 153.798263
+      }
+    ]
+  },
+  "runs": [
+    {
+      "rep": 0,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": true,
+      "started_at": "2026-11-29T23:30:28+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8841387880000298,
+      "create_s": 0.060745873000030315,
+      "setup_s": 1.8233858560000158,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028486116000010497,
+      "check_ok": true,
+      "check_s": 0.380198068000027,
+      "rm_s": 0.06889728400000195,
+      "steps": {
+        "poetry": 1.806999921798706
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-0-git-worktree"
+    },
+    {
+      "rep": 0,
+      "tool": "clove",
+      "order": 1,
+      "warmup": true,
+      "started_at": "2026-11-29T23:30:33+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.02702839699998094,
+      "create_s": 0.027026145999968776,
+      "setup_s": null,
+      "disk_bytes": 3424256,
+      "du_bytes": 151449600,
+      "status_s": 0.006604992999996284,
+      "check_ok": true,
+      "check_s": 0.38022042900001907,
+      "rm_s": 0.018687020000015764,
+      "steps": {},
+      "clove": {
+        "total_ms": 21.624717,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.2053
+          },
+          {
+            "step": "mount",
+            "ms": 0.094077
+          },
+          {
+            "step": "checkout",
+            "ms": 8.112478
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.121823
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-0-clove/poetry"
+    },
+    {
+      "rep": 0,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": true,
+      "started_at": "2026-11-29T23:30:35+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8353021119999653,
+      "create_s": 0.83529973200001,
+      "setup_s": null,
+      "disk_bytes": 155410432,
+      "du_bytes": 155254784,
+      "status_s": 0.028147500999978092,
+      "check_ok": true,
+      "check_s": 0.37791356100001394,
+      "rm_s": 0.09495094499999368,
+      "steps": {
+        "poetry": 0.5980000495910645
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-0-worktrunk"
+    },
+    {
+      "rep": 0,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": true,
+      "started_at": "2026-11-29T23:30:39+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1104690679999862,
+      "create_s": 1.110467022000023,
+      "setup_s": null,
+      "disk_bytes": 155422720,
+      "du_bytes": 155230208,
+      "status_s": 0.028175783999984105,
+      "check_ok": true,
+      "check_s": 0.3765900180000017,
+      "rm_s": 0.3797927319999985,
+      "steps": {
+        "poetry": 0.5979998111724854
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-0-gtr"
+    },
+    {
+      "rep": 0,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": true,
+      "started_at": "2026-11-29T23:30:43+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8527844289999962,
+      "create_s": 1.852782186000013,
+      "setup_s": null,
+      "disk_bytes": 155426816,
+      "du_bytes": 155230208,
+      "status_s": 0.028480424999997922,
+      "check_ok": true,
+      "check_s": 0.3798451460000365,
+      "rm_s": 0.07076152100000854,
+      "steps": {
+        "poetry": 1.7719998359680176
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-0-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "clove",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:30:47+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.0280252490000521,
+      "create_s": 0.028023503000042638,
+      "setup_s": null,
+      "disk_bytes": 3444736,
+      "du_bytes": 151449600,
+      "status_s": 0.006928630999993857,
+      "check_ok": true,
+      "check_s": 0.3777484650000247,
+      "rm_s": 0.018484798999963914,
+      "steps": {},
+      "clove": {
+        "total_ms": 22.622919,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.4635130000000003
+          },
+          {
+            "step": "mount",
+            "ms": 0.120134
+          },
+          {
+            "step": "checkout",
+            "ms": 8.317315
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.3640179999999997
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-1-clove/poetry"
+    },
+    {
+      "rep": 1,
+      "tool": "worktrunk",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:30:50+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.825981382000009,
+      "create_s": 0.8259794470000088,
+      "setup_s": null,
+      "disk_bytes": 155439104,
+      "du_bytes": 155254784,
+      "status_s": 0.028442999999981566,
+      "check_ok": true,
+      "check_s": 0.37456354099998634,
+      "rm_s": 0.0929727019999973,
+      "steps": {
+        "poetry": 0.5989999771118164
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-1-worktrunk"
+    },
+    {
+      "rep": 1,
+      "tool": "gtr",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:30:53+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1066424159999997,
+      "create_s": 1.1066405839999902,
+      "setup_s": null,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.02831102599998303,
+      "check_ok": true,
+      "check_s": 0.3732472259999895,
+      "rm_s": 0.38396575299998403,
+      "steps": {
+        "poetry": 0.5950000286102295
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-1-gtr"
+    },
+    {
+      "rep": 1,
+      "tool": "wtp",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:30:57+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.9002742450000483,
+      "create_s": 1.900272659000052,
+      "setup_s": null,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.02899185100000068,
+      "check_ok": true,
+      "check_s": 0.37605326900001046,
+      "rm_s": 0.07167191799999273,
+      "steps": {
+        "poetry": 1.819000005722046
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-1-wtp"
+    },
+    {
+      "rep": 1,
+      "tool": "git-worktree",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:02+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8754802760000189,
+      "create_s": 0.06136267400000861,
+      "setup_s": 1.8141123849999872,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028505924999990384,
+      "check_ok": true,
+      "check_s": 0.38338901399998804,
+      "rm_s": 0.07004141900000604,
+      "steps": {
+        "poetry": 1.7979998588562012
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-1-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "worktrunk",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:06+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8367923879999921,
+      "create_s": 0.8367908060000104,
+      "setup_s": null,
+      "disk_bytes": 155439104,
+      "du_bytes": 155254784,
+      "status_s": 0.029123233000007076,
+      "check_ok": true,
+      "check_s": 0.3815627520000362,
+      "rm_s": 0.09225797799996371,
+      "steps": {
+        "poetry": 0.6040000915527344
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-2-worktrunk"
+    },
+    {
+      "rep": 2,
+      "tool": "gtr",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:09+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1194525509999949,
+      "create_s": 1.1194510820000119,
+      "setup_s": null,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.02850149099998589,
+      "check_ok": true,
+      "check_s": 0.38009121300001425,
+      "rm_s": 0.3874959190000027,
+      "steps": {
+        "poetry": 0.6040000915527344
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-2-gtr"
+    },
+    {
+      "rep": 2,
+      "tool": "wtp",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:14+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.894639174999952,
+      "create_s": 1.8946370019999677,
+      "setup_s": null,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028646939999987353,
+      "check_ok": true,
+      "check_s": 0.3808687829999826,
+      "rm_s": 0.07389319299994668,
+      "steps": {
+        "poetry": 1.812999963760376
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-2-wtp"
+    },
+    {
+      "rep": 2,
+      "tool": "git-worktree",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:18+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8598831209999958,
+      "create_s": 0.06203202200003943,
+      "setup_s": 1.7978477550000207,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.028096726000001127,
+      "check_ok": true,
+      "check_s": 0.3737849830000073,
+      "rm_s": 0.06867105100002391,
+      "steps": {
+        "poetry": 1.7819998264312744
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-2-git-worktree"
+    },
+    {
+      "rep": 2,
+      "tool": "clove",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:22+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.02796302699999842,
+      "create_s": 0.02796083999999155,
+      "setup_s": null,
+      "disk_bytes": 3350528,
+      "du_bytes": 151449600,
+      "status_s": 0.0064906680000262895,
+      "check_ok": true,
+      "check_s": 0.38000522799995906,
+      "rm_s": 0.01924932499997567,
+      "steps": {},
+      "clove": {
+        "total_ms": 22.861603,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.26271
+          },
+          {
+            "step": "mount",
+            "ms": 0.08926400000000001
+          },
+          {
+            "step": "checkout",
+            "ms": 9.253202
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.081632
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-2-clove/poetry"
+    },
+    {
+      "rep": 3,
+      "tool": "gtr",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:25+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1104411869999922,
+      "create_s": 1.1104390440000316,
+      "setup_s": null,
+      "disk_bytes": 156692480,
+      "du_bytes": 155230208,
+      "status_s": 0.028292146000012508,
+      "check_ok": true,
+      "check_s": 0.3715025179999998,
+      "rm_s": 0.3811049100000332,
+      "steps": {
+        "poetry": 0.5969998836517334
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-3-gtr"
+    },
+    {
+      "rep": 3,
+      "tool": "wtp",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:29+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8947716170000035,
+      "create_s": 1.8947697290000178,
+      "setup_s": null,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.02862106899999617,
+      "check_ok": true,
+      "check_s": 0.3826360950000094,
+      "rm_s": 0.07236068100002058,
+      "steps": {
+        "poetry": 1.814000129699707
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-3-wtp"
+    },
+    {
+      "rep": 3,
+      "tool": "git-worktree",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:34+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8828748000000246,
+      "create_s": 0.061999248000006446,
+      "setup_s": 1.820871013000044,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.028652021000027617,
+      "check_ok": true,
+      "check_s": 0.38238939299998265,
+      "rm_s": 0.06958493199999793,
+      "steps": {
+        "poetry": 1.803999900817871
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-3-git-worktree"
+    },
+    {
+      "rep": 3,
+      "tool": "clove",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:38+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.026437444999999116,
+      "create_s": 0.02643571300001213,
+      "setup_s": null,
+      "disk_bytes": 3284992,
+      "du_bytes": 151449600,
+      "status_s": 0.006449780000025385,
+      "check_ok": true,
+      "check_s": 0.3785475829999996,
+      "rm_s": 0.018452389999993102,
+      "steps": {},
+      "clove": {
+        "total_ms": 21.093658,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.066589
+          },
+          {
+            "step": "mount",
+            "ms": 0.093087
+          },
+          {
+            "step": "checkout",
+            "ms": 8.098075999999999
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.098236
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-3-clove/poetry"
+    },
+    {
+      "rep": 3,
+      "tool": "worktrunk",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:40+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8414255029999822,
+      "create_s": 0.841423074999966,
+      "setup_s": null,
+      "disk_bytes": 155439104,
+      "du_bytes": 155254784,
+      "status_s": 0.028291111999976692,
+      "check_ok": true,
+      "check_s": 0.38131749100000434,
+      "rm_s": 0.11563917999995965,
+      "steps": {
+        "poetry": 0.6070001125335693
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-3-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "wtp",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:44+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.9129364429999782,
+      "create_s": 1.9129343399999925,
+      "setup_s": null,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028806743999950868,
+      "check_ok": true,
+      "check_s": 0.3814865279999822,
+      "rm_s": 0.07379880399997774,
+      "steps": {
+        "poetry": 1.8320000171661377
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-4-wtp"
+    },
+    {
+      "rep": 4,
+      "tool": "git-worktree",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:48+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.886813410000002,
+      "create_s": 0.06150316399998701,
+      "setup_s": 1.8253056300000026,
+      "disk_bytes": 155418624,
+      "du_bytes": 155230208,
+      "status_s": 0.02901323800000455,
+      "check_ok": true,
+      "check_s": 0.3840726039999822,
+      "rm_s": 0.07234721999998328,
+      "steps": {
+        "poetry": 1.809000015258789
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-4-git-worktree"
+    },
+    {
+      "rep": 4,
+      "tool": "clove",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:53+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.031041164000043864,
+      "create_s": 0.031039478000025156,
+      "setup_s": null,
+      "disk_bytes": 3420160,
+      "du_bytes": 151449600,
+      "status_s": 0.006474688999958289,
+      "check_ok": true,
+      "check_s": 0.3826618530000019,
+      "rm_s": 0.01901037999999744,
+      "steps": {},
+      "clove": {
+        "total_ms": 25.84465,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.276669
+          },
+          {
+            "step": "mount",
+            "ms": 0.093875
+          },
+          {
+            "step": "checkout",
+            "ms": 12.147613
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.120185
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-4-clove/poetry"
+    },
+    {
+      "rep": 4,
+      "tool": "worktrunk",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:55+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8391424249999773,
+      "create_s": 0.8391403409999612,
+      "setup_s": null,
+      "disk_bytes": 157863936,
+      "du_bytes": 155254784,
+      "status_s": 0.02844307899999876,
+      "check_ok": true,
+      "check_s": 0.379074323999987,
+      "rm_s": 0.09334149400001479,
+      "steps": {
+        "poetry": 0.6119999885559082
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-4-worktrunk"
+    },
+    {
+      "rep": 4,
+      "tool": "gtr",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:31:59+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1304426300000046,
+      "create_s": 1.1304404189999673,
+      "setup_s": null,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028314722000004622,
+      "check_ok": true,
+      "check_s": 0.3848838360000286,
+      "rm_s": 0.3886021010000036,
+      "steps": {
+        "poetry": 0.6089999675750732
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-4-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "git-worktree",
+      "order": 0,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:03+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.8989571289999958,
+      "create_s": 0.0617772690000038,
+      "setup_s": 1.837175694999985,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028495960999975978,
+      "check_ok": true,
+      "check_s": 0.3875063119999709,
+      "rm_s": 0.06954223399998227,
+      "steps": {
+        "poetry": 1.821000099182129
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/base-bench-5-git-worktree"
+    },
+    {
+      "rep": 5,
+      "tool": "clove",
+      "order": 1,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:07+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.02852168399999755,
+      "create_s": 0.02851983499999733,
+      "setup_s": null,
+      "disk_bytes": 3289088,
+      "du_bytes": 151449600,
+      "status_s": 0.006548926999982996,
+      "check_ok": true,
+      "check_s": 0.3824228880000078,
+      "rm_s": 0.01916063200002327,
+      "steps": {},
+      "clove": {
+        "total_ms": 23.098439,
+        "timings": [
+          {
+            "step": "clone image",
+            "ms": 3.2181610000000003
+          },
+          {
+            "step": "mount",
+            "ms": 0.098712
+          },
+          {
+            "step": "checkout",
+            "ms": 9.829895
+          },
+          {
+            "step": "move venvs",
+            "ms": 3.1005640000000003
+          }
+        ],
+        "skipped_steps": null
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/poetry.clove/bench-5-clove/poetry"
+    },
+    {
+      "rep": 5,
+      "tool": "worktrunk",
+      "order": 2,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:10+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 0.8342697300000168,
+      "create_s": 0.8342678950000391,
+      "setup_s": null,
+      "disk_bytes": 155439104,
+      "du_bytes": 155254784,
+      "status_s": 0.028511874999992415,
+      "check_ok": true,
+      "check_s": 0.3843074559999877,
+      "rm_s": 0.09358808899997939,
+      "steps": {
+        "poetry": 0.6089999675750732
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wt-bench-5-worktrunk"
+    },
+    {
+      "rep": 5,
+      "tool": "gtr",
+      "order": 3,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:13+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.1359952720000024,
+      "create_s": 1.1359934320000207,
+      "setup_s": null,
+      "disk_bytes": 155422720,
+      "du_bytes": 155230208,
+      "status_s": 0.028410636999979033,
+      "check_ok": true,
+      "check_s": 0.382836865999991,
+      "rm_s": 0.385860254000022,
+      "steps": {
+        "poetry": 0.6149997711181641
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/gtr/bench-5-gtr"
+    },
+    {
+      "rep": 5,
+      "tool": "wtp",
+      "order": 4,
+      "warmup": false,
+      "started_at": "2026-11-29T23:32:17+00:00",
+      "ok": true,
+      "error": null,
+      "ready_s": 1.9096129359999736,
+      "create_s": 1.9096108819999813,
+      "setup_s": null,
+      "disk_bytes": 155414528,
+      "du_bytes": 155230208,
+      "status_s": 0.028101150999987112,
+      "check_ok": true,
+      "check_s": 0.38287772799998265,
+      "rm_s": 0.0729510170000367,
+      "steps": {
+        "poetry": 1.8270001411437988
+      },
+      "path": "/home/runner/work/_temp/bench/poetry/wt/wtp/bench-5-wtp"
+    }
+  ],
+  "setup": {
+    "detected": [
+      "poetry"
+    ],
+    "dropped": {},
+    "added": [],
+    "steps": [
+      {
+        "name": "poetry",
+        "warm": "poetry install --no-interaction --sync",
+        "setup": "poetry install --no-interaction --sync",
+        "watch": [
+          "poetry.lock",
+          "pyproject.toml"
+        ],
+        "tool": "poetry"
+      }
+    ],
+    "env": {
+      "POETRY_VIRTUALENVS_IN_PROJECT": "true"
+    },
+    "after_new": [],
+    "local_files": [],
+    "dep_dirs": [
+      ".venv"
+    ],
+    "check": "poetry run python -c 'import poetry.console as m, os, sys; f = os.path.realpath(m.__file__); sys.exit(0 if f.startswith(os.path.realpath(os.getcwd())) else f\"imports from {f}\")'",
+    "setup_sh": "#!/bin/sh\n# Generated by scripts/bench: the repo's setup, the same for every contender.\nlog=\"${BENCH_STEP_LOG:-/dev/null}\"\nroot=$(git rev-parse --show-toplevel)\nnow() { perl -MTime::HiRes=time -e 'printf \"%.3f\", time'; }\necho \"start $(now) $root\" >>\"$log\"\nt0=$(now)\n( cd \"$root\" && poetry install --no-interaction --sync ) || { echo \"fail poetry\" >>\"$log\"; exit 1; }\necho \"step poetry $t0 $(now)\" >>\"$log\"\necho \"ok $(now)\" >>\"$log\"\n"
+  },
+  "tracked_files": 1023,
+  "fs": "ext4",
+  "main_dirty_after_setup": [],
+  "clove_commit": "7883350e513012862bda1ba21331ad03e9e4d94b",
+  "summary": {
+    "git-worktree": {
+      "runs": 5,
+      "failed": 0,
+      "ready_s": {
+        "median": 1.8828748000000246,
+        "p25": 1.8754802760000189,
+        "p75": 1.886813410000002,
+        "min": 1.8598831209999958,
+        "max": 1.8989571289999958,
+        "n": 5
+      },
+      "disk_bytes": {
+        "median": 155418624,
+        "p25": 155414528.0,
+        "p75": 155418624.0,
+        "min": 155414528,
+        "max": 155418624,
+        "n": 5
+      },
+      "du_bytes": {
+        "median": 155230208,
+        "p25": 155230208.0,
+        "p75": 155230208.0,
+        "min": 155230208,
+        "max": 155230208,
+        "n": 5
+      },
+      "status_s": {
+        "median": 0.028505924999990384,
+        "p25": 0.028495960999975978,
+        "p75": 0.028652021000027617,
+        "min": 0.028096726000001127,
+        "max": 0.02901323800000455,
+        "n": 5
+      }
+    },
+    "clove": {
+      "runs": 5,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.0280252490000521,
+        "p25": 0.02796302699999842,
+        "p75": 0.02852168399999755,
+        "min": 0.026437444999999116,
+        "max": 0.031041164000043864,
+        "n": 5
+      },
+      "disk_bytes": {
+        "median": 3350528,
+        "p25": 3289088.0,
+        "p75": 3420160.0,
+        "min": 3284992,
+        "max": 3444736,
+        "n": 5
+      },
+      "du_bytes": {
+        "median": 151449600,
+        "p25": 151449600.0,
+        "p75": 151449600.0,
+        "min": 151449600,
+        "max": 151449600,
+        "n": 5
+      },
+      "status_s": {
+        "median": 0.0064906680000262895,
+        "p25": 0.006474688999958289,
+        "p75": 0.006548926999982996,
+        "min": 0.006449780000025385,
+        "max": 0.006928630999993857,
+        "n": 5
+      }
+    },
+    "clove-spare": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    },
+    "worktrunk": {
+      "runs": 5,
+      "failed": 0,
+      "ready_s": {
+        "median": 0.8367923879999921,
+        "p25": 0.8342697300000168,
+        "p75": 0.8391424249999773,
+        "min": 0.825981382000009,
+        "max": 0.8414255029999822,
+        "n": 5
+      },
+      "disk_bytes": {
+        "median": 155439104,
+        "p25": 155439104.0,
+        "p75": 155439104.0,
+        "min": 155439104,
+        "max": 157863936,
+        "n": 5
+      },
+      "du_bytes": {
+        "median": 155254784,
+        "p25": 155254784.0,
+        "p75": 155254784.0,
+        "min": 155254784,
+        "max": 155254784,
+        "n": 5
+      },
+      "status_s": {
+        "median": 0.02844307899999876,
+        "p25": 0.028442999999981566,
+        "p75": 0.028511874999992415,
+        "min": 0.028291111999976692,
+        "max": 0.029123233000007076,
+        "n": 5
+      }
+    },
+    "gtr": {
+      "runs": 5,
+      "failed": 0,
+      "ready_s": {
+        "median": 1.1194525509999949,
+        "p25": 1.1104411869999922,
+        "p75": 1.1304426300000046,
+        "min": 1.1066424159999997,
+        "max": 1.1359952720000024,
+        "n": 5
+      },
+      "disk_bytes": {
+        "median": 155418624,
+        "p25": 155414528.0,
+        "p75": 155422720.0,
+        "min": 155414528,
+        "max": 156692480,
+        "n": 5
+      },
+      "du_bytes": {
+        "median": 155230208,
+        "p25": 155230208.0,
+        "p75": 155230208.0,
+        "min": 155230208,
+        "max": 155230208,
+        "n": 5
+      },
+      "status_s": {
+        "median": 0.028314722000004622,
+        "p25": 0.02831102599998303,
+        "p75": 0.028410636999979033,
+        "min": 0.028292146000012508,
+        "max": 0.02850149099998589,
+        "n": 5
+      }
+    },
+    "wtp": {
+      "runs": 5,
+      "failed": 0,
+      "ready_s": {
+        "median": 1.9002742450000483,
+        "p25": 1.8947716170000035,
+        "p75": 1.9096129359999736,
+        "min": 1.894639174999952,
+        "max": 1.9129364429999782,
+        "n": 5
+      },
+      "disk_bytes": {
+        "median": 155414528,
+        "p25": 155414528.0,
+        "p75": 155418624.0,
+        "min": 155414528,
+        "max": 155418624,
+        "n": 5
+      },
+      "du_bytes": {
+        "median": 155230208,
+        "p25": 155230208.0,
+        "p75": 155230208.0,
+        "min": 155230208,
+        "max": 155230208,
+        "n": 5
+      },
+      "status_s": {
+        "median": 0.028646939999987353,
+        "p25": 0.02862106899999617,
+        "p75": 0.028806743999950868,
+        "min": 0.028101150999987112,
+        "max": 0.02899185100000068,
+        "n": 5
+      }
+    },
+    "rift": {
+      "runs": 0,
+      "failed": 0,
+      "ready_s": null,
+      "disk_bytes": null,
+      "du_bytes": null,
+      "status_s": null
+    }
+  },
+  "finished_at": "2026-11-29T23:32:22+00:00"
+}

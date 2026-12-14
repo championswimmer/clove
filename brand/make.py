@@ -25,13 +25,6 @@ def svg(body, vb="0 0 100 100"):
 
 open("mark.svg", "w").write(svg(f"<title>clove</title>{mark(INK, BOTTLE)}"))
 open("mark-on-dark.svg", "w").write(svg(f"<title>clove</title>{mark(PAPER, BOTTLE_LIGHT)}"))
-# App icon on Apple's 1024 grid: 824 tile, mark about 62% of the tile.
-open("icon.svg", "w").write(svg(f'''<defs>
-<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{BOTTLE_HI}"/><stop offset="1" stop-color="{BOTTLE_LO}"/></linearGradient>
-<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
-<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#s)"/>
-<g transform="translate(232 232) scale(5.6)">{mark(CREAM, PEEL)}</g>''', "0 0 1024 1024"))
 open("favicon.svg", "w").write(svg(f'<title>clove</title><rect width="100" height="100" rx="22" fill="{BOTTLE}"/><g transform="translate(9 9) scale(.82)">{mark(CREAM, PEEL)}</g>'))
 # Menu-bar template image: alpha only.
 open("tray.svg", "w").write(svg(mark("#000", "#000")))

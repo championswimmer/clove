@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const REFUSAL = "`dirty` has uncommitted changes; commit them, or `clove rm --force dirty` to discard";
+const REFUSAL = "`dirty` has uncommitted changes; commit them, or `clove rm --force dirty`: they go to the trash with the clone (restorable for 1d)";
 const CLONE = { name: "feat-x", path: "/r.clove/feat-x/r", branch: "feat/x", head: "abc", dirty: false, ahead: 1, behind: 0, timings: [] };
 
 // What `clove <args>` prints and exits with.
@@ -116,4 +116,26 @@ test("pi: PR attention becomes a message, only when clove has news", async () =>
   assert.deepEqual(await results(), [{ message: { customType: "clove-attention", content: news, display: true } }]);
   news = "";
   assert.deepEqual(await results(), []);
+});
+
+test("pi: the session id goes with clove_new and attention", async () => {
+  const handlers = [];
+  const tools = {};
+  const execs = [];
+  const pi = {
+    on: (event, fn) => { if (event === "before_agent_start") handlers.push(fn); else if (event === "session_start") handlers.start = fn; },
+    registerTool: (t) => { tools[t.name] = t; },
+    exec: async (cmd, args) => {
+      execs.push(args);
+      if (args[1] === "attention") return { code: 0, stdout: "", stderr: "" };
+      return { stderr: "", ...fakeClove(args, true) };
+    },
+  };
+  (await import(pathToFileURL(join(here, "pi.js")))).default(pi);
+  const ctx = { cwd: "/r", sessionManager: { getSessionId: () => "s9" } };
+  await handlers.start({}, ctx);
+  await tools.clove_new.execute("id", { branch: "feat/x" }, undefined, undefined, ctx);
+  await Promise.all(handlers.map((h) => h({ systemPrompt: "" }, ctx)));
+  assert.deepEqual(execs.find((a) => a[0] === "new"), ["new", "--json", "--made-by", "pi:s9", "--", "feat/x"]);
+  assert.deepEqual(execs.find((a) => a[1] === "attention"), ["hook", "attention", "--agent", "pi", "--dir", "/r", "--session", "s9"]);
 });

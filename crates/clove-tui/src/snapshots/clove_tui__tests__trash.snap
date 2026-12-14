@@ -1,0 +1,24 @@
+---
+source: crates/clove-tui/src/tests.rs
+expression: s
+---
+╭ clove ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ app  /work/app                                                                        0 clones · 0 mounted │
+│ golden  ● gen 3 · a1b2c3d4e5 · 2h old · ↓4 behind origin/main · 1.3G                                       │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ repos ─────────────╮╭ clones 0 ────────────────────────────────────────────────────────────────────────────╮
+│ ▌ app          0 ● ││                                                                                      │
+│   mon╭ trash · clove trash ─────────────────────────────────────────────────────────────────────────╮      │
+│   web│                                                                                              │      │
+│ + add│  1.0G held · kept 7d after removal, or less when the disk runs low (trash.min_free)          │      │
+│      │                                                                                              │      │
+│      │  ▸ feat-login 48M      2h ago   removed         feat/login                                   │      │
+│      │    old-spike  1.0G     3d ago   removed         old/spike  2 checkpoints                     │      │
+│      │                                                                                              │      │
+│ ─────╰──────────────────────────────────────────────────────────────────────────────────────────────╯      │
+│ s settings         ││                                                                                      │
+│ g cleanup          ││               n makes one in about a second, deps and dev env included               │
+│ D doctor           ││                                                                                      │
+│ S service          ││                                                                                      │
+╰────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯
+ ↑↓ move  r restore  d delete  E empty  esc close

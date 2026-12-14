@@ -3,13 +3,14 @@
 cask "clove-app" do
   arch arm: "aarch64", intel: "x86_64"
 
-  version "@VERSION@"
   sha256 arm:          "@SHA_APP@",
          intel:        "@SHA_APP@",
          arm64_linux:  "@SHA_LINUX_ARM@",
          x86_64_linux: "@SHA_LINUX_INTEL@"
 
   on_macos do
+    version "@VERSION@"
+
     url "https://github.com/pierre-borckmans/clove/releases/download/v#{version}/clove-app-v#{version}-universal.dmg"
 
     depends_on macos: :ventura
@@ -25,13 +26,15 @@ cask "clove-app" do
       "~/Library/WebKit/dev.clove.desktop",
     ]
   end
+  # linux:begin
   on_linux do
+    # Behind macOS when a release's Linux build failed: the last one that built.
+    version "@LINUX_VERSION@"
+
     url "https://github.com/pierre-borckmans/clove/releases/download/v#{version}/clove-app-v#{version}-#{arch}.AppImage"
 
     app_image "clove-app-v#{version}-#{arch}.AppImage", target: "clove.AppImage"
 
-    # Clones and golden images live in ~/.clove and the repos' clone folders;
-    # removing the app never touches them.
     zap trash: [
       "~/.cache/dev.clove.desktop",
       "~/.config/dev.clove.desktop",
@@ -49,6 +52,7 @@ cask "clove-app" do
       tray icon (re-launching from the app launcher still restores the window).
     EOS
   end
+  # linux:end
 
   name "clove"
   desc "Desktop app for clove, copy-on-write git worktrees"

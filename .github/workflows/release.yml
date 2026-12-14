@@ -10,8 +10,8 @@ name: release
 # signed, and notarized. Without them, the CLI keeps its ad-hoc signature and
 # the Mac app is skipped. The Linux app (.deb and AppImage, x86_64 and aarch64)
 # needs no signing and is always built. Once both `app` and `app-linux` finish,
-# the `cask` job publishes the cross-platform `clove-app` cask (macOS DMG and
-# Linux AppImage) and marks the release as latest.
+# the `cask` job publishes the `clove-app` cask (macOS DMG and Linux AppImage)
+# and marks the release as latest.
 #
 # Apple's queue never holds the release: the CLI is published once signed
 # (macOS fetches a bare binary's ticket online), `notarized` waits for the
@@ -215,8 +215,10 @@ jobs:
             clove-app-*.deb clove-app-*.AppImage clove-app-*.sha256
 
   cask:
+    # Waits for both apps. A failed Linux build still lets the Mac cask out,
+    # with Linux left on the AppImages it had; a failed Mac app publishes nothing.
     needs: [signing, release, app, app-linux]
-    if: needs.signing.outputs.on == 'true'
+    if: ${{ !cancelled() && needs.signing.outputs.on == 'true' && needs.app.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -230,30 +232,27 @@ jobs:
       - name: Download checksums
         env:
           GH_TOKEN: ${{ github.token }}
+          LINUX: ${{ needs.app-linux.result == 'success' }}
         run: |
           gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
-            -p "clove-app-${GITHUB_REF_NAME}-universal.dmg.sha256" \
-            -p "clove-app-${GITHUB_REF_NAME}-x86_64.AppImage.sha256" \
-            -p "clove-app-${GITHUB_REF_NAME}-aarch64.AppImage.sha256"
+            -p "clove-app-${GITHUB_REF_NAME}-universal.dmg.sha256"
+          if [ "$LINUX" = true ]; then
+            gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" \
+              -p "clove-app-${GITHUB_REF_NAME}-x86_64.AppImage.sha256" \
+              -p "clove-app-${GITHUB_REF_NAME}-aarch64.AppImage.sha256"
+          fi
       - name: Publish the cask
         run: |
           # Apple may finish an older release's app after a newer one's.
           v="${GITHUB_REF_NAME#v}"
-          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb 2>/dev/null || true)
+          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb 2>/dev/null | head -1 || true)
           if [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$v" | sort -V | tail -1)" != "$v" ]; then
             echo "the tap already has clove-app $have; not going back to $v"
             exit 0
           fi
-          sha_app=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-universal.dmg.sha256")
-          sha_linux_intel=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-x86_64.AppImage.sha256")
-          sha_linux_arm=$(cut -d' ' -f1 "clove-app-${GITHUB_REF_NAME}-aarch64.AppImage.sha256")
           mkdir -p tap/Casks
-          sed -e "s/@VERSION@/$v/g" \
-              -e "s/@SHA_APP@/$sha_app/g" \
-              -e "s/@SHA_LINUX_ARM@/$sha_linux_arm/g" \
-              -e "s/@SHA_LINUX_INTEL@/$sha_linux_intel/g" \
-              clove/packaging/homebrew/clove-app.rb.in > tap/Casks/clove-app.rb
-          ! grep -q "@[A-Z_]*@" tap/Casks/clove-app.rb
+          clove/scripts/ci/render-cask.sh "$GITHUB_REF_NAME" tap/Casks/clove-app.rb > clove-app.rb
+          mv clove-app.rb tap/Casks/clove-app.rb
           cd tap
           git config user.name "clove release"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -268,7 +267,7 @@ jobs:
           # Now both the formula and the cask have it, so update checks may
           # offer it. An older release finishing late stays behind.
           v="${GITHUB_REF_NAME#v}"
-          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb)
+          have=$(sed -n 's/^ *version "\(.*\)"/\1/p' tap/Casks/clove-app.rb | head -1)
           if [ "$have" = "$v" ]; then
             gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --latest
           fi

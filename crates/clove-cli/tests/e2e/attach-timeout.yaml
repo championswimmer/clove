@@ -1,8 +1,9 @@
 about: >
   A disk image attach that never returns (seen with ~260 images attached, #195)
   fails `clove new` within its deadline instead of hanging, says what to do,
-  leaves nothing behind, and is not retried. The fake diskutil hangs on attach
-  while ${tmp}/hang exists; the deadline is cut to 3s for the test.
+  leaves nothing behind, and is not retried. The fake diskutil (ASIF, macOS 26)
+  and hdiutil (sparse images, macOS 15) hang on attach while ${tmp}/hang
+  exists; the deadline is cut to 3s for the test.
 os: [macos]
 fixture: basic
 bin:
@@ -12,6 +13,12 @@ bin:
       case " $* " in *" attach "*) echo x >> "${tmp}/attaches"; exec sleep 600;; esac
     fi
     exec /usr/sbin/diskutil "$@"
+  hdiutil: |
+    #!/bin/sh
+    if [ -e "${tmp}/hang" ] && [ "$1" = attach ]; then
+      echo x >> "${tmp}/attaches"; exec sleep 600
+    fi
+    exec /usr/bin/hdiutil "$@"
 steps:
   - run: clove init --yes --json
   - run: clove config set spare false --json
@@ -22,7 +29,7 @@ steps:
     env: { CLOVE_TEST_DISK_DEADLINE_SECS: "3" }
     expect:
       exit: 1
-      json: { error: "~diskutil image attach" }
+      json: { error: "~attach" }
       stdout: ["did not finish within 3s and was stopped", "clove unmount", mount.idle_after]
   - name: one attach, not retried, and the stuck process is gone
     sh: echo "attaches=$(wc -l < ${tmp}/attaches | tr -d ' ')" && (pgrep -f '^sleep 600$' || echo stopped)

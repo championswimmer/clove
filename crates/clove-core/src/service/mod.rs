@@ -122,6 +122,9 @@ pub fn cli_exe() -> Result<PathBuf> {
 /// which `brew upgrade` deletes.
 fn stable(p: &Path) -> PathBuf {
     let real = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    if let Some(bin) = npm_binary(&real) {
+        return bin;
+    }
     let s = real.to_string_lossy();
     if let Some((prefix, _)) = s.split_once("/Cellar/clove/") {
         let link = Path::new(prefix).join("bin/clove");
@@ -130,6 +133,29 @@ fn stable(p: &Path) -> PathBuf {
         }
     }
     real
+}
+
+/// npm puts a Node launcher on PATH. The CLI is the binary in the platform
+/// package it starts, installed inside `@pborck/clove` or next to it.
+fn npm_binary(launcher: &Path) -> Option<PathBuf> {
+    let package = launcher.parent()?.parent()?;
+    if !launcher.ends_with("bin/clove.js") || !package.ends_with("@pborck/clove") {
+        return None;
+    }
+    let os = if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "linux"
+    };
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let name = format!("clove-{os}-{arch}/bin/clove");
+    [package.join("node_modules/@pborck"), package.parent()?.into()]
+        .into_iter()
+        .find_map(|dir| dir.join(&name).canonicalize().ok())
 }
 
 /// The copy of the CLI the agents run (macOS). macOS keys a bare binary's
@@ -250,6 +276,41 @@ mod tests {
         assert!(!needs_sync(true, None, None, v31), "no copy on this platform");
         assert!(needs_sync(false, Some(true), note, v30), "no PR watcher yet");
         assert!(needs_sync(false, None, None, v31), "no PR watcher yet, on Linux");
+    }
+
+    #[test]
+    fn stable_follows_the_npm_launcher_to_the_native_binary() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().canonicalize().unwrap();
+        let os = if cfg!(target_os = "macos") {
+            "darwin"
+        } else {
+            "linux"
+        };
+        let arch = if cfg!(target_arch = "aarch64") {
+            "arm64"
+        } else {
+            "x64"
+        };
+        let file = |p: PathBuf| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "").unwrap();
+            p
+        };
+        // Nested in the package, and hoisted next to it.
+        for (prefix, deps) in [
+            ("nested", "nested/@pborck/clove/node_modules/@pborck"),
+            ("hoisted", "hoisted/@pborck"),
+        ] {
+            let launcher = file(root.join(prefix).join("@pborck/clove/bin/clove.js"));
+            assert_eq!(stable(&launcher), launcher, "platform package missing");
+            let native = file(root.join(deps).join(format!("clove-{os}-{arch}/bin/clove")));
+            let on_path = root.join(prefix).join("clove");
+            std::os::unix::fs::symlink(&launcher, &on_path).unwrap();
+            assert_eq!(stable(&on_path), native);
+        }
+        let other = file(root.join("elsewhere/bin/clove.js"));
+        assert_eq!(stable(&other), other);
     }
 
     #[test]

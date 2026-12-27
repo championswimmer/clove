@@ -14,8 +14,10 @@ jobs:
     # The Rust workspace and the desktop app, in one macOS job to use fewer
     # of GitHub's scarce macOS runners. Every step runs even if an earlier one
     # failed, so one run shows all failures.
-    # Namespace for our own branches; forks stay on GitHub's free runner so they never spend our minutes.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-15' || 'namespace-profile-clove' }}
+    # Namespace for everything. Forks get their own cache volume (cache-tag), so
+    # a PR can't leave files in the volume main and the signed release builds
+    # use. Fork runs need approval first (.claude/skills/review-fork-pr).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'namespace-profile-clove;overrides.cache-tag=fork-pr' || 'namespace-profile-clove' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -92,7 +94,8 @@ jobs:
       - run: cargo test --workspace
   e2e:
     # The CLI scenarios in crates/clove-cli/tests/e2e, on APFS disk images.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-15' || 'namespace-profile-clove' }}
+    # Forks on their own cache volume, as in the macos job.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'namespace-profile-clove;overrides.cache-tag=fork-pr' || 'namespace-profile-clove' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

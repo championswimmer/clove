@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /** The app's own icon once loaded, its kind's glyph until then or without one. */
-function AppIcon({ id, kind, className }: { id: AppId; kind: "editor" | "terminal"; className?: string }) {
+export function AppIcon({ id, kind, className }: { id: AppId; kind: "editor" | "terminal"; className?: string }) {
   const { data } = useAppIcon(id);
   const Glyph = KINDS[kind].icon;
   return data ? <img src={data} alt="" className={cn("size-4 shrink-0", className)} /> : <Glyph />;

@@ -299,6 +299,36 @@ export function cloneActions(c: CloneInfo, env: CloneActionEnv, fx: CloneEffects
   return out;
 }
 
+export type RepoOpenAction = {
+  id: "open-editor" | "open-terminal" | "reveal";
+  label: string;
+  icon: LucideIcon;
+  run: () => void;
+};
+
+/** The repo's own checkout (its root, not a clone) in the editor, the terminal or the file manager. */
+export function repoOpenActions(
+  root: string,
+  apps: { editor: AppId; terminal: AppId },
+  openIn: (path: string, app: AppId) => void,
+): RepoOpenAction[] {
+  return [
+    {
+      id: "open-editor",
+      label: `Open repo in ${APP_LABELS[apps.editor]}`,
+      icon: Code,
+      run: () => openIn(root, apps.editor),
+    },
+    {
+      id: "open-terminal",
+      label: `Open repo in ${APP_LABELS[apps.terminal]}`,
+      icon: SquareTerminal,
+      run: () => openIn(root, apps.terminal),
+    },
+    { id: "reveal", label: `Reveal repo in ${FILE_MANAGER}`, icon: FolderOpen, run: () => openIn(root, "finder") },
+  ];
+}
+
 export const pick = (actions: CloneAction[], id: CloneActionId) => actions.find((a) => a.id === id);
 
 /** The enabled action a key press runs, if any. `key` is `KeyboardEvent.key`. */

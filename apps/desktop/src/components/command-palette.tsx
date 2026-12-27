@@ -357,6 +357,14 @@ function RootPage({ go, close }: { go: (p: Page) => void; close: () => void }) {
             <Code /> Open {current.name} in {APP_LABELS[prefs.editor]}
           </CommandItem>
         )}
+        {current && (
+          <CommandItem
+            value={`open ${current.name} in terminal ${APP_LABELS[prefs.terminal]}`}
+            onSelect={run(() => void openIn(current.root, prefs.terminal))}
+          >
+            <SquareTerminal /> Open {current.name} in {APP_LABELS[prefs.terminal]}
+          </CommandItem>
+        )}
         <CommandItem value="open with editor terminal preferences" onSelect={() => go({ kind: "apps" })}>
           <Settings2 /> Open with…
           <CommandShortcut className="tracking-normal">

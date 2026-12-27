@@ -5674,3 +5674,10 @@ fn feedback_form_keeps_its_draft_and_sends_what_it_shows() {
     app.on_msg(Msg::Done(id, Ok(Outcome::FeedbackSent)));
     assert!(app.feedback_draft.is_none(), "sent: the draft goes");
 }
+
+#[test]
+fn shift_o_opens_the_repo_itself_not_the_selected_clone() {
+    let mut app = app();
+    let fx = key(&mut app, KeyCode::Char('O'));
+    assert!(matches!(&fx[..], [Effect::OpenEditor(p)] if p == &PathBuf::from("/work/app")));
+}

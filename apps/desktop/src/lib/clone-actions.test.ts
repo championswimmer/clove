@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { clone, link } from "@/test/fixtures";
-import { actionForKey, type CloneActionEnv, type CloneEffects, cloneActions, pick } from "./clone-actions";
+import {
+  actionForKey,
+  type CloneActionEnv,
+  type CloneEffects,
+  cloneActions,
+  pick,
+  repoOpenActions,
+} from "./clone-actions";
+import { FILE_MANAGER } from "./platform";
 import type { CloneInfo } from "./types";
 
 const fx = (): CloneEffects => ({
@@ -126,5 +134,23 @@ describe("clone actions", () => {
     const f = fx();
     actionForKey(cloneActions(c, env([c]), f), "u", false)?.run();
     expect(f.startOp).toHaveBeenCalledWith({ kind: "update", root: "/r", name: "a" });
+  });
+});
+
+describe("repo open actions", () => {
+  it("open the repo's root, not a clone, in the editor, terminal and file manager", () => {
+    const openIn = vi.fn();
+    const list = repoOpenActions("/r", { editor: "vscode", terminal: "ghostty" }, openIn);
+    expect(list.map((a) => a.label)).toEqual([
+      "Open repo in VS Code",
+      "Open repo in Ghostty",
+      `Reveal repo in ${FILE_MANAGER}`,
+    ]);
+    for (const a of list) a.run();
+    expect(openIn.mock.calls).toEqual([
+      ["/r", "vscode"],
+      ["/r", "ghostty"],
+      ["/r", "finder"],
+    ]);
   });
 });

@@ -10,7 +10,8 @@ import { useNow } from "@/hooks/use-now";
 import { ago, bytes, ms, shortSha } from "@/lib/format";
 import { startInit } from "@/lib/fstab";
 import { startOp, useOpStates } from "@/lib/ops";
-import { copyText, useRefreshProgress } from "@/lib/queries";
+import { APP_LABELS, usePrefs } from "@/lib/prefs";
+import { copyText, openIn, useRefreshProgress } from "@/lib/queries";
 import {
   backgroundBuild,
   buildElapsed,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/refresh";
 import type { RefreshProgress, RepoStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AppIcon } from "./app-picker";
 import { RefreshSteps } from "./refresh-steps";
 import { Rosette } from "./rosette";
 
@@ -51,6 +53,7 @@ export function GoldenCard({ status }: { status: RepoStatus }) {
               Every clone of {status.name} starts from this image.
             </div>
           </div>
+          <OpenRepo root={status.root} />
           <Button size="sm" disabled={!!refreshing || !!bg} onClick={() => void startInit(status.root, status.name)}>
             Build golden image
           </Button>
@@ -144,6 +147,7 @@ export function GoldenCard({ status }: { status: RepoStatus }) {
             {status.refresh?.cancelling ? "Cancelling…" : "Cancel"}
           </Button>
         )}
+        <OpenRepo root={status.root} />
         <Button
           variant="outline"
           size="sm"
@@ -212,6 +216,31 @@ export function GoldenCard({ status }: { status: RepoStatus }) {
         </div>
       </Disclosure>
     </section>
+  );
+}
+
+/** The repo's own checkout in the saved editor and terminal, as the title bar's pickers do. */
+function OpenRepo({ root }: { root: string }) {
+  const prefs = usePrefs();
+  return (
+    <div className="flex shrink-0 items-center gap-0.5">
+      {(["editor", "terminal"] as const).map((kind) => {
+        const label = `Open repo in ${APP_LABELS[prefs[kind]]}`;
+        return (
+          <Tip key={kind} content={label}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={label}
+              className="size-9 rounded-lg text-muted-foreground hover:text-foreground [&_svg]:size-[18px]"
+              onClick={() => void openIn(root, prefs[kind])}
+            >
+              <AppIcon id={prefs[kind]} kind={kind} className="size-[22px]" />
+            </Button>
+          </Tip>
+        );
+      })}
+    </div>
   );
 }
 

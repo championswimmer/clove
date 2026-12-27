@@ -142,6 +142,7 @@ impl App {
             Main::AddRepo => return self.open_add_repo(),
             Main::Cd => return self.cd_selected(),
             Main::Open => return self.open_selected(),
+            Main::OpenRepo => return self.root().map(Effect::OpenEditor).into_iter().collect(),
             Main::Checkpoint if self.selected_clone().is_some() => return self.checkpoint_selected(),
             Main::Checkpoint => self.open_adopt(),
             Main::Rewind => return self.open_rewind(),
@@ -520,6 +521,8 @@ pub enum Main {
     Update,
     Abort,
     Resolve,
+    /// `O`: the repo's own checkout (its root, not a clone) in $EDITOR.
+    OpenRepo,
     Refresh,
     Init,
     /// Stop using clove on this repo (`clove deinit --all`).
@@ -664,6 +667,9 @@ pub const MAIN: &[Binding<Main>] = &[
     bind(&[Any(Char('i'))], "i", "init", Main::Init)
         .tip("build the golden image: a checkout of the base with deps warmed")
         .help("golden image", "i", "build it (first time)"),
+    bind(&[Any(Char('O'))], "O", "open repo", Main::OpenRepo)
+        .tip("open the repo's own checkout (not a clone) in $EDITOR")
+        .help("golden image", "O", "open the repo itself in $EDITOR"),
     bind(&[Any(Char('l'))], "l", "watch", Main::Watch).help("golden image", "l", "watch the last operation"),
     bind(&[Any(Char('-'))], "-", "remove repo", Main::Deinit)
         .tip("stop using clove on this repo: every clone, the trash and the golden image (asks first)")

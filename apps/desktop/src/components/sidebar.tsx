@@ -24,11 +24,12 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { repoOpenActions } from "@/lib/clone-actions";
 import { bytes } from "@/lib/format";
 import { useOpStates } from "@/lib/ops";
 import { MOD } from "@/lib/platform";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { useHistory, useRepos, useService, useTrash } from "@/lib/queries";
+import { openIn, useHistory, useRepos, useService, useTrash } from "@/lib/queries";
 import {
   type Drop,
   type DropMark,
@@ -69,7 +70,8 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
   const ops = useOpStates();
   const params = useParams({ strict: false }) as { repoId?: string };
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { toolsOpen } = usePrefs();
+  const prefs = usePrefs();
+  const { toolsOpen } = prefs;
   const toolsActive = ["/history", "/schedule", "/doctor", "/disk"].includes(path);
   const showTools = compact || toolsOpen;
   const running = ops.filter((o) => o.status === "running");
@@ -130,6 +132,12 @@ export function Sidebar({ compact = false }: { compact?: boolean }) {
             </>
           ) : (
             <>
+              {repoOpenActions(menu.repo.root, prefs, openIn).map((a) => (
+                <DropdownMenuItem key={a.id} onSelect={a.run}>
+                  <a.icon /> {a.label}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
               <RepoIconSub repo={menu.repo} />
               <RepoColorMenu repo={menu.repo} onCustom={() => setCustom(menu.repo)} />
               <DropdownMenuSeparator />

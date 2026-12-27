@@ -617,6 +617,8 @@ export function Conversation({
             onStartReached={() => void loadEarlier()}
             onStartReachedThreshold={1}
             onScroll={track}
+            // The minimap stands in for the scrollbar once it shows (2+ rows).
+            showsVerticalScrollIndicator={rows.length < 2}
             data-testid="conversation"
             className="min-h-0 flex-1 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]"
             ListHeaderComponent={

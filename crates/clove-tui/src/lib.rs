@@ -324,6 +324,25 @@ fn perform(e: Effect, app: &mut App, tx: &mpsc::Sender<Msg>, term: &mut Term) {
         Effect::FindRepos => add_repo::find(tx.clone()),
         Effect::LoadFeedbackDetails => modals::feedback::load(tx.clone()),
         Effect::PreviewInit(path) => add_repo::preview(tx.clone(), path),
+        Effect::SetLiveIn {
+            root,
+            name,
+            value,
+            then,
+        } => {
+            let layer = clove_core::settings::Layer::You;
+            let w = modals::settings::ConfigWrite {
+                path: layer.path(&root, &name),
+                root,
+                layer,
+                key: "clone_root",
+                value: value.clone(),
+            };
+            if let Err(e) = modals::settings::write_config(&w) {
+                app.on_live_in_refused(then.clone(), value, format!("{e:#}"));
+            }
+            add_repo::preview(tx.clone(), then);
+        }
         Effect::AddFstab { root, then } => {
             match add_fstab(term, &root) {
                 Ok(msg) => app.toast(model::ToastKind::Ok, msg),

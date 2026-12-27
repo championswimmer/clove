@@ -385,6 +385,14 @@ function mockSet(root: string, layer: Layer, key: string, value: string | null):
     if (kind.type === "min_free" && !/^(0|\d+[KMGTkmgt](i?B)?|\d{1,2}%|100%)$/.test(v))
       throw new Error(`${key}: bad free space "${v}": use a size like 50G, a share like 10%, or 0`);
   }
+  if (key === "clone_root" && v && LINUX) {
+    const dir = expandHome(v);
+    const what = root.startsWith(dir) ? "holds the main checkout" : NOT_EMPTY.has(dir) ? "is not empty" : null;
+    if (what)
+      throw new Error(
+        `${dir} ${what}: on Linux clove mounts the repo's volume over that folder, which would hide its files. Pick an empty folder of its own, e.g. ${dir}/clones`,
+      );
+  }
   const set = settings.get(root) ?? [{}, {}, {}];
   settings.set(root, set);
   const l = set[LAYER_IDS.indexOf(layer)];
@@ -429,10 +437,20 @@ function fstabPlanFor(root: string, folder: string): FstabPlan | null {
   return { line, folder, command: `printf '\\n%s\\n' '${line}' | sudo tee -a /etc/fstab` };
 }
 
+const expandHome = (p: string) => p.replace(/^~(?=\/|$)/, "/Users/ada").replace(/\/$/, "");
+/** Folders with files in them, which Linux refuses as clone_root. */
+const NOT_EMPTY = new Set(["/Users/ada", "/Users/ada/src", "/Users/ada/code", "/Users/ada/Documents"]);
+
+/** clone_root as the config files say for the repo at `root`, else `fallback`. */
+function configuredFor(root: string, fallback = `${root}.clove`): string {
+  const set = settings.get(root) ?? [];
+  const v = [...set].reverse().find((l) => l.clone_root)?.clone_root;
+  return v ? expandHome(v) : fallback;
+}
+
 /** clone_root as the config files say, which on Linux may differ from where clones live. */
 function configuredRoot(r: MockRepo): string {
-  const set = settings.get(r.status.root) ?? [];
-  return [...set].reverse().find((l) => l.clone_root)?.clone_root ?? r.status.clone_root;
+  return configuredFor(r.status.root, r.status.clone_root);
 }
 
 function drift(r: MockRepo): LiveInDrift | null {
@@ -914,7 +932,8 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
           root: op.root,
           id: `${name}-5d1e0c9a`,
           state: `/Users/ada/.clove/repos/${name}-5d1e0c9a`,
-          clone_root: LINUX && !fstabLines.has(op.root) ? `/run/media/ada/clove-${name}-5d1e0c9a` : `${op.root}.clove`,
+          clone_root:
+            LINUX && !fstabLines.has(op.root) ? `/run/media/ada/clove-${name}-5d1e0c9a` : configuredFor(op.root),
           base: "origin/main",
           backend: LINUX ? null : "asif",
           golden: null,
@@ -1396,20 +1415,20 @@ const commands: CommandHandlers = {
       copy: [".env.local"],
       exec: "mise",
       image_size: "300G",
-      clone_root: `${root}.clove`,
+      clone_root: configuredFor(root),
       state: `/Users/ada/.clove/repos/${name}-5d1e0c9a`,
       missing_tools: tauri ? ["cargo"] : [],
       machine: [],
-      fstab: repos.has(root) ? null : fstabPlanFor(root, `${root}.clove`),
+      fstab: repos.has(root) ? null : fstabPlanFor(root, configuredFor(root)),
     };
   },
   fstab_plan: (a) => {
     const r = repos.get(a.dir);
-    return fstabPlanFor(a.dir, r ? configuredRoot(r) : `${a.dir}.clove`);
+    return fstabPlanFor(a.dir, r ? configuredRoot(r) : configuredFor(a.dir));
   },
   add_fstab_line: async (a): Promise<FstabOutcome> => {
     const r = repos.get(a.dir);
-    const plan = fstabPlanFor(a.dir, r ? configuredRoot(r) : `${a.dir}.clove`);
+    const plan = fstabPlanFor(a.dir, r ? configuredRoot(r) : configuredFor(a.dir));
     if (!plan) return { outcome: "already_there" };
     // As long as a polkit password prompt stays open.
     await sleep(1200);
@@ -1929,7 +1948,7 @@ export const mockBackend = {
   },
 };
 
-export async function mockPickFolder(): Promise<string | null> {
+export async function mockPickFolder(title: string): Promise<string | null> {
   await sleep(150);
-  return "/Users/ada/src/api";
+  return title.includes("clones") ? "/Users/ada/clones" : "/Users/ada/src/api";
 }

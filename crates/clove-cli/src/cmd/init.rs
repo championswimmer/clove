@@ -335,7 +335,11 @@ fn print_plan(p: &clove_core::InitPreview) {
     if p.exec != Exec::None {
         eprintln!("  env     {}", format!("{:?}", p.exec).to_lowercase());
     }
-    eprintln!("  clones  {}", tilde(&p.clone_root.join("<name>")));
+    eprintln!(
+        "  clones  {} {}",
+        tilde(&p.clone_root.join("<name>")),
+        paint(DIM, "(elsewhere: `clove config set clone_root <dir>` first)")
+    );
     eprintln!(
         "  image   {} {}",
         tilde(&p.state),

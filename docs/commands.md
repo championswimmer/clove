@@ -87,7 +87,7 @@ Every feature is in three places:
 - **The terminal UI:** `clove` on its own (or `clove tui`), with mouse support.
   - Press Space to skip the opening animation. Set `CLOVE_SPLASH_MS=0` to skip it every time or choose a duration in milliseconds (default 1,150).
   - A sidebar lists every repo, its clones, and whether its golden image is fresh. `(` and `)` move the current repo up or down the list.
-  - `s` settings (Enter edits or toggles, ←/→ picks the file it saves to, `x` resets) · `g` clean up · `L` removal history · `t` repository timings · `A` add a repo · Enter quits into the selected clone.
+  - `s` settings (Enter edits or toggles, ←/→ picks the file it saves to, `x` resets) · `g` clean up · `L` removal history · `t` repository timings · `A` add a repo (in its preview, `l` changes where clones live before the first build) · Enter quits into the selected clone.
   - `p` lists the processes using the selected clone (also shown in its details, and as ◉ on its row), and stops one (`x`) or all (`X`) after asking.
   - `J` lists the agent sessions linked to the selected clone (the best title is in its details); Enter joins one: the agent takes the terminal and the TUI comes back when it exits.
   - `O` opens the repo itself (its own checkout, not a clone) in `$EDITOR`.

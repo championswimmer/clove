@@ -42,6 +42,10 @@ pub struct Preview {
     pub result: Option<Result<InitPreview, String>>,
     /// Focus is on cancel (else on init).
     pub cancel: bool,
+    /// The "live in" folder (`clone_root`) being edited, before the first build.
+    pub live_in: Option<Input>,
+    /// Why the last folder was refused.
+    pub live_in_error: Option<String>,
 }
 
 fn looks_like_path(s: &str) -> bool {
@@ -155,6 +159,17 @@ impl App {
         }
     }
 
+    /// The folder typed for "live in" was refused: say why, and keep it to fix.
+    pub(crate) fn on_live_in_refused(&mut self, path: PathBuf, value: Option<String>, why: String) {
+        if let Some(Modal::AddRepo(v)) = &mut self.modal
+            && let Some(p) = &mut v.preview
+            && p.path == path
+        {
+            p.live_in = Some(Input::new(value.as_deref().unwrap_or("")));
+            p.live_in_error = Some(why);
+        }
+    }
+
     pub(crate) fn add_repo_paste(&mut self, s: &str) {
         if let Some(Modal::AddRepo(v)) = &mut self.modal
             && v.preview.is_none()
@@ -240,6 +255,8 @@ impl App {
             path: path.clone(),
             result: None,
             cancel: false,
+            live_in: None,
+            live_in_error: None,
         });
         (Some(Modal::AddRepo(v)), vec![Effect::PreviewInit(path)])
     }
@@ -248,6 +265,39 @@ impl App {
         let Some(p) = &mut v.preview else {
             return (Some(Modal::AddRepo(v)), vec![]);
         };
+        if let Some(input) = &mut p.live_in {
+            match keys::find(LIVE_IN, k) {
+                Some(LiveInKey::Cancel) => {
+                    p.live_in = None;
+                    p.live_in_error = None;
+                }
+                Some(LiveInKey::Save) => {
+                    let Some(Ok(pr)) = &p.result else {
+                        return (Some(Modal::AddRepo(v)), vec![]);
+                    };
+                    let t = input.text.trim();
+                    if t == fmt::tilde(&pr.clone_root) {
+                        p.live_in = None;
+                        p.live_in_error = None;
+                        return (Some(Modal::AddRepo(v)), vec![]);
+                    }
+                    let fx = Effect::SetLiveIn {
+                        root: pr.root.clone(),
+                        name: pr.name.clone(),
+                        value: (!t.is_empty()).then(|| t.to_string()),
+                        then: p.path.clone(),
+                    };
+                    p.live_in = None;
+                    p.live_in_error = None;
+                    p.result = None;
+                    return (Some(Modal::AddRepo(v)), vec![fx]);
+                }
+                None => {
+                    input.edit(k);
+                }
+            }
+            return (Some(Modal::AddRepo(v)), vec![]);
+        }
         let ready = matches!(p.result, Some(Ok(_)));
         let confirm = match keys::find(PREVIEW, k) {
             Some(PreviewKey::Back) => {
@@ -266,6 +316,15 @@ impl App {
                 true
             }
             Some(PreviewKey::Yes) => true,
+            Some(PreviewKey::LiveIn) => {
+                if let Some(Ok(pr)) = &p.result
+                    && !pr.initialized
+                {
+                    p.live_in = Some(Input::new(&fmt::tilde(&pr.clone_root)));
+                    p.live_in_error = None;
+                }
+                false
+            }
             Some(PreviewKey::Fstab) => {
                 if let Some(Ok(pr)) = &p.result
                     && pr.fstab.is_some()
@@ -381,6 +440,8 @@ pub enum PreviewKey {
     Yes,
     /// Linux: add the /etc/fstab line the repo needs (sudo).
     Fstab,
+    /// Edit where clones live before the first build.
+    LiveIn,
 }
 
 pub const PREVIEW: &[Binding<PreviewKey>] = &[
@@ -399,8 +460,22 @@ pub const PREVIEW: &[Binding<PreviewKey>] = &[
         PreviewKey::Close,
     ),
     bind(&[Any(Char('y'))], "y", "init", PreviewKey::Yes),
+    bind(&[Any(Char('l'))], "l", "live in", PreviewKey::LiveIn)
+        .tip("change where clones live; saved to your config for this repo"),
     bind(&[Any(Char('f'))], "f", "add fstab line", PreviewKey::Fstab)
         .tip("so clones live in clone_root, not under /run/media; sudo asks for your password"),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveInKey {
+    Save,
+    Cancel,
+}
+
+/// While editing "live in"; other keys edit the folder.
+pub const LIVE_IN: &[Binding<LiveInKey>] = &[
+    bind(&[Any(Enter)], "⏎", "save", LiveInKey::Save).tip("empty goes back to the default folder"),
+    bind(&[Any(Esc)], "esc", "cancel", LiveInKey::Cancel),
 ];
 
 pub fn hints(v: &AddRepo) -> Vec<Hint> {
@@ -413,6 +488,9 @@ pub fn hints(v: &AddRepo) -> Vec<Hint> {
         ]
         .map(|a| hint(PICK, a))
         .to_vec(),
+        Some(p) if p.live_in.is_some() => [LiveInKey::Save, LiveInKey::Cancel]
+            .map(|a| hint(LIVE_IN, a))
+            .to_vec(),
         Some(p) => match &p.result {
             Some(Ok(pr)) => {
                 let mut v = vec![
@@ -423,6 +501,9 @@ pub fn hints(v: &AddRepo) -> Vec<Hint> {
                     }),
                     hint(PREVIEW, PreviewKey::Swap),
                 ];
+                if !pr.initialized {
+                    v.push(hint(PREVIEW, PreviewKey::LiveIn));
+                }
                 if pr.fstab.is_some() && !pr.initialized {
                     v.push(hint(PREVIEW, PreviewKey::Fstab));
                 }
@@ -584,7 +665,14 @@ fn kv<'a>(label: &str, value: Vec<Span<'a>>) -> Line<'a> {
     Line::from(s)
 }
 
-fn preview_lines<'a>(pr: &InitPreview, iw: usize, max_steps: usize) -> Vec<Line<'a>> {
+/// The preview's lines, and where the cursor goes (line, column) while
+/// "live in" is being edited.
+fn preview_lines<'a>(
+    pr: &InitPreview,
+    p: &Preview,
+    iw: usize,
+    max_steps: usize,
+) -> (Vec<Line<'a>>, Option<(usize, usize)>) {
     let mut lines = vec![Line::from(vec![
         Span::styled(pr.name.clone(), bold()),
         Span::raw("  "),
@@ -599,7 +687,7 @@ fn preview_lines<'a>(pr: &InitPreview, iw: usize, max_steps: usize) -> Vec<Line<
             "✓ clove already manages this repo",
             fg(SAGE),
         )));
-        return lines;
+        return (lines, None);
     }
     let mut base = vec![Span::raw(pr.base.clone())];
     if !pr.base_found {
@@ -660,13 +748,37 @@ fn preview_lines<'a>(pr: &InitPreview, iw: usize, max_steps: usize) -> Vec<Line<
             vec![Span::raw(format!("{:?}", pr.exec).to_lowercase())],
         ));
     }
-    lines.push(kv(
-        "clones",
-        vec![Span::raw(trunc_left(
-            &fmt::tilde(&pr.clone_root.join("<name>")),
-            iw - 8,
-        ))],
-    ));
+    let mut cursor = None;
+    match &p.live_in {
+        Some(input) => {
+            let tw = (iw - 8).saturating_sub(1);
+            let before: String = input.text.chars().take(input.cursor).collect();
+            cursor = Some((lines.len(), 8 + width(&before).min(tw)));
+            lines.push(kv(
+                "live in",
+                vec![Span::styled(trunc_left(&input.text, tw), bold())],
+            ));
+            lines.push(kv(
+                "",
+                vec![Span::styled(
+                    trunc("saved to your config for this repo; empty: the default", iw - 8),
+                    muted(),
+                )],
+            ));
+        }
+        None => lines.push(kv(
+            "clones",
+            vec![Span::raw(trunc_left(
+                &fmt::tilde(&pr.clone_root.join("<name>")),
+                iw - 8,
+            ))],
+        )),
+    }
+    if let Some(e) = &p.live_in_error {
+        for l in fmt::wrap(&format!("✗ {e}"), iw) {
+            lines.push(Line::from(Span::styled(l, fg(RED))));
+        }
+    }
     let size = format!("  sparse, up to {}", pr.image_size);
     lines.push(kv(
         "image",
@@ -704,7 +816,7 @@ fn preview_lines<'a>(pr: &InitPreview, iw: usize, max_steps: usize) -> Vec<Line<
             lines.push(Line::from(Span::styled(l, fg(AMBER))));
         }
     }
-    lines
+    (lines, cursor)
 }
 
 fn draw_preview(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, p: &Preview) {
@@ -712,6 +824,7 @@ fn draw_preview(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, p: &Previ
     let max_h = area.height.saturating_sub(2);
     // Fixed rows besides steps: header, blank, ~8 fields, footer and buttons.
     let max_steps = (max_h as usize).saturating_sub(20).max(2);
+    let mut cursor = None;
     let (mut lines, title_name) = match &p.result {
         None => (
             vec![Line::from(Span::styled(
@@ -730,7 +843,11 @@ fn draw_preview(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, p: &Previ
             }
             (l, fmt::tilde(&p.path))
         }
-        Some(Ok(pr)) => (preview_lines(pr, iw, max_steps), pr.name.clone()),
+        Some(Ok(pr)) => {
+            let (lines, at) = preview_lines(pr, p, iw, max_steps);
+            cursor = at;
+            (lines, pr.name.clone())
+        }
     };
     let ready = matches!(&p.result, Some(Ok(_)));
     let fresh = matches!(&p.result, Some(Ok(pr)) if !pr.initialized);
@@ -755,9 +872,25 @@ fn draw_preview(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, p: &Previ
     }
     let body = Rect::new(inner.x, inner.y, inner.width, inner.height - 2);
     f.render_widget(Paragraph::new(lines), body);
+    if let Some((y, x)) = cursor
+        && (y as u16) < body.height
+    {
+        f.set_cursor_position(Position::new(body.x + x as u16, body.y + y as u16));
+    }
 
     let by = inner.bottom() - 1;
-    let buttons: Vec<(Span, Hit)> = if ready {
+    let buttons: Vec<(Span, Hit)> = if ready && p.live_in.is_some() {
+        vec![
+            (
+                button("save", true, false),
+                Hit::Key(KeyCode::Enter, KeyModifiers::NONE),
+            ),
+            (
+                button("cancel", false, false),
+                Hit::Key(KeyCode::Esc, KeyModifiers::NONE),
+            ),
+        ]
+    } else if ready {
         let primary = if fresh { "init" } else { "open" };
         vec![
             (button(primary, !p.cancel, false), key_hit('y')),
@@ -990,6 +1123,77 @@ mod tests {
         assert!(
             view(&app).preview.unwrap().result.is_none(),
             "previews again after"
+        );
+    }
+
+    #[test]
+    fn live_in_is_edited_before_the_first_build() {
+        let mut app = app(vec![tab("app")]);
+        key(&mut app, KeyCode::Char('A'));
+        app.on_msg(Msg::ReposFound(found()));
+        key(&mut app, KeyCode::Down);
+        key(&mut app, KeyCode::Enter);
+        let web: PathBuf = "/home/ada/code/web".into();
+        app.on_msg(Msg::InitPreview {
+            path: web.clone(),
+            result: Ok(preview(false)),
+        });
+        assert!(hints(&view(&app)).iter().any(|h| h.key == "l"));
+        key(&mut app, KeyCode::Char('l'));
+        let start = view(&app).preview.unwrap().live_in.unwrap().text;
+        assert_eq!(start, "/home/ada/code/web.clove");
+        assert!(render(&mut app, 100, 34).contains("live in /home/ada/code/web.clove"));
+        // Enter on the folder as it was writes nothing.
+        assert!(key(&mut app, KeyCode::Enter).is_empty());
+        assert!(view(&app).preview.unwrap().live_in.is_none());
+
+        key(&mut app, KeyCode::Char('l'));
+        app.on_input(TermEvent::Key(KeyEvent::new(
+            KeyCode::Char('u'),
+            KeyModifiers::CONTROL,
+        )));
+        typed(&mut app, "~/clones");
+        let fx = key(&mut app, KeyCode::Enter);
+        assert_eq!(
+            fx,
+            vec![Effect::SetLiveIn {
+                root: web.clone(),
+                name: "web".into(),
+                value: Some("~/clones".into()),
+                then: web.clone(),
+            }]
+        );
+        assert!(view(&app).preview.unwrap().result.is_none(), "previews again");
+
+        // A refused folder stays in the field, with why.
+        app.on_live_in_refused(
+            web.clone(),
+            Some("~/clones".into()),
+            "~/clones is not empty".into(),
+        );
+        app.on_msg(Msg::InitPreview {
+            path: web.clone(),
+            result: Ok(preview(false)),
+        });
+        let p = view(&app).preview.unwrap();
+        assert_eq!(p.live_in.unwrap().text, "~/clones");
+        assert!(render(&mut app, 100, 34).contains("✗ ~/clones is not empty"));
+        // 'y' types into the field instead of building.
+        assert!(key(&mut app, KeyCode::Char('y')).is_empty());
+        key(&mut app, KeyCode::Esc);
+        let p = view(&app).preview.unwrap();
+        assert!(p.live_in.is_none() && p.live_in_error.is_none());
+
+        // An empty field resets to the default.
+        key(&mut app, KeyCode::Char('l'));
+        app.on_input(TermEvent::Key(KeyEvent::new(
+            KeyCode::Char('u'),
+            KeyModifiers::CONTROL,
+        )));
+        let fx = key(&mut app, KeyCode::Enter);
+        assert!(
+            matches!(&fx[..], [Effect::SetLiveIn { value: None, .. }]),
+            "{fx:?}"
         );
     }
 

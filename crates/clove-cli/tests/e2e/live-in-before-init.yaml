@@ -1,0 +1,11 @@
+about: clone_root set before the first build is where clones live from the start, so Linux needs no rebuild to move them; init's plan says it can be changed first.
+fixture: basic
+steps:
+  - run: clove config set clone_root ${tmp}/clones --json
+    expect: { json: { key: clone_root, value: "${tmp}/clones" } }
+  - run: clove init --yes
+    expect: { stderr: ["clones/<name>", "clove config set clone_root <dir>"] }
+  - run: clove new a --json
+    expect: { json: { path: "${tmp}/clones/a/app" } }
+  - run: clove status --json
+    expect: { json: { clone_root: "${tmp}/clones", live_in_drift: null } }

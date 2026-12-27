@@ -166,12 +166,12 @@ export const api = {
 };
 
 /** Folder picker. Returns null when cancelled. */
-export async function pickFolder(): Promise<string | null> {
+export async function pickFolder(title = "Choose a git repository"): Promise<string | null> {
   if (!isTauri) {
     const { mockPickFolder } = await import("@/mock/backend");
-    return mockPickFolder();
+    return mockPickFolder(title);
   }
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const res = await open({ directory: true, multiple: false, title: "Choose a git repository" });
+  const res = await open({ directory: true, multiple: false, title });
   return typeof res === "string" ? res : null;
 }

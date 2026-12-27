@@ -1,3 +1,4 @@
+import { useIsMutating } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowLeft, ChevronRight, FolderGit2, FolderOpen, Loader } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -5,11 +6,12 @@ import { PathCode } from "@/components/path-code";
 import { Button } from "@/components/ui/button";
 import { CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { pickFolder } from "@/lib/api";
 import { ms, since, tildify } from "@/lib/format";
 import { startOp, useOps } from "@/lib/ops";
 import { isMac } from "@/lib/platform";
-import { useInitPreview, useRepoCandidates, useRepos } from "@/lib/queries";
+import { useInitPreview, useLiveInSet, useRepoCandidates, useRepos } from "@/lib/queries";
 import type { FstabPlan, InitPreview } from "@/lib/types";
 import { setUi, useUi } from "@/lib/ui";
 import { CommandPicker } from "./command-picker";
@@ -193,9 +195,11 @@ function Header({ repo, children }: { repo: Repo; children?: React.ReactNode }) 
 
 /** What `init` will do, before it does it. */
 function PreviewStage({ dir, back, build }: { dir: string; back: () => void; build: (p: InitPreview) => void }) {
-  const { data: p, error, isLoading } = useInitPreview(dir);
+  const { data: p, error, isLoading, isFetching } = useInitPreview(dir);
   const navigate = useNavigate();
   const { data: repos } = useRepos();
+  // Build with the folder just saved, and its /etc/fstab line on Linux.
+  const settling = useIsMutating({ mutationKey: ["live-in"] }) > 0 || isFetching;
   if (isLoading)
     return (
       <div className="flex items-center gap-2 px-5 py-6 text-[13px] text-muted-foreground">
@@ -233,7 +237,7 @@ function PreviewStage({ dir, back, build }: { dir: string; back: () => void; bui
             Open repository
           </Button>
         ) : (
-          <Button size="sm" autoFocus onClick={() => build(p)}>
+          <Button size="sm" autoFocus disabled={settling} onClick={() => build(p)}>
             Build golden image
           </Button>
         )}
@@ -327,16 +331,16 @@ export function PreviewDetails({ p }: { p: InitPreview }) {
             <dd className="font-mono">{p.exec}</dd>
           </>
         )}
+        <dt className="pt-1 text-muted-foreground">Live in</dt>
+        <dd className="min-w-0">
+          <LiveInField key={p.clone_root} p={p} />
+        </dd>
       </dl>
       <details className="group mt-4 text-[12.5px]">
         <summary className="flex w-fit items-center gap-1 rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronRight className="size-4 transition-transform group-open:rotate-90" /> Storage locations
         </summary>
         <dl className="mt-2 grid grid-cols-[98px_minmax(0,1fr)] gap-x-2 gap-y-2">
-          <dt className="text-muted-foreground">Clones</dt>
-          <dd>
-            <PathCode path={`${p.clone_root}/<name>`} />
-          </dd>
           <dt className="text-muted-foreground">{isMac ? "Disk image" : "Btrfs image"}</dt>
           <dd>
             <PathCode path={p.state} />
@@ -345,6 +349,66 @@ export function PreviewDetails({ p }: { p: InitPreview }) {
         </dl>
       </details>
     </>
+  );
+}
+
+/**
+ * Where clones live, set before the first build. On Linux the repo's volume
+ * stays where it first mounted, so moving clones later rebuilds everything.
+ */
+function LiveInField({ p }: { p: InitPreview }) {
+  const save = useLiveInSet(p.root);
+  const start = tildify(p.clone_root);
+  const [draft, setDraft] = useState(start);
+  const commit = (value: string) => {
+    const v = value.trim();
+    if (tildify(v) !== start) save.mutate(v || null);
+  };
+  const browse = async () => {
+    const dir = await pickFolder("Choose where clones live");
+    if (!dir) return;
+    setDraft(tildify(dir));
+    commit(dir);
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <Input
+          value={draft}
+          disabled={save.isPending}
+          aria-label="Where clones live"
+          aria-invalid={!!save.error}
+          className="h-7 min-w-0 flex-1 font-mono text-[12px]"
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (save.error) save.reset();
+          }}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit(draft);
+          }}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0 gap-1.5 text-[12.5px]"
+          disabled={save.isPending}
+          onClick={() => void browse()}
+        >
+          <FolderOpen className="size-3.5" /> Choose…
+        </Button>
+      </div>
+      {save.error ? (
+        <span role="alert" className="selectable text-[11.5px] text-destructive">
+          {String(save.error)}
+        </span>
+      ) : (
+        <span className="text-[11.5px] text-muted-foreground">
+          Each clone gets a folder in here. Saved to your settings for this repository
+          {isMac ? "." : "; change it now, as moving clones after the build means building again."}
+        </span>
+      )}
+    </div>
   );
 }
 

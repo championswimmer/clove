@@ -659,6 +659,20 @@ export function useConfigSet(root: string) {
   });
 }
 
+/**
+ * Before the first build: sets where clones live in your config for the repo
+ * (null resets it), then reads the preview again so it shows the new folder.
+ * Errors stay with the caller, to show next to the field.
+ */
+export function useLiveInSet(root: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ["live-in", root],
+    mutationFn: (value: string | null) => api.configSet(root, "you", "clone_root", value),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [keys.initPreview("")[0]] }),
+  });
+}
+
 export async function editConfig(path: string) {
   try {
     await api.editConfig(path);

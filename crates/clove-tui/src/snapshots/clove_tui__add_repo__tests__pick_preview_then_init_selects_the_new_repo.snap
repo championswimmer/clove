@@ -35,4 +35,4 @@ expression: s
 │ D doctor           ││                                                                            │
 │ S service          ││                                                                            │
 ╰────────────────────╯╰────────────────────────────────────────────────────────────────────────────╯
- ⏎ init  ←→ move  esc back
+ ⏎ init  ←→ move  l live in  esc back

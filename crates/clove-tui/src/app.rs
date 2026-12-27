@@ -63,6 +63,14 @@ pub enum Effect {
     FindRepos,
     /// Work out what `init` would do for this path.
     PreviewInit(PathBuf),
+    /// Before the first build: set `clone_root` in your config for the repo
+    /// (None resets it), then preview `then` again.
+    SetLiveIn {
+        root: PathBuf,
+        name: String,
+        value: Option<String>,
+        then: PathBuf,
+    },
     /// Suspend the TUI and run the conflict resolver (`update.resolver`) in
     /// a clone stopped on conflicts, then reload.
     Resolve {

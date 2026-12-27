@@ -4719,6 +4719,9 @@ fn bound(app: &App, k: KeyEvent) -> bool {
         Some(Modal::Diff(_)) => find(crate::diffview::KEYS, k).is_some(),
         Some(Modal::Job(_)) => find(job::KEYS, k).is_some(),
         Some(Modal::Background) => find(crate::modals::background::KEYS, k).is_some(),
+        Some(Modal::AddRepo(v)) if v.preview.as_ref().is_some_and(|p| p.live_in.is_some()) => {
+            find(crate::add_repo::LIVE_IN, k).is_some()
+        }
         Some(Modal::AddRepo(v)) if v.preview.is_some() => find(crate::add_repo::PREVIEW, k).is_some(),
         Some(Modal::AddRepo(_)) => find(crate::add_repo::PICK, k).is_some(),
     }

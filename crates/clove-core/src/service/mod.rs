@@ -172,6 +172,22 @@ fn source_note() -> PathBuf {
     crate::state_home().join("bin/clove.source")
 }
 
+/// What [`source_note`] records about the CLI: its path, size and mtime.
+/// Homebrew puts each version at a new path, but npm and `cargo install`
+/// replace the binary in place, so the path alone misses their upgrades.
+fn fingerprint(src: &Path) -> String {
+    let path = src.to_string_lossy();
+    let Ok(meta) = std::fs::metadata(src) else {
+        return path.into_owned();
+    };
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    format!("{path}\n{} {mtime}", meta.len())
+}
+
 fn is_service_exe(p: &Path) -> bool {
     let canon = |p: &Path| p.canonicalize().ok();
     canon(p).is_some_and(|me| Some(me) == canon(&service_exe()))
@@ -188,8 +204,8 @@ fn stage_exe() -> Result<PathBuf> {
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn stage(src: &Path, dst: &Path, note: &Path) -> Result<()> {
-    let src_s = src.to_string_lossy();
-    let same = std::fs::read_to_string(note).is_ok_and(|n| n.trim() == src_s);
+    let print = fingerprint(src);
+    let same = std::fs::read_to_string(note).is_ok_and(|n| n.trim() == print);
     if same && dst.is_file() {
         return Ok(());
     }
@@ -199,7 +215,7 @@ fn stage(src: &Path, dst: &Path, note: &Path) -> Result<()> {
     let tmp = dst.with_extension("new");
     std::fs::copy(src, &tmp).with_context(|| format!("copy {}", src.display()))?;
     std::fs::rename(&tmp, dst)?;
-    std::fs::write(note, src_s.as_bytes())?;
+    std::fs::write(note, print.as_bytes())?;
     Ok(())
 }
 
@@ -221,21 +237,22 @@ pub fn stale() -> bool {
         platform::watches_prs(),
         platform::runs(&service_exe()),
         note.as_deref(),
-        &src,
+        &fingerprint(&src),
     )
 }
 
 /// [`stale`] on its inputs: whether the PR watcher is installed (it came
 /// after the first two agents), whether the agents run the copy (None where
-/// there is no copy, on Linux), what the copy was made from, and the CLI now.
-fn needs_sync(prs: bool, runs_copy: Option<bool>, note: Option<&str>, src: &Path) -> bool {
+/// there is no copy, on Linux), what the copy was made from, and the
+/// [`fingerprint`] of the CLI now.
+fn needs_sync(prs: bool, runs_copy: Option<bool>, note: Option<&str>, src: &str) -> bool {
     if !prs {
         return true;
     }
     match runs_copy {
         None => false,
         Some(false) => true,
-        Some(true) => note.map(str::trim) != Some(&*src.to_string_lossy()),
+        Some(true) => note.map(str::trim) != Some(src),
     }
 }
 
@@ -260,9 +277,9 @@ mod tests {
 
     #[test]
     fn needs_sync_on_an_old_service_or_an_upgraded_cli() {
-        let v30 = Path::new("/opt/homebrew/Cellar/clove/0.1.30/bin/clove");
-        let v31 = Path::new("/opt/homebrew/Cellar/clove/0.1.31/bin/clove");
-        let note = Some("/opt/homebrew/Cellar/clove/0.1.30/bin/clove\n");
+        let v30 = "/opt/homebrew/Cellar/clove/0.1.30/bin/clove\n10 1";
+        let v31 = "/opt/homebrew/Cellar/clove/0.1.31/bin/clove\n10 2";
+        let note = Some("/opt/homebrew/Cellar/clove/0.1.30/bin/clove\n10 1\n");
         assert!(
             needs_sync(true, Some(false), None, v31),
             "agents written by an older clove"
@@ -273,6 +290,11 @@ mod tests {
             "brew upgrade without a sync"
         );
         assert!(needs_sync(true, Some(true), None, v30), "copy with no note");
+        let npm = "/n/@pborck/clove-darwin-arm64/bin/clove";
+        assert!(
+            needs_sync(true, Some(true), Some(npm), &format!("{npm}\n10 2")),
+            "note from before the size and mtime, or npm upgrade in place"
+        );
         assert!(!needs_sync(true, None, None, v31), "no copy on this platform");
         assert!(needs_sync(false, Some(true), note, v30), "no PR watcher yet");
         assert!(needs_sync(false, None, None, v31), "no PR watcher yet, on Linux");
@@ -324,13 +346,17 @@ mod tests {
         std::fs::write(&src, "one").unwrap();
         stage(&src, &dst, &note).unwrap();
         assert_eq!(std::fs::read_to_string(&dst).unwrap(), "one");
-        assert_eq!(std::fs::read_to_string(&note).unwrap(), src.to_string_lossy());
-        // Same source: left alone, even if the bytes changed under it.
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), fingerprint(&src));
+        // Same source, unchanged: left alone.
         let ino = |p: &Path| std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(p).unwrap());
         let before = ino(&dst);
-        std::fs::write(&src, "one!").unwrap();
         stage(&src, &dst, &note).unwrap();
         assert_eq!(ino(&dst), before);
+        // Same source upgraded in place (npm, cargo install): copied again.
+        std::fs::write(&src, "one!").unwrap();
+        stage(&src, &dst, &note).unwrap();
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "one!");
+        let before = ino(&dst);
         // A new source lands as a new file, so a running copy keeps its pages.
         let v2 = t.path().join("v2");
         std::fs::write(&v2, "two").unwrap();

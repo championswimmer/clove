@@ -3922,6 +3922,46 @@ fn b_picks_a_checkpoint_and_offers_force_when_in_use() {
 }
 
 #[test]
+fn an_update_refused_for_uncommitted_changes_offers_to_autostash_once() {
+    let mut app = app();
+    app.modal = None;
+    let name = app.selected_clone().unwrap().name.clone();
+    let task = Task::Update {
+        name: name.clone(),
+        step: UpdateStep::Run,
+    };
+    let Some(Effect::Spawn { id, .. }) = app.spawn(task, After::Nothing).first().cloned() else {
+        panic!("no spawn")
+    };
+    app.modal = None;
+    let dirty = clove_core::Refusal::Dirty { clone: name.clone() };
+    app.on_msg(Msg::Done(id, Err(anyhow::Error::new(dirty).into())));
+    let Some(Modal::AutostashOffer(o)) = &app.modal else {
+        panic!("no autostash offer: {:?}", app.toasts)
+    };
+    assert_eq!(o.name, name);
+    assert!(app.toasts.iter().all(|t| t.kind != ToastKind::Err));
+    let (s, _) = render(&mut app, 120, 28);
+    assert!(s.contains("autostash and update"), "{s}");
+    let fx = key(&mut app, KeyCode::Char('y'));
+    let Some(Effect::Spawn { id, .. }) = fx.first().cloned() else {
+        panic!("{fx:?}")
+    };
+    assert!(matches!(
+        &app.job(id).unwrap().task,
+        Task::Update { name: n, step: UpdateStep::Autostash } if *n == name
+    ));
+    assert!(app.modal.is_none());
+    // Refused again with autostash on (it can't be): a plain error, no loop.
+    app.on_msg(Msg::Done(
+        id,
+        Err(anyhow::Error::new(clove_core::Refusal::Dirty { clone: name.clone() }).into()),
+    ));
+    assert!(app.modal.is_none());
+    assert!(app.toasts.iter().any(|t| t.kind == ToastKind::Err));
+}
+
+#[test]
 fn f_forks_with_a_prefilled_free_name() {
     let mut app = app_with(true, forked_clones());
     let fx = key(&mut app, KeyCode::Char('f'));
@@ -4714,6 +4754,7 @@ fn bound(app: &App, k: KeyEvent) -> bool {
         Some(Modal::Usage(_)) => find(crate::modals::usage::KEYS, k).is_some(),
         Some(Modal::Schedule(_)) => find(crate::modals::schedule::KEYS, k).is_some(),
         Some(Modal::ResolveOffer(_)) => find(resolve::KEYS, k).is_some(),
+        Some(Modal::AutostashOffer(_)) => find(crate::modals::autostash::KEYS, k).is_some(),
         Some(Modal::Settings(v)) if v.editing.is_some() => find(settings::EDIT, k).is_some(),
         Some(Modal::Settings(_)) => find(settings::KEYS, k).is_some(),
         Some(Modal::Diff(_)) => find(crate::diffview::KEYS, k).is_some(),
@@ -4869,6 +4910,11 @@ fn every_footer_hint_is_a_bound_key() {
         focus_no: false,
     }));
     check(&a, "resolve offer");
+    a.modal = Some(Modal::AutostashOffer(crate::modals::autostash::AutostashOffer {
+        name: "feat-login".into(),
+        focus_no: false,
+    }));
+    check(&a, "autostash offer");
     a.modal = Some(Modal::Gc(GcView {
         result: Some(Cleanup {
             leftovers: vec!["old image".into()],

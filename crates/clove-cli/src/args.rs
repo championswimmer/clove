@@ -709,9 +709,13 @@ pub struct UpdateArgs {
     /// Rebase onto the base (overrides `update.strategy = "merge"`).
     #[arg(long)]
     pub rebase: bool,
-    /// Set uncommitted changes aside and reapply them after.
-    #[arg(long)]
+    /// Set uncommitted changes aside and reapply them after (default: the
+    /// `update.autostash` setting).
+    #[arg(long, conflicts_with = "no_autostash")]
     pub autostash: bool,
+    /// Refuse uncommitted changes, even with `update.autostash` on.
+    #[arg(long)]
+    pub no_autostash: bool,
     /// After fixing and `git add`-ing the conflicts: finish the update.
     #[arg(long = "continue", conflicts_with_all = ["abort", "all"])]
     pub continue_: bool,

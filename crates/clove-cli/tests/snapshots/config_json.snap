@@ -59,7 +59,8 @@ exit: 0
   },
   "update": {
     "strategy": "rebase",
-    "resolver": "claude"
+    "resolver": "claude",
+    "autostash": false
   },
   "sources": [
     "[TMP]/app/.clove.toml"

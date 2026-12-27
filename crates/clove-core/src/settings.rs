@@ -104,7 +104,13 @@ pub fn resolve(files: &[Option<toml::Table>; 3], cfg: &Config) -> Vec<FieldState
                     .and_then(|t| lookup(t, f.key))
                     .map(|v| show(f.kind, v))
             });
-            let source = Layer::ALL.into_iter().rev().find(|l| layers[l.index()].is_some());
+            let applies = |l: &Layer| !(f.personal && *l == Layer::Team);
+            let source = Layer::ALL
+                .into_iter()
+                .rev()
+                .find(|l| applies(l) && layers[l.index()].is_some());
+            let note = (f.personal && layers[Layer::Team.index()].is_some())
+                .then(|| format!("{} is personal: the team file's value is ignored", f.key));
             let effective = match (source, f.default) {
                 (Some(l), _) => layers[l.index()].clone().unwrap_or_default(),
                 (None, DefaultValue::Value(v)) => v.to_string(),
@@ -122,7 +128,7 @@ pub fn resolve(files: &[Option<toml::Table>; 3], cfg: &Config) -> Vec<FieldState
                 layers,
                 effective,
                 source,
-                note: None,
+                note,
             }
         })
         .collect()
@@ -201,6 +207,19 @@ fn parse_size(s: &str) -> Result<String> {
         bail!("bad size {s:?}: use K, M, G or T, e.g. 300G");
     }
     Ok(format!("{n}{unit}"))
+}
+
+/// Refuses to write a [`Field::personal`] setting to the team file: it
+/// would change what `clove update` does to everyone's uncommitted work,
+/// agents' included.
+pub fn check_layer(layer: Layer, key: &str) -> Result<()> {
+    let f = field(key)?;
+    if f.personal && layer == Layer::Team {
+        bail!(
+            "{key} is personal, so the team file can't set it: set it for you in this repo, or for all repos"
+        );
+    }
+    Ok(())
 }
 
 /// Validates `input` for the field and turns it into a TOML value.
@@ -617,8 +636,10 @@ warm = \"pnpm install\"
 
     #[test]
     fn states_pick_the_highest_layer() {
-        let team: toml::Table =
-            toml::from_str("fetch = false\nenv = { A = \"1\" }\n[refresh]\nmax_behind = 5\n").unwrap();
+        let team: toml::Table = toml::from_str(
+            "fetch = false\nenv = { A = \"1\" }\n[refresh]\nmax_behind = 5\n[update]\nautostash = true\n",
+        )
+        .unwrap();
         let you: toml::Table = toml::from_str("fetch = true\nfetch_interval = 600\n").unwrap();
         let cfg = Config {
             base: "origin/trunk".into(),
@@ -665,6 +686,26 @@ warm = \"pnpm install\"
         let base = get("base");
         assert_eq!((base.effective.as_str(), base.source), ("origin/trunk", None));
         assert_eq!(get("image_size").effective, "300G");
+        let autostash = get("update.autostash");
+        assert_eq!(
+            (autostash.effective.as_str(), autostash.source),
+            ("false", None),
+            "the team file can't set a personal setting"
+        );
+        assert!(autostash.note.as_deref().unwrap().contains("ignored"));
+        assert_eq!(get("fetch").note, None);
+    }
+
+    #[test]
+    fn personal_settings_refuse_the_team_layer() {
+        assert_eq!(config::TEAM_LAYER, Layer::Team.index());
+        let e = check_layer(Layer::Team, "update.autostash")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("personal"), "{e}");
+        check_layer(Layer::You, "update.autostash").unwrap();
+        check_layer(Layer::All, "update.autostash").unwrap();
+        check_layer(Layer::Team, "update.strategy").unwrap();
     }
 
     #[test]

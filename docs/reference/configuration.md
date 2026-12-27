@@ -21,6 +21,7 @@ Keys of `~/.config/clove/config.toml`, `.clove.toml` and `~/.config/clove/repos/
 | `copy` | list of strings | detected | files only your checkout has, copied into clones; comma separated pathspecs that replace the detected ones |
 | `update.strategy` | `rebase`, `merge` | `rebase` | how clove update brings a clone's branch onto the latest base |
 | `update.resolver` | string | `claude` | offered when an update stops on conflicts: run in the clone with a prompt; e.g. claude --model opus, codex; off turns it off |
+| `update.autostash` | bool | `false` | clove update sets uncommitted changes aside and reapplies them after, as with --autostash; --no-autostash skips it once; your files only, not the team's |
 
 ## steps
 

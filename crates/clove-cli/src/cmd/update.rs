@@ -67,7 +67,13 @@ pub fn update(ctx: &Ctx, a: &UpdateArgs) -> Result<()> {
     }
     let opts = UpdateOptions {
         strategy,
-        autostash: a.autostash,
+        autostash: if a.autostash {
+            Some(true)
+        } else if a.no_autostash {
+            Some(false)
+        } else {
+            None
+        },
         fetch: fetch && names.len() == 1,
     };
     let r = ctx.reporter();
@@ -104,10 +110,31 @@ pub fn update(ctx: &Ctx, a: &UpdateArgs) -> Result<()> {
             }
             continue;
         }
-        let res = match mode {
+        let mut res = match mode {
             Mode::Continue => c.update_continue(name, r),
             _ => c.update(name, &opts, r),
         };
+        // Offered only to a person at a terminal, one clone at a time.
+        if let Err(e) = &res
+            && matches!(
+                clove_core::Refusal::of(e),
+                Some(clove_core::Refusal::Dirty { .. })
+            )
+            && names.len() == 1
+            && !a.no_autostash
+            && ctx.interactive()
+            && ask(
+                "Set the changes aside and reapply them after this update?",
+                &[format!("{name} has uncommitted changes")],
+                false,
+            )?
+        {
+            let once = UpdateOptions {
+                autostash: Some(true),
+                ..opts.clone()
+            };
+            res = c.update(name, &once, r);
+        }
         match res {
             Ok(u) => {
                 let conflict = matches!(u, Update::Conflict { .. });

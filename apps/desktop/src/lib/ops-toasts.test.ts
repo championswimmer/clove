@@ -2,12 +2,13 @@ import type { QueryClient } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const handlers = new Map<string, (payload: unknown) => void>();
+const invoke = vi.fn(async (..._args: unknown[]) => null);
 vi.mock("./bridge", () => ({
   listen: async (event: string, cb: (payload: unknown) => void) => {
     handlers.set(event, cb);
     return () => {};
   },
-  invoke: async () => null,
+  invoke,
   isTauri: false,
 }));
 const toast = Object.assign(vi.fn(), { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() });
@@ -47,5 +48,25 @@ describe("removal toasts", () => {
       "Moved c to the trash",
       expect.objectContaining({ id: "trash:/code/app" }),
     );
+  });
+});
+
+describe("update refused for uncommitted changes", () => {
+  it("offers to autostash this update once, and sends it with autostash on", () => {
+    const req = { kind: "update", root: "/code/app", name: "feat-x" };
+    fire("op-started", { id: "u1", at: 1, op: req });
+    fire("op-finished", {
+      id: "u1",
+      at: 2,
+      ok: false,
+      error: { kind: "dirty", message: "`feat-x` has uncommitted changes" },
+      result: null,
+    });
+    expect(getOps().some((o) => o.id === "u1")).toBe(false);
+    const [title, opts] = toast.warning.mock.calls.at(-1) ?? [];
+    expect(title).toBe("feat-x has uncommitted changes");
+    expect(opts.action.label).toBe("Autostash and update");
+    opts.action.onClick();
+    expect(JSON.stringify(invoke.mock.calls.at(-1))).toContain('"autostash":true');
   });
 });

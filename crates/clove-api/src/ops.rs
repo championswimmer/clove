@@ -406,7 +406,7 @@ pub fn run(op: &OpRequest, r: &dyn clove_core::Reporter) -> anyhow::Result<serde
             match step {
                 UpdateStep::Run => {
                     let opts = clove_core::update::UpdateOptions {
-                        autostash: *autostash,
+                        autostash: autostash.then_some(true),
                         ..Default::default()
                     };
                     serde_json::to_value(c.update(name, &opts, r)?)?

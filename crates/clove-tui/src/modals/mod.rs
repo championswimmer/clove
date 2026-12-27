@@ -2,6 +2,7 @@
 //! work.
 
 pub mod adopt;
+pub mod autostash;
 pub mod background;
 pub mod close;
 pub mod deinit;

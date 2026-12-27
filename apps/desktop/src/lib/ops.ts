@@ -325,6 +325,17 @@ export function wireOps(qc: QueryClient, hooks: Hooks) {
         description: `By ${busyBy(op.errorUsers)}. Rewinding anyway unmounts it: shells inside need cd $PWD, editors may lose unsaved work.`,
         action: { label: "Rewind anyway", onClick: () => void startOp({ ...req, force: true }) },
       });
+    } else if (op.status === "error" && op.req.kind === "update" && !op.req.autostash && op.errorKind === "dirty") {
+      // Offer to set the changes aside for this update only.
+      const req = op.req;
+      forgetOp(op.id);
+      toast.warning(`${req.name} has uncommitted changes`, {
+        id: `${op.id}:note`,
+        duration: Number.POSITIVE_INFINITY,
+        description:
+          "Commit them, or set them aside and reapply them after this update. The update.autostash setting does this every time.",
+        action: { label: "Autostash and update", onClick: () => void startOp({ ...req, autostash: true }) },
+      });
     } else if (op.status === "ok" && later) {
       note();
       toast.info(`${op.subject} is in use`, {

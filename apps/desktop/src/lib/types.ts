@@ -581,7 +581,7 @@ export type CloveEvent =
 export type OpStarted = { id: string; at: number; op: OpRequest };
 export type OpEvent = { id: string; at: number; event: CloveEvent };
 /** A refusal the UI acts on: a busy volume (rewind), a clone in use (rename). */
-export type ErrorKind = "busy" | "in_use" | "cancelled";
+export type ErrorKind = "busy" | "in_use" | "cancelled" | "dirty";
 /** A failed command or op (clove-desktop's `CmdError`). `users`: who holds the clone. */
 export type CmdError = { kind: ErrorKind | null; message: string; users?: string[] };
 export type OpFinished = { id: string; at: number; ok: boolean; error: CmdError | null; result: unknown };
@@ -657,6 +657,8 @@ export type FieldState = {
   kind: FieldKind;
   help: string;
   default: { value: string } | "resolved";
+  /** Only your own files set it: clove ignores it in the team file. */
+  personal?: boolean;
   /** Per layer, in LAYERS order; null where that file doesn't set it. */
   layers: (string | null)[];
   effective: string;

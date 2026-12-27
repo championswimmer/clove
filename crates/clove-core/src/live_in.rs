@@ -118,6 +118,7 @@ impl Clove {
     /// [`settings::set`], refusing on Linux a `clone_root` the repo's volume
     /// would mount over; the file is then left as it was.
     pub fn set_setting(&self, layer: Layer, key: &str, input: &str) -> Result<String> {
+        settings::check_layer(layer, key)?;
         self.guard_live_in(layer, key, |p| settings::set(p, key, input))
     }
 

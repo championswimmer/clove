@@ -339,8 +339,18 @@ const FIELDS: [string, string, string, FieldKind, string | null, string][] = [
     "10%, up to 50G",
     "below this much free disk the oldest trash goes early: a size (50G) or a share (10%); 0 never",
   ],
+  [
+    "update.autostash",
+    "autostash",
+    "clones",
+    { type: "bool" },
+    "false",
+    "clove update sets uncommitted changes aside and reapplies them after; your files only, not the team's",
+  ],
   ["agents.auto_update", "update agents", "agents", { type: "bool" }, "true", "refresh agent setup on upgrade"],
 ];
+// Settings only your own files set; clove ignores them in the team file.
+const PERSONAL = new Set(["update.autostash"]);
 const LAYER_IDS: Layer[] = ["all", "team", "you"];
 // Suggestions "added to your config" per repo, so they leave the list.
 const appliedSuggestions = new Map<string, string[]>();
@@ -352,7 +362,8 @@ function mockFields(r: MockRepo): FieldState[] {
   const set = settings.get(r.status.root) ?? [{}, {}, {}];
   return FIELDS.map(([key, label, section, kind, def, help]) => {
     const layers = set.map((l) => l[key] ?? null);
-    const at = [2, 1, 0].find((i) => layers[i] !== null);
+    const personal = PERSONAL.has(key);
+    const at = [2, 1, 0].find((i) => layers[i] !== null && !(personal && i === 1));
     const resolved = key === "base" ? r.status.base : r.status.clone_root;
     return {
       key,
@@ -364,7 +375,13 @@ function mockFields(r: MockRepo): FieldState[] {
       layers,
       effective: at === undefined ? (def ?? resolved) : (layers[at] as string),
       source: at === undefined ? null : LAYER_IDS[at],
-      note: key === "clone_root" ? (lifted(drift(r), driftNote) ?? null) : null,
+      personal,
+      note:
+        key === "clone_root"
+          ? (lifted(drift(r), driftNote) ?? null)
+          : personal && layers[1] !== null
+            ? `${key} is personal: the team file's value is ignored`
+            : null,
     };
   });
 }
@@ -374,6 +391,8 @@ function mockSet(root: string, layer: Layer, key: string, value: string | null):
   if (!f) throw new Error(`unknown setting "${key}"`);
   const kind = f[3];
   const v = value?.trim();
+  if (v !== undefined && layer === "team" && PERSONAL.has(key))
+    throw new Error(`${key} is personal, so the team file can't set it: set it for you in this repo, or for all repos`);
   if (v !== undefined) {
     if (kind.type === "choice" && !kind.options.includes(v))
       throw new Error(`${key}: use one of ${kind.options.join(", ")}`);
@@ -832,7 +851,13 @@ async function runOp(id: string, op: OpRequest): Promise<unknown> {
           failed_steps: [],
         };
       }
-      if (c.dirty) throw new Error(`\`${c.name}\` has uncommitted changes; commit them, or update with autostash`);
+      const mine = settings.get(op.root) ?? [{}, {}, {}];
+      const autostash = op.autostash || (mine[2]["update.autostash"] ?? mine[0]["update.autostash"]) === "true";
+      if (c.dirty && !autostash)
+        throw new CloveError({
+          kind: "dirty",
+          message: `\`${c.name}\` has uncommitted changes; commit them, or \`clove update --autostash ${c.name}\` to set them aside and reapply them after`,
+        });
       const n = c.behind ?? 0;
       if (!n) return { result: "up_to_date", base: "origin/main" };
       await play(id, [

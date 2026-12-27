@@ -2272,6 +2272,7 @@ pub(crate) fn hints(app: &App) -> Vec<Hint> {
     match &app.modal {
         Some(Modal::New(_)) => new::hints(),
         Some(Modal::ResolveOffer(_)) => resolve::hints(),
+        Some(Modal::AutostashOffer(_)) => crate::modals::autostash::hints(),
         Some(Modal::Fork(_)) => fork::hints(),
         Some(Modal::Rewind(v)) => rewind::hints(v),
         Some(Modal::Procs(v)) => procs::hints(v),
@@ -2508,6 +2509,7 @@ fn draw_modal(f: &mut Frame, app: &App, out: &mut Drawn, area: Rect, s: &Screen)
         Modal::Close(r) => close::draw(f, app, out, area, r),
         Modal::Deinit(v) => crate::modals::deinit::draw(f, app, out, area, v),
         Modal::ResolveOffer(o) => resolve::draw(f, out, area, o),
+        Modal::AutostashOffer(o) => crate::modals::autostash::draw(f, out, area, o),
         Modal::Gc(g) => gc::draw(f, app, out, area, g),
         Modal::Doctor(d) => doctor::draw(f, app, out, area, d),
         Modal::Machines(v) => crate::modals::machines::draw(f, out, area, v),

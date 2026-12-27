@@ -543,19 +543,21 @@ Arguments:
   [CLONES]...  Clones (default: the one you are in)
 
 Options:
-      --all        Every clone of this repo; one with a conflict doesn't stop the others
-  -C <DIR>         Run as if started in <DIR>
-      --json       Machine-readable output on stdout
-      --merge      Merge the base instead of rebasing (default: the `update.strategy` setting)
-      --rebase     Rebase onto the base (overrides `update.strategy = "merge"`)
-  -v, --verbose    Show every line of step output
-      --autostash  Set uncommitted changes aside and reapply them after
-      --continue   After fixing and `git add`-ing the conflicts: finish the update
-      --abort      Undo a stopped update: the branch goes back to where it was
-      --no-fetch   Use the base as last fetched
-      --resolve    On conflicts, start the resolver (`update.resolver`, claude by default) without
-                   asking; on a clone already stopped, start it now
-  -h, --help       Print help
+      --all           Every clone of this repo; one with a conflict doesn't stop the others
+  -C <DIR>            Run as if started in <DIR>
+      --json          Machine-readable output on stdout
+      --merge         Merge the base instead of rebasing (default: the `update.strategy` setting)
+      --rebase        Rebase onto the base (overrides `update.strategy = "merge"`)
+  -v, --verbose       Show every line of step output
+      --autostash     Set uncommitted changes aside and reapply them after (default: the
+                      `update.autostash` setting)
+      --no-autostash  Refuse uncommitted changes, even with `update.autostash` on
+      --continue      After fixing and `git add`-ing the conflicts: finish the update
+      --abort         Undo a stopped update: the branch goes back to where it was
+      --no-fetch      Use the base as last fetched
+      --resolve       On conflicts, start the resolver (`update.resolver`, claude by default)
+                      without asking; on a clone already stopped, start it now
+  -h, --help          Print help
 --- stderr
 $ clove checkpoint --help
 exit: 0
@@ -1016,6 +1018,9 @@ Arguments:
           - update.strategy:    how clove update brings a clone's branch onto the latest base
           - update.resolver:    offered when an update stops on conflicts: run in the clone with a
             prompt; e.g. claude --model opus, codex; off turns it off
+          - update.autostash:   clove update sets uncommitted changes aside and reapplies them
+            after, as with --autostash; --no-autostash skips it once; your files only, not the
+            team's
           - agents.auto_update: after a clove upgrade, refresh the agent setup clove agents install
             wrote; read from ~/.config/clove/config.toml only
 
@@ -1074,6 +1079,9 @@ Arguments:
           - update.strategy:    how clove update brings a clone's branch onto the latest base
           - update.resolver:    offered when an update stops on conflicts: run in the clone with a
             prompt; e.g. claude --model opus, codex; off turns it off
+          - update.autostash:   clove update sets uncommitted changes aside and reapplies them
+            after, as with --autostash; --no-autostash skips it once; your files only, not the
+            team's
           - agents.auto_update: after a clove upgrade, refresh the agent setup clove agents install
             wrote; read from ~/.config/clove/config.toml only
 
@@ -1145,6 +1153,9 @@ Arguments:
           - update.strategy:    how clove update brings a clone's branch onto the latest base
           - update.resolver:    offered when an update stops on conflicts: run in the clone with a
             prompt; e.g. claude --model opus, codex; off turns it off
+          - update.autostash:   clove update sets uncommitted changes aside and reapplies them
+            after, as with --autostash; --no-autostash skips it once; your files only, not the
+            team's
           - agents.auto_update: after a clove upgrade, refresh the agent setup clove agents install
             wrote; read from ~/.config/clove/config.toml only
 

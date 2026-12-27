@@ -771,10 +771,11 @@ fn full_lifecycle() {
             "echo x > other.txt && git add other.txt && git commit -qm other && git push -q origin main",
         );
         std::fs::write(u.path.join("mine.txt"), "dirty\n").unwrap();
-        let e = up(&UpdateOptions::default()).unwrap_err().to_string();
-        assert!(e.contains("uncommitted"), "{e}");
+        let e = up(&UpdateOptions::default()).unwrap_err();
+        assert!(e.to_string().contains("uncommitted"), "{e}");
+        assert_eq!(clove_core::Refusal::of(&e).map(|r| r.kind()), Some("dirty"));
         let r = up(&UpdateOptions {
-            autostash: true,
+            autostash: Some(true),
             ..Default::default()
         })
         .unwrap();

@@ -1059,6 +1059,7 @@ impl App {
             Modal::Usage(v) => self.usage_key(v, k),
             Modal::Schedule(v) => self.schedule_key(v, k),
             Modal::ResolveOffer(o) => self.resolve_offer_key(o, k),
+            Modal::AutostashOffer(o) => self.autostash_offer_key(o, k),
             Modal::Settings(v) => self.settings_key(v, k),
             Modal::Diff(v) => self.diff_key(v, k),
             Modal::Job(id) => self.job_key(id, k),

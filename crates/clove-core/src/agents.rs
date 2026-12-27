@@ -110,7 +110,9 @@ config diff and ask before writing (`.clove.toml` for the team,
     clove update --merge           # merge the base instead (default: the update.strategy setting)
     clove update --autostash       # with uncommitted changes: set them aside, reapply after
 
-Without `--autostash`, uncommitted changes are refused. On conflicts it
+Without `--autostash`, uncommitted changes are refused, unless the user
+turned on their personal `update.autostash` setting; then they are set aside
+and reapplied, and `--no-autostash` refuses them anyway. On conflicts it
 stops in git's usual rebase or merge state, lists the files (`--json`:
 `files`) and exits 1. Fix them, `git add` them, then
 `clove update --continue`; `clove update --abort` puts the branch back. After

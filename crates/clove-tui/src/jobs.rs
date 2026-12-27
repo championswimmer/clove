@@ -208,7 +208,7 @@ impl App {
             Task::Doctor => self.doctor_failed(&first),
             _ => {}
         }
-        if !self.rewind_refused(task, &e) {
+        if !self.rewind_refused(task, &e) && !self.update_refused(task, &e) {
             fin.toast(ToastKind::Err, format!("{}: {first}", job_title(task)));
         }
         first

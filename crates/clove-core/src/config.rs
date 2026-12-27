@@ -114,6 +114,9 @@ pub struct UpdateFile {
     /// Command offered to resolve conflicts, run in the clone with a prompt
     /// as its last argument; "off" turns the offer off.
     pub resolver: Option<String>,
+    /// Set uncommitted changes aside and reapply them after, as if
+    /// `--autostash`. Personal: ignored in the team file.
+    pub autostash: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -168,6 +171,10 @@ pub struct Field {
     pub kind: Kind,
     pub help: &'static str,
     pub default: DefaultValue,
+    /// Only your own files set it (all repos, you in this repo): the team
+    /// file can't, and clove ignores it there.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub personal: bool,
 }
 
 const fn field(
@@ -185,6 +192,16 @@ const fn field(
         kind,
         help,
         default,
+        personal: false,
+    }
+}
+
+impl Field {
+    const fn personal(self) -> Field {
+        Field {
+            personal: true,
+            ..self
+        }
     }
 }
 
@@ -365,6 +382,15 @@ pub const FIELDS: &[Field] = &[
         "offered when an update stops on conflicts: run in the clone with a prompt; e.g. claude --model opus, codex; off turns it off",
     ),
     field(
+        "update.autostash",
+        "autostash",
+        "clones",
+        Kind::Bool,
+        Is("false"),
+        "clove update sets uncommitted changes aside and reapplies them after, as with --autostash; --no-autostash skips it once; your files only, not the team's",
+    )
+    .personal(),
+    field(
         "agents.auto_update",
         "update agents",
         "agents",
@@ -528,6 +554,7 @@ pub struct UpdatePolicy {
     pub strategy: crate::update::Strategy,
     /// None when off.
     pub resolver: Option<String>,
+    pub autostash: bool,
 }
 
 /// Parses "90", "30m", "12h", "2d" into seconds.
@@ -788,6 +815,9 @@ pub fn layer_paths(repo_root: &Path, repo_name: &str) -> [(&'static str, PathBuf
     ]
 }
 
+/// The index of the team's `.clove.toml` in [`layer_paths`].
+pub const TEAM_LAYER: usize = 1;
+
 /// Starting point for a new config file: every key optional and commented out.
 pub const TEMPLATE: &str = "\
 # clove settings. Every key is optional; later layers win:
@@ -852,9 +882,13 @@ impl Config {
         // Lowest to highest precedence: personal defaults, the repo's shared
         // file, then personal overrides for this repo.
         let mut layers = vec![];
-        for (_, path) in layer_paths(repo_root, repo_name) {
+        let mut personal = vec![];
+        for (i, (_, path)) in layer_paths(repo_root, repo_name).into_iter().enumerate() {
             if let Some(f) = read(&path)? {
                 sources.push(path);
+                if i != TEAM_LAYER {
+                    personal.push(f.clone());
+                }
                 layers.push(f);
             }
         }
@@ -967,6 +1001,7 @@ impl Config {
                     Some(r) => Some(r.trim().to_string()),
                     None => Some("claude".into()),
                 },
+                autostash: pick(&personal, |l| l.update.as_ref().and_then(|u| u.autostash)).unwrap_or(false),
             },
             sources,
         })
@@ -1109,6 +1144,20 @@ mod layer_tests {
         assert_ne!(a, b);
         assert!(b.contains("-other-app|app-"), "{b}");
         assert!(a.ends_with(&crate::repo::repo_id(&repo, "app")), "{a}");
+
+        // update.autostash: personal files only; the team file can't turn it on.
+        let autostash = || {
+            Config::load(&repo, "app", || "HEAD".into())
+                .unwrap()
+                .update
+                .autostash
+        };
+        std::fs::write(repo.join(REPO_FILE), "[update]\nautostash = true\n").unwrap();
+        assert!(!autostash(), "the team file is ignored");
+        std::fs::write(cfg.join("config.toml"), "[update]\nautostash = true\n").unwrap();
+        assert!(autostash(), "all repos turns it on");
+        std::fs::write(cfg.join("repos/app.toml"), "[update]\nautostash = false\n").unwrap();
+        assert!(!autostash(), "you in this repo wins");
     }
 
     #[test]
@@ -1293,6 +1342,7 @@ mod schema_tests {
             update: Some(UpdateFile {
                 strategy: Some(crate::update::Strategy::Merge),
                 resolver: Some("claude".into()),
+                autostash: Some(true),
             }),
             agents: Some(AgentsFile {
                 auto_update: Some(false),

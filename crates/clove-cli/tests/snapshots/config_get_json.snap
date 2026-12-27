@@ -432,6 +432,27 @@ exit: 0
     "note": null
   },
   {
+    "key": "update.autostash",
+    "label": "autostash",
+    "section": "clones",
+    "kind": {
+      "type": "bool"
+    },
+    "help": "clove update sets uncommitted changes aside and reapplies them after, as with --autostash; --no-autostash skips it once; your files only, not the team's",
+    "default": {
+      "value": "false"
+    },
+    "personal": true,
+    "layers": [
+      null,
+      null,
+      null
+    ],
+    "effective": "false",
+    "source": null,
+    "note": null
+  },
+  {
     "key": "agents.auto_update",
     "label": "update agents",
     "section": "agents",

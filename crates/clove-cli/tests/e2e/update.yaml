@@ -1,4 +1,4 @@
-about: update rebases a clone onto the latest base, stops on conflicts, and --continue, --abort, --autostash, --merge/--rebase, --no-fetch, --all, --resolve (a fake claude).
+about: update rebases a clone onto the latest base, stops on conflicts, and --continue, --abort, --autostash, --no-autostash and update.autostash, --merge/--rebase, --no-fetch, --all, --resolve (a fake claude).
 bin:
   claude: |
     #!/bin/sh
@@ -67,6 +67,26 @@ steps:
   - run: git status --porcelain
     in: ${u}
     expect: { stdout: [" M mine.txt"] }
+
+  - name: update.autostash in the team file is ignored, and config set refuses it there
+    sh: printf '[update]\nautostash = true\n' >> .clove.toml
+  - sh: echo bb > bb.txt && git add bb.txt && git commit -qm bb && git push -q origin main
+    in: ${seed}
+  - run: clove update feat-u --json
+    expect: { exit: 1, json: [{ clone: feat-u, error: "~--autostash" }] }
+  - run: clove config set update.autostash true --layer team
+    expect: { exit: 1, stderr: ["update.autostash is personal"] }
+  - sh: git checkout -q -- .clove.toml
+
+  - name: update.autostash set as your own setting autostashes; --no-autostash refuses once
+    run: clove config set update.autostash true --json
+    expect: { json: { key: update.autostash, value: "true" } }
+  - run: clove update feat-u --no-autostash --json
+    expect: { exit: 1, json: [{ clone: feat-u, error: "~uncommitted changes" }] }
+  - run: clove update feat-u --json
+    expect: { json: [{ update: { result: updated, commits: 1 } }], exist: ["${u}/bb.txt"], contains: { "${u}/mine.txt": "mine\nwip" } }
+  - run: clove config unset update.autostash --json
+    expect: { json: { removed: true } }
 
   - name: --merge merges the base instead
     sh: echo c > c.txt && git add c.txt && git commit -qm c && git push -q origin main

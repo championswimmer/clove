@@ -366,7 +366,8 @@ clove update [OPTIONS] [CLONES]...
 | `--all` | Every clone of this repo; one with a conflict doesn't stop the others |
 | `--merge` | Merge the base instead of rebasing (default: the `update.strategy` setting) |
 | `--rebase` | Rebase onto the base (overrides `update.strategy = "merge"`) |
-| `--autostash` | Set uncommitted changes aside and reapply them after |
+| `--autostash` | Set uncommitted changes aside and reapply them after (default: the `update.autostash` setting) |
+| `--no-autostash` | Refuse uncommitted changes, even with `update.autostash` on |
 | `--continue` | After fixing and `git add`-ing the conflicts: finish the update |
 | `--abort` | Undo a stopped update: the branch goes back to where it was |
 | `--no-fetch` | Use the base as last fetched |
@@ -662,7 +663,7 @@ clove config get [OPTIONS] [KEY]
 
 | Argument | Description |
 |---|---|
-| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `agents.auto_update` |
+| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `update.autostash`, `agents.auto_update` |
 
 ## clove config set
 
@@ -674,7 +675,7 @@ clove config set [OPTIONS] <KEY> <VALUE>
 
 | Argument | Description |
 |---|---|
-| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `agents.auto_update` |
+| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `update.autostash`, `agents.auto_update` |
 | `<VALUE>` |  |
 | `--layer <LAYER>` | Which file: you (this repo, only you), team (.clove.toml) or all (every repo, only you). Default: `you`. One of `all`, `team`, `you` |
 
@@ -688,7 +689,7 @@ clove config unset [OPTIONS] <KEY>
 
 | Argument | Description |
 |---|---|
-| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `agents.auto_update` |
+| `<KEY>` | One of `base`, `clone_root`, `image_size`, `fetch`, `fetch_interval`, `spare`, `exec`, `env`, `copy`, `detect`, `nested_installs`, `refresh.auto`, `refresh.max_age`, `refresh.max_behind`, `prune.auto`, `prune.min_age`, `trash.keep`, `trash.min_free`, `mount.idle_after`, `update.strategy`, `update.resolver`, `update.autostash`, `agents.auto_update` |
 | `--layer <LAYER>` | Default: `you`. One of `all`, `team`, `you` |
 
 ## clove repos

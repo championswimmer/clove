@@ -540,6 +540,8 @@ function FieldRow({
   const write = (value: string | null) =>
     save.mutate({ layer: target, key: field.key, value, layerLabel: labelOf(target) });
   const overridden = mine !== null && field.source !== target;
+  // The team file can't set a personal setting; clove ignores it there.
+  const locked = !!field.personal && target === "team";
   return (
     <div
       data-setting={field.key}
@@ -547,9 +549,14 @@ function FieldRow({
     >
       <span className="pt-1 text-[13px] text-muted-foreground">{field.label}</span>
       <div className="flex min-w-0 flex-col gap-1">
-        <FieldControl field={field} mine={mine} disabled={save.isPending} onSave={write} />
+        <FieldControl field={field} mine={mine} disabled={save.isPending || locked} onSave={write} />
         <span className="text-[11.5px] text-faint">{field.help}</span>
-        {overridden && field.source && (
+        {locked && (
+          <span className="text-[11.5px] text-amber">
+            Personal: save it to {labelOf("you")} or {labelOf("all")}, not the team file
+          </span>
+        )}
+        {overridden && field.source && !locked && (
           <span className="text-[11.5px] text-amber">
             {labelOf(target)} sets {mine || "an empty value"}, but {labelOf(field.source)} wins
           </span>

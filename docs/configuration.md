@@ -85,6 +85,7 @@ keep = "1d"        # removed clones stay restorable (`clove restore`) this long;
 [update]
 strategy = "rebase"  # how `clove update` brings a clone onto the base: rebase or merge
 resolver = "claude"  # offered on conflicts, run in the clone with a prompt; "off" turns it off
+autostash = false    # true: set uncommitted changes aside and reapply them after, as with --autostash; personal, see below
 
 [agents]
 auto_update = true   # after an upgrade, refresh what `clove agents install` wrote; read from ~/.config/clove/config.toml only
@@ -103,6 +104,7 @@ auto_update = true   # after an upgrade, refresh what `clove agents install` wro
   1. `~/.config/clove/config.toml`: personal defaults for every repo
   2. `.clove.toml` in the repo: shared with the team
   3. `~/.config/clove/repos/<repo>.toml`: personal overrides for one repo
+- `update.autostash` is personal: only files 1 and 3 set it. Agents run `clove update` without a person to ask, so a team setting would quietly stash and replay everyone's uncommitted work, theirs included. clove ignores it in `.clove.toml` (`clove config` says so), and `clove config set update.autostash ... --layer team` refuses.
 
 `clone_root` sets where a repo's clones live, `{repo_parent}/{repo}.clove` by default (`~/src/app.clove` for `~/src/app`). To keep every repo's clones under one folder, give each repo a name of its own there. `{repo}` alone clashes when two repos share a folder name:
 

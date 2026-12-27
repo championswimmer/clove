@@ -18,6 +18,8 @@ pub enum Refusal {
     InUse { clone: String, users: Vec<String> },
     /// A golden image build stopped on request; the current image is untouched.
     Cancelled { why: String },
+    /// `clove update` without autostash found uncommitted changes in `clone`.
+    Dirty { clone: String },
 }
 
 impl Refusal {
@@ -32,12 +34,13 @@ impl Refusal {
             .or_else(|| e.chain().find_map(|c| c.downcast_ref::<Refusal>()))
     }
 
-    /// A stable name for frontends to match on: `busy`, `in_use`.
+    /// A stable name for frontends to match on: `busy`, `in_use`, `dirty`.
     pub fn kind(&self) -> &'static str {
         match self {
             Refusal::Busy { .. } => "busy",
             Refusal::InUse { .. } => "in_use",
             Refusal::Cancelled { .. } => "cancelled",
+            Refusal::Dirty { .. } => "dirty",
         }
     }
 
@@ -49,7 +52,7 @@ impl Refusal {
                 .map(|u| format!("{} (pid {})", u.command, u.pid))
                 .collect(),
             Refusal::InUse { users, .. } => users.clone(),
-            Refusal::Cancelled { .. } => vec![],
+            Refusal::Cancelled { .. } | Refusal::Dirty { .. } => vec![],
         }
     }
 }
@@ -65,6 +68,10 @@ impl std::fmt::Display for Refusal {
                 users.join(", ")
             ),
             Refusal::Cancelled { why } => f.write_str(why),
+            Refusal::Dirty { clone } => write!(
+                f,
+                "`{clone}` has uncommitted changes; commit them, or `clove update --autostash {clone}` to set them aside and reapply them after"
+            ),
         }
     }
 }
@@ -166,6 +173,19 @@ mod tests {
              their working directory; close them, or pass --force"
         );
         assert_eq!(r.kind(), "in_use");
+    }
+
+    #[test]
+    fn dirty_reads_as_before() {
+        let r = Refusal::Dirty { clone: "feat".into() };
+        assert_eq!(
+            r.to_string(),
+            "`feat` has uncommitted changes; commit them, or `clove update --autostash feat` to set \
+             them aside and reapply them after"
+        );
+        assert_eq!(r.kind(), "dirty");
+        let e = anyhow::Error::new(r.clone());
+        assert_eq!(Refusal::of(&e), Some(&r));
     }
 
     #[test]

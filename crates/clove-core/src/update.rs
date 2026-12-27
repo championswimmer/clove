@@ -34,8 +34,9 @@ impl Strategy {
 pub struct UpdateOptions {
     /// None: the repo's `update.strategy`.
     pub strategy: Option<Strategy>,
-    /// Set uncommitted changes aside and reapply them after.
-    pub autostash: bool,
+    /// Set uncommitted changes aside and reapply them after. None: the
+    /// `update.autostash` setting.
+    pub autostash: Option<bool>,
     /// Fetch the base first (off when the caller already did, e.g. `--all`).
     pub fetch: bool,
 }
@@ -44,7 +45,7 @@ impl Default for UpdateOptions {
     fn default() -> Self {
         Self {
             strategy: None,
-            autostash: false,
+            autostash: None,
             fetch: true,
         }
     }
@@ -116,8 +117,10 @@ impl Clove {
     }
 
     /// Brings the clone's branch up to the latest base. Refuses uncommitted
-    /// changes unless `autostash`, a detached HEAD, and a clone already mid
-    /// rebase or merge.
+    /// changes unless autostashing ([`Refusal::Dirty`]), a detached HEAD, and
+    /// a clone already mid rebase or merge.
+    ///
+    /// [`Refusal::Dirty`]: crate::Refusal::Dirty
     pub fn update(&self, name: &str, opts: &UpdateOptions, r: &dyn Reporter) -> Result<Update> {
         let started = std::time::Instant::now();
         let (wt, admin) = self.update_target(name)?;
@@ -131,10 +134,9 @@ impl Clove {
         git::current_branch(&wt).with_context(|| {
             format!("`{name}` has no branch (detached HEAD), so there is nothing to update")
         })?;
-        if !opts.autostash && git::is_dirty(&wt).unwrap_or(false) {
-            bail!(
-                "`{name}` has uncommitted changes; commit them, or `clove update --autostash {name}` to set them aside and reapply them after"
-            );
+        let autostash = opts.autostash.unwrap_or(self.config.update.autostash);
+        if !autostash && git::is_dirty(&wt).unwrap_or(false) {
+            return Err(crate::Refusal::Dirty { clone: name.into() }.into());
         }
         let base = self.config.base.clone();
         let mut timings = vec![];
@@ -152,7 +154,7 @@ impl Clove {
             Strategy::Rebase => vec!["rebase"],
             Strategy::Merge => vec!["merge", "--no-edit"],
         };
-        if opts.autostash {
+        if autostash {
             args.push("--autostash");
         }
         args.push(&base);

@@ -359,9 +359,13 @@ fn execute(
             .map(|d| Outcome::Closed(Box::new(d)))
             .map_err(e),
         Task::Update { name, step } => match step {
-            UpdateStep::Run => c
-                .update(&name, &clove_core::update::UpdateOptions::default(), r)
-                .map(|u| Outcome::Updated(Some(u))),
+            UpdateStep::Run | UpdateStep::Autostash => {
+                let opts = clove_core::update::UpdateOptions {
+                    autostash: (step == UpdateStep::Autostash).then_some(true),
+                    ..Default::default()
+                };
+                c.update(&name, &opts, r).map(|u| Outcome::Updated(Some(u)))
+            }
             UpdateStep::Continue => c.update_continue(&name, r).map(|u| Outcome::Updated(Some(u))),
             UpdateStep::Abort => c.update_abort(&name).map(|()| Outcome::Updated(None)),
         }

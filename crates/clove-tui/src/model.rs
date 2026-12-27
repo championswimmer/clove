@@ -197,6 +197,8 @@ pub enum Task {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateStep {
     Run,
+    /// Run, setting uncommitted changes aside and reapplying them after.
+    Autostash,
     Continue,
     Abort,
 }
@@ -569,7 +571,7 @@ impl Job {
             Task::Service { install: false } => "remove the service".into(),
             Task::Update {
                 name,
-                step: UpdateStep::Run,
+                step: UpdateStep::Run | UpdateStep::Autostash,
             } => format!("update {name}"),
             Task::Update {
                 name,
@@ -842,6 +844,8 @@ pub type Procs = BTreeMap<String, Vec<clove_core::CloneProcess>>;
 pub enum Modal {
     Help,
     ResolveOffer(ResolveOffer),
+    /// An update found uncommitted changes: autostash this once?
+    AutostashOffer(crate::modals::autostash::AutostashOffer),
     Removals(RemovalsView),
     /// Removed clones that can come back (`clove trash`).
     Trash(TrashView),

@@ -1,5 +1,73 @@
 [
   {
+    "tag": "v0.1.69",
+    "published": "2026-12-27T13:43:37Z",
+    "title": "Autostash on update, and fixes for npm installs",
+    "summary": "A personal `update.autostash` setting sets uncommitted changes aside on `clove update`, and the CLI, TUI and app now offer to do it once when an update finds some. You can choose where clones live before the first build, and open the repo itself from the sidebar, the golden card, the command palette or `O` in the TUI. With an npm install, the background service no longer reloads itself in a loop and picks up upgrades; on Linux the app shows editors installed with Snap, Flatpak or Toolbox with their own icons.",
+    "pulls": [
+      {
+        "author": "pierre-borckmans",
+        "commit": "25bb48629e5e59a1821f55389e63178308643593",
+        "number": 218,
+        "title": "fix(service): copy the CLI again when npm or cargo upgrade it in place"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "53a88cd9fbc7d79a70cc9a20f6d096bb92613301",
+        "number": 228,
+        "title": "feat: update.autostash setting, and offer to autostash when an update finds uncommitted changes"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "92bb4563a475411956e373669cff8c69ab578cd6",
+        "number": 227,
+        "title": "feat(app): choose where clones live before the first build"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "168de0f509739aaa83898a86cb68f551e21ea14d",
+        "number": 226,
+        "title": "feat(app): open the repo itself in your editor, terminal or file manager"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "97c0e263f37fe81b281f59360c59a4c0c12b88ad",
+        "number": 224,
+        "title": "fix(app): show editors' own icons on Linux for Snap, Flatpak and Toolbox installs"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "f171d4cf0cdc8fcb09623fed2002a5a6c92ebceb",
+        "number": 223,
+        "title": "fix(app): one scrollbar in the agents session panel"
+      },
+      {
+        "author": "enezmeric",
+        "commit": "339ec2e10306ca77e1a94482be8d46c4d62ec04a",
+        "number": 217,
+        "title": "fix(core): run the background service with the native binary of an npm install"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "17ef80538c67814a29c1f3415eaa6f100673ab2d",
+        "number": 225,
+        "title": "ci: run fork PRs on Namespace too, on their own cache volume"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "1f75875343587d9c2a84f0419a75bcf70e903b72",
+        "number": 222,
+        "title": "test(e2e): hang hdiutil too in the attach-timeout scenario"
+      },
+      {
+        "author": "pierre-borckmans",
+        "commit": "c4065074614235ebcad0e6454e696aa9efcb5b18",
+        "number": 213,
+        "title": "docs(site): add v0.1.68 to the release notes"
+      }
+    ]
+  },
+  {
     "tag": "v0.1.68",
     "published": "2026-12-25T21:47:54Z",
     "title": "Linux app downloads are back",

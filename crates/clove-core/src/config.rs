@@ -19,6 +19,7 @@ pub struct FileConfig {
     /// Where clone volumes mount. `{repo}`, `{repo_parent}`, `{repo_parent_slug}`,
     /// `{repo_id}` and `~` expand.
     pub clone_root: Option<String>,
+    pub flat_worktree: Option<bool>,
     /// Maximum size of each image. Sparse, so only used blocks cost disk.
     pub image_size: Option<String>,
     /// Fetch the base ref before creating a clone.
@@ -224,6 +225,14 @@ pub const FIELDS: &[Field] = &[
         Kind::Text,
         Resolved,
         "where clones mount; {repo}, {repo_parent}, {repo_parent_slug}, {repo_id} and ~ expand",
+    ),
+    field(
+        "flat_worktree",
+        "flat worktree",
+        "clones",
+        Kind::Bool,
+        Is("false"),
+        "put new worktrees directly in <clone_root>/<name>, without a repo subfolder",
     ),
     field(
         "image_size",
@@ -762,6 +771,7 @@ fn is_true(b: &bool) -> bool {
 pub struct Config {
     pub base: String,
     pub clone_root: PathBuf,
+    pub flat_worktree: bool,
     pub image_size: String,
     pub fetch: bool,
     pub fetch_interval: u64,
@@ -950,6 +960,7 @@ impl Config {
         Ok(Self {
             base: pick(&layers, |l| l.base.clone()).unwrap_or_else(default_base),
             clone_root,
+            flat_worktree: pick(&layers, |l| l.flat_worktree).unwrap_or(false),
             image_size: pick(&layers, |l| l.image_size.clone()).unwrap_or_else(|| "300G".into()),
             fetch: pick(&layers, |l| l.fetch).unwrap_or(true),
             fetch_interval: pick(&layers, |l| l.fetch_interval).unwrap_or(300),
@@ -1314,6 +1325,7 @@ mod schema_tests {
         let full = FileConfig {
             base: Some("b".into()),
             clone_root: Some("r".into()),
+            flat_worktree: Some(true),
             image_size: Some("1G".into()),
             fetch: Some(true),
             fetch_interval: Some(1),

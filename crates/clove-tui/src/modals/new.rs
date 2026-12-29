@@ -137,7 +137,14 @@ impl App {
         };
         let path = self
             .current()
-            .map(|d| d.status.clone_root.join(&name).join(&d.status.name))
+            .map(|d| {
+                let mount = d.status.clone_root.join(&name);
+                if d.config.flat_worktree {
+                    mount
+                } else {
+                    mount.join(&d.status.name)
+                }
+            })
             .map(|p| fmt::tilde(&p))
             .unwrap_or_default();
         (format!("{name} · {what} · {path}"), None)

@@ -228,7 +228,7 @@ impl Clove {
         timings.extend(fetch_timings);
 
         let result = (|| -> Result<()> {
-            if placed.is_some() {
+            if wt == mount {
                 crate::placed::flatten(&mount, &self.name)?;
                 crate::placed::exclude(&self.common_dir)?;
             }

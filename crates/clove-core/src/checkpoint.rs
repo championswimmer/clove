@@ -372,11 +372,18 @@ impl Clove {
             })
         })
         .map_err(undo_all)?;
-        // A fork of a clone made with --path lives in the clone root.
-        if src.placed() {
+        if src.flat() != self.config.flat_worktree {
+            if self.config.flat_worktree {
+                crate::placed::exclude(&self.common_dir).map_err(undo_all)?;
+            }
+            let convert = if src.flat() {
+                crate::placed::nest
+            } else {
+                crate::placed::flatten
+            };
             plans
                 .iter()
-                .try_for_each(|p| crate::placed::nest(&p.mount, &self.name))
+                .try_for_each(|p| convert(&p.mount, &self.name))
                 .map_err(undo_all)?;
         }
         timed(r, &mut timings, "register", || {

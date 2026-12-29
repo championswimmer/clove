@@ -153,6 +153,7 @@ mod tests {
                 fetch: true,
                 fetch_interval: 300,
                 spare: true,
+                flat_worktree: false,
                 exec: Exec::None,
                 env: Default::default(),
                 steps: crate::detect::steps(&r, 10),

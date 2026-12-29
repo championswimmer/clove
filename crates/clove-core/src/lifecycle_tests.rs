@@ -1273,6 +1273,42 @@ fn a_refresh_started_during_another_follows_it() {
 }
 
 #[test]
+fn flat_worktrees_follow_the_clone_name_and_keep_their_layout() {
+    let (_t, mut c) = repo();
+    new(&c, "original");
+    c.config.flat_worktree = true;
+    c.rename("original", "old", &RenameOptions::default(), &Silent)
+        .unwrap();
+    assert_eq!(c.worktree_of("old"), c.clone_mount("old").join("app"));
+    let flat = new(&c, "feat/x");
+    assert_eq!(flat.path, c.clone_mount("feat-x"));
+    assert!(!flat.placed);
+    assert_eq!(git(&flat.path, &["status", "--porcelain"]), "");
+
+    let fork = c
+        .fork(
+            "old",
+            &ForkOptions {
+                names: vec!["copy".into()],
+                ..Default::default()
+            },
+            &Silent,
+        )
+        .unwrap();
+    assert_eq!(fork[0].path, c.clone_mount("copy"));
+    assert!(fork[0].path.join("README").is_file());
+
+    c.config.flat_worktree = false;
+    c.rename("feat-x", "renamed", &RenameOptions::default(), &Silent)
+        .unwrap();
+    assert_eq!(c.worktree_of("renamed"), c.clone_mount("renamed"));
+    c.remove("renamed", &RemoveOptions::default(), &Silent).unwrap();
+    let back = c.restore("renamed", Some("back"), &Silent).unwrap().clone;
+    assert_eq!(back.path, c.clone_mount("back"));
+    assert_eq!(git(&back.path, &["status", "--porcelain"]), "");
+}
+
+#[test]
 fn new_with_a_path_puts_the_worktree_there() {
     let (t, c) = repo();
     let tmp = t.path().canonicalize().unwrap();

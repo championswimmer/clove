@@ -128,7 +128,7 @@ impl Clove {
                 // A mounted worktree with nothing in it has nothing to lose.
                 // Anything else may hold work, and goes only as `rm` would let it.
                 let empty = mounted
-                    && if meta.placed() {
+                    && if meta.flat() {
                         crate::placed::is_empty(&meta.path)
                     } else {
                         crate::rename::is_empty_or_missing(&meta.path)

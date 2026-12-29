@@ -116,6 +116,8 @@ clone_root = "~/.clove/{repo_parent_slug}-{repo}"  # ~/work/app → ~/.clove/wor
 
 `{repo_parent_slug}` is the parent folder's path from `~` (or from `/` outside it), lowercased, with other characters than letters, digits, `.` and `_` turned into `-`. `{repo_id}` is the repo's name plus a hash of its path, the same id as its state folder. Both change if the repo moves, as `{repo_parent}` does.
 
+By default each worktree lives in `<clone_root>/<name>/<repo>`. Set `flat_worktree = true` to skip the last folder for new clones and forks. With `clone_root = "~/.worktrees/{repo}"`, running `clove new feat/x` in `app` then puts the checkout at `~/.worktrees/app/feat-x`. Existing clones keep their layout.
+
 Set `clone_root` before the first build. `clove init` shows where clones will go and how to change it first (`clove config set clone_root <dir>`), and the setup preview in the app ("Live in", with a folder picker) and the terminal UI (`l`) edit it in place. All three save it to your config for this repo, `~/.config/clove/repos/<repo>.toml`, and on Linux refuse a folder the volume would mount over. For a repo already set up, recreate its clones (`clove deinit --all`, then `clove init`); on Linux, `clove init` in a terminal, the TUI and the app offer to do it. On Linux the folder must be empty (the repo's volume mounts over it), and without an `/etc/fstab` line clones land under `/run/media` instead; see [limits](limits.md).
 
 For example, a monorepo whose workspace libraries must be built before the app typechecks:

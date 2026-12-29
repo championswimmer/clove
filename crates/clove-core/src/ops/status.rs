@@ -308,7 +308,7 @@ impl Clove {
             (0, None)
         };
         let issue = self.clone_issue(name, &meta.path, mounted);
-        let placed = meta.placed();
+        let placed = meta.placed(self);
         Ok(CloneInfo {
             name: meta.name,
             path: meta.path,

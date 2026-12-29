@@ -268,7 +268,7 @@ impl Clove {
         let mut out: Vec<Group> = by.into_values().collect();
         for g in &mut out {
             match g.kind {
-                UsageKind::Clone => g.path = Some(self.clone_worktree(&g.name)),
+                UsageKind::Clone => g.path = Some(self.worktree_of(&g.name)),
                 UsageKind::Trash => {
                     let entry: Option<crate::trash::TrashEntry> =
                         read_json(&self.layout().trash_entry(&g.name).join("entry.json"))
@@ -354,7 +354,7 @@ impl Clove {
             let bytes = excl + checkpoints.iter().map(|c| c.own_bytes).sum::<u64>();
             others += bytes;
             u.items.push(UsageItem {
-                path: Some(self.clone_worktree(&name)),
+                path: Some(self.worktree_of(&name)),
                 referenced_bytes: refd,
                 shared_with_golden: refd.saturating_sub(excl),
                 checkpoints,
@@ -439,7 +439,7 @@ impl Clove {
             );
         }
         let name = self.resolve(what)?;
-        let path = self.clone_worktree(&name);
+        let path = self.worktree_of(&name);
         if !path.is_dir() {
             anyhow::bail!("{name} isn't mounted (`clove mount {name}`)");
         }

@@ -6,6 +6,7 @@ exit: 0
 --- stdout
 base  origin/main  default
 clone_root  [PATH]  default
+flat_worktree  false  default
 image_size  [SIZE]  team
 fetch  true  default
 fetch_interval  [T]  default

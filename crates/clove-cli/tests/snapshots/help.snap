@@ -989,6 +989,8 @@ Arguments:
           - base:               ref new clones branch from, e.g. origin/main
           - clone_root:         where clones mount; {repo}, {repo_parent}, {repo_parent_slug},
             {repo_id} and ~ expand
+          - flat_worktree:      put new worktrees directly in <clone_root>/<name>, without a repo
+            subfolder
           - image_size:         maximum size of each image; sparse, only used blocks cost disk
           - fetch:              fetch the base ref before creating a clone
           - fetch_interval:     skip that fetch when the last one is this recent, e.g. 5m
@@ -1050,6 +1052,8 @@ Arguments:
           - base:               ref new clones branch from, e.g. origin/main
           - clone_root:         where clones mount; {repo}, {repo_parent}, {repo_parent_slug},
             {repo_id} and ~ expand
+          - flat_worktree:      put new worktrees directly in <clone_root>/<name>, without a repo
+            subfolder
           - image_size:         maximum size of each image; sparse, only used blocks cost disk
           - fetch:              fetch the base ref before creating a clone
           - fetch_interval:     skip that fetch when the last one is this recent, e.g. 5m
@@ -1124,6 +1128,8 @@ Arguments:
           - base:               ref new clones branch from, e.g. origin/main
           - clone_root:         where clones mount; {repo}, {repo_parent}, {repo_parent_slug},
             {repo_id} and ~ expand
+          - flat_worktree:      put new worktrees directly in <clone_root>/<name>, without a repo
+            subfolder
           - image_size:         maximum size of each image; sparse, only used blocks cost disk
           - fetch:              fetch the base ref before creating a clone
           - fetch_interval:     skip that fetch when the last one is this recent, e.g. 5m

@@ -42,6 +42,26 @@ exit: 0
     "note": null
   },
   {
+    "key": "flat_worktree",
+    "label": "flat worktree",
+    "section": "clones",
+    "kind": {
+      "type": "bool"
+    },
+    "help": "put new worktrees directly in <clone_root>/<name>, without a repo subfolder",
+    "default": {
+      "value": "false"
+    },
+    "layers": [
+      null,
+      null,
+      null
+    ],
+    "effective": "false",
+    "source": null,
+    "note": null
+  },
+  {
     "key": "image_size",
     "label": "image size",
     "section": "clones",

@@ -648,6 +648,7 @@ warm = \"pnpm install\"
             fetch: true,
             fetch_interval: 300,
             spare: true,
+            flat_worktree: false,
             exec: config::Exec::Auto,
             env: Default::default(),
             steps: vec![],

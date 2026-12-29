@@ -198,7 +198,7 @@ impl Clove {
             }
         }
         for n in self.clone_names().unwrap_or_default() {
-            out.push(self.clone_worktree(&n));
+            out.push(self.worktree_of(&n));
         }
         out
     }

@@ -290,7 +290,7 @@ impl Clove {
             by: entry.by,
             reason: entry.reason,
             restoring: None,
-            placed: meta.placed().then(|| meta.mount.clone()),
+            placed: meta.placed(self).then(|| meta.mount.clone()),
         };
         write_json(&dir.join(ENTRY), &e)?;
         if let Some(h) = &e.head {
@@ -418,7 +418,10 @@ impl Clove {
     fn entry_place(&self, e: &TrashEntry, live: &str) -> (PathBuf, PathBuf) {
         match &e.placed {
             Some(at) => (at.clone(), at.clone()),
-            None => (self.clone_mount(live), self.clone_worktree(live)),
+            None => (
+                self.clone_mount(live),
+                self.worktree_for(live, e.path == self.clone_mount(&e.name)),
+            ),
         }
     }
 

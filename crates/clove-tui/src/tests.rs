@@ -165,6 +165,7 @@ fn config() -> Config {
         fetch: true,
         fetch_interval: 300,
         spare: true,
+        flat_worktree: false,
         exec: Exec::Auto,
         env: Default::default(),
         steps: vec![Step {

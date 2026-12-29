@@ -86,9 +86,13 @@ pub struct CloneMeta {
 }
 
 impl CloneMeta {
-    /// Made with `--path`: the volume's root is the worktree.
-    pub fn placed(&self) -> bool {
+    pub fn flat(&self) -> bool {
         self.path == self.mount
+    }
+
+    /// Only an explicit `--path` pins a flat worktree across renames.
+    pub fn placed(&self, c: &Clove) -> bool {
+        self.flat() && self.mount != c.clone_mount(&self.name)
     }
 }
 
@@ -275,11 +279,15 @@ impl Clove {
     pub fn clone_mount(&self, name: &str) -> PathBuf {
         self.layout().clone_mount(name)
     }
-    /// The worktree sits one level inside the volume so the volume's own files
+    /// By default the worktree sits one level inside the volume so its own files
     /// (`.fseventsd`, `.Trashes`) stay out of `git status`, and the folder keeps
     /// the repo's name for tools that care.
     pub fn clone_worktree(&self, name: &str) -> PathBuf {
-        self.clone_mount(name).join(&self.name)
+        self.worktree_for(name, self.config.flat_worktree)
+    }
+    pub(crate) fn worktree_for(&self, name: &str, flat: bool) -> PathBuf {
+        let mount = self.clone_mount(name);
+        if flat { mount } else { mount.join(&self.name) }
     }
     pub fn admin_dir(&self, admin: &str) -> PathBuf {
         self.common_dir.join("worktrees").join(admin)

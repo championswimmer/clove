@@ -177,9 +177,12 @@ impl App {
         }
         let mut lines = vec![];
         if let Some(d) = d {
-            match d.clones.iter().find(|c| c.name == f.name && c.placed) {
-                Some(c) => lines.push(format!("stays at {}", fmt::tilde(&c.path))),
-                None => lines.push(format!(
+            match d.clones.iter().find(|c| c.name == f.name) {
+                Some(c) if c.placed => lines.push(format!("stays at {}", fmt::tilde(&c.path))),
+                Some(c) if c.path == d.status.clone_root.join(&c.name) => {
+                    lines.push(format!("→ {}", fmt::tilde(&d.status.clone_root.join(&to))))
+                }
+                _ => lines.push(format!(
                     "→ {}",
                     fmt::tilde(&d.status.clone_root.join(&to).join(&d.status.name))
                 )),

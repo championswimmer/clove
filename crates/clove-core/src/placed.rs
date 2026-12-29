@@ -1,7 +1,5 @@
-//! Clones made with `clove new --path <dir>`: the clone's volume is mounted
-//! at `<dir>` and its worktree is the volume's root, so `<dir>` is the
-//! worktree git registers, not a link to one. Other clones keep the worktree
-//! one level down, at `<mount>/<repo>`.
+//! With `flat_worktree` or `new --path`, git registers the mount itself as
+//! the worktree. Only `--path` puts it outside the clone root.
 
 use crate::repo::Clove;
 use anyhow::{Context, Result, bail};

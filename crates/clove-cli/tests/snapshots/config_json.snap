@@ -7,6 +7,7 @@ exit: 0
 {
   "base": "origin/main",
   "clone_root": "[TMP]/app/clones",
+  "flat_worktree": false,
   "image_size": "[SIZE]",
   "fetch": true,
   "fetch_interval": 300,

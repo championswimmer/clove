@@ -13,7 +13,7 @@
 //!   refresh.lock              held by a golden build: its pid, command and step
 //!   refresh-progress.json     that build's steps and their states (the last one's once it ends)
 //!   refresh-last.log          its output, as `clove refresh` prints it
-//! Clones mount at `<clone_root>/<name>` and the worktree is `<mount>/<repo>`.
+//! Clones mount at `<clone_root>/<name>` and the worktree defaults to `<mount>/<repo>`.
 //! On Linux the images live in one btrfs pool per repo instead (see backend).
 
 use crate::repo::Clove;

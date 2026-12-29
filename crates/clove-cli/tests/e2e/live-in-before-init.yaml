@@ -9,3 +9,10 @@ steps:
     expect: { json: { path: "${tmp}/clones/a/app" } }
   - run: clove status --json
     expect: { json: { clone_root: "${tmp}/clones", live_in_drift: null } }
+  - run: clove config set flat_worktree true
+  - run: clove new feat/b --json
+    expect:
+      json: { path: "${tmp}/clones/feat-b" }
+      exist: ["${tmp}/clones/feat-b/.git", "${tmp}/clones/feat-b/deps/installed"]
+  - run: clove path a --json
+    expect: { json: { path: "${tmp}/clones/a/app" } }
